@@ -520,7 +520,7 @@ Times are UTC (Central is six hours behind).
 - **16:54** Captured `/api/calendar`, `/calendar`, the home page and MCP
   `get_school_events` before noon Central, to re-check DATA-5 across noon:
   five all-day entries dated Dec 15 ("Final Exams" and four dress-up days).
-- **16:53–16:55 Build.** `npm ci` then `npx wrangler deploy --dry-run`
+- **16:55–16:56 Build.** `npm ci` then `npx wrangler deploy --dry-run`
   (wrangler 4.169.0): pass, 864.05 KiB, 242.54 KiB gzipped, bindings
   `WEATHER`, `DB`, `ASSETS`, `MCP_METRICS`, `SITE_METRICS`. `npm audit`: 3
   high, all one advisory (`ws` 8.0.0–8.22.2, GHSA-37g9-w4hg-h9qr) through
@@ -528,7 +528,7 @@ Times are UTC (Central is six hours behind).
 - **16:55 `/api/health`.** Cron 0.2 h ago; every feed `ok` except
   **pollen: `ok: false`, "HHD pollen index listed no count pages", content
   unchanged since Dec 2 (313.7 h)**. Push: 4 subscriptions of 800.
-- **16:55 Pollen.** `/api/pollen` serves `countDate` 2026-12-02.
+- **16:55–16:56 Pollen.** `/api/pollen` serves `countDate` 2026-12-02.
   HHD's index (fetched from the container) now links each count at the site
   root, `/houston-pollen-mold-spore-count-tuesday-december-152026`, not under
   `/services/pollen-mold/`; page 2 of the index has Dec 4, 7 and 8 the same
@@ -625,16 +625,16 @@ Times are UTC (Central is six hours behind).
   says "Count for Wednesday, December 2, 2026", then "Only types the lab
   actually counted today are listed"; `/weather` says "Mold: Low (count of
   Dec 2)".
-- **17:04–17:06 NWS.** `gridpoints/HGX/75,101` forecast (generated
+- **17:04–17:05 NWS.** `gridpoints/HGX/75,101` forecast (generated
   17:04:59) and hourly, and alerts by point, against KV `weather` (written
   17:00:19): 14 periods identical in name, temperature and text; 48 hourly
   values identical; no alerts either side. KV's first hourly period (10 AM)
   had ended; `/api/weather` `hourly[0]`, `/hourly` Markdown and MCP
   `get_forecast {"hours": 2}` all begin at 11 AM (API-5 holds).
-- **17:06 NWPS**, six gauges: stage, flood category and every threshold
+- **17:05 NWPS**, six gauges: stage, flood category and every threshold
   identical to `/api/water`. Goose Creek's newest NWPS reading was 08:00
   UTC; `/water` prints it "as of 2:00 AM CT".
-- **17:06–17:07** NHC: no storms; `TWOAT.xml`'s outlook item still the
+- **17:05–17:06** NHC: no storms; `TWOAT.xml`'s outlook item still the
   Nov 30 23:09:57 issue, equal to `outlookIssued`. Forest Service layer:
   Harris and all seven neighbours "No", equal to `/api/burn-ban`.
   TranStar: 24 incidents and 138 closures upstream; a looser pattern than
@@ -643,49 +643,49 @@ Times are UTC (Central is six hours behind).
   East frontage work at McCarty and Wayside, and an accident before
   Normandy St, all outside the corridor; the site keeps the one relevant
   closure.
-- **17:07** Calendar (DATA-6 re-check): KV `calendar` written 15:45 UTC,
+- **17:06** Calendar (DATA-6 re-check): KV `calendar` written 15:45 UTC,
   1.3 h old; for Dec 15–24 it holds the same 49 entries as the feed parsed
   with the site's `parseIcs()`.
-- **17:07–17:08 USGS rain.** The station publishes two precipitation
+- **17:06 USGS rain.** The station publishes two precipitation
   series. The site reads the one USGS flags `primary: "Primary"` ("Weather
   Station"), and its Central-day sums for Dec 11–15 (0.02, 0.20, 0.62, 0,
   0 in) equal `/rain`. The other series (unflagged, from 2026-08-17) read
   0.29 and 0.74 in on Dec 12–13; the code comment says that series "began
   2026-07-13", USGS's metadata says Aug 17 (wording only).
-- **17:08–17:09 Fishing.** Eight of nine stations equal USGS's latest
+- **17:06–17:07 Fishing.** Eight of nine stations equal USGS's latest
   values. Lake Houston at Jack's Ditch publishes four temperature and four
   oxygen series at the same moment, a profile at 1, 6, 12 and 14 ft
   (USGS's `web_description`); `/fishing` shows oxygen from the 6 ft sensor
   (9.5 mg/L) and temperature from the 12 ft one (59 °F), unlabelled,
   because `fetchFishing()` keeps the first series in response order on a
   timestamp tie (DATA-9).
-- **17:07–17:08 GitHub security.** Ten open code-scanning alerts, all
+- **17:07 GitHub security.** Ten open code-scanning alerts, all
   `js/incomplete-url-substring-sanitization` (high) in
   `scripts/test-uv-fallback.mjs`, opened Dec 2; PR #350 fixes them and
   cannot run CI (CI-8). No open Dependabot alert, though `npm audit`
   reports GHSA-37g9-w4hg-h9qr; wrangler 4.171.0 depends on miniflare
   5.20261201.0-beta, outside the affected range (CI-9). Open issues: #348
   and nine `backlog`/untagged, none new besides #348.
-- **17:08–17:09 Zone** (GET only): SSL strict, TLS 1.2 minimum, HSTS
+- **17:07 Zone** (GET only): SSL strict, TLS 1.2 minimum, HSTS
   without preload, NEL off, Speed Brain off, the three rewriters off; the
   redirect rule, the shared rate-limit rule and the documented skip rule for
   `160.79.104.0/21` exactly as `docs/ops/cloudflare-zone.md` describes.
-- **17:09–17:10 DNS and certificates** (DNS over HTTPS): DNSSEC validates
+- **17:08 DNS and certificates** (DNS over HTTPS): DNSSEC validates
   (DS and DNSKEY present, AD set); CAA names six CAs plus an `iodef`; DMARC
   `p=reject` with two `rua`; SPF `~all` (settled); DKIM `sig1` resolves;
   both DNS-AID SVCB records and the MCP registry TXT present. The zone's
   certificate packs: Google Trust Services, expiring 2027-02-07 and
   2027-02-21, a Sectigo backup issued. (The certificate seen from the
   container is the session proxy's.)
-- **17:10–17:12 Nu checker** (`vnu-jar` 26.12.12) on the 60 saved pages: no
+- **17:08–17:09 Nu checker** (`vnu-jar` 26.12.12) on the 60 saved pages: no
   message of any level. **Ajv 2020** against `/openapi.json` (3.1.0, info
   1.7.0): all 11 `/api/*` bodies valid; #344's `attribution` and `license`
   fields are in the schema.
-- **17:11–17:13 Docs drift.** Only `src/cron.js:7-16` is stale: it still
+- **17:09 Docs drift.** Only `src/cron.js:7-16` is stale: it still
   says "calendar ~24h (Crosby ISD's calendar changes rarely), and / and
   burnban" (DOC-3). The Last-Modified statements across `docs/` match the
   code.
-- **17:12–17:15 Escaping, all pages.** With the harness, put an HTML and
+- **17:09–17:10 Escaping, all pages.** With the harness, put an HTML and
   quote payload into 1,010 strings across every KV fixture and
   `javascript:alert(1)` into every link field, rendered all 60 pages in
   HTML and Markdown plus the two feeds, and read the context of each hit.
@@ -697,11 +697,11 @@ Times are UTC (Central is six hours behind).
   link the routine never stores (`parseGnBatch()` keeps only `http(s)`
   publisher URLs) or the `url` the cron builds from a fixed origin, so they
   are not reachable. `/api/*` carries the strings raw in JSON, as it should.
-- **17:13–17:14** Admin routes: `timingSafeEqual`, fail closed with no
+- **17:10** Admin routes: `timingSafeEqual`, fail closed with no
   secret. Both image proxies pinned to fixed hosts. Service worker: the
   push text, title and target (`/alerts`) are English for every
   subscriber, including those who opt in on `/es/alerts` (UI-13).
-- **17:08–17:13 Browser pass** (Playwright Chromium, bot User-Agent,
+- **17:08–17:11 Browser pass** (Playwright Chromium, bot User-Agent,
   service workers blocked, 60 pages): no page error, CSP violation,
   third-party request or cookie (the only console lines are Playwright's
   own service-worker block); no sideways page scroll at 320, 390 or 1280
@@ -730,7 +730,7 @@ Times are UTC (Central is six hours behind).
   `lang` ignored flags 13 passages on `/weather`. Read the Spanish strings
   added since the last audit (UV notes, `/methods`, `/es/mcp`): correct,
   and the cloud factors in the text match the code.
-- **17:14–17:17 `/emergency` numbers** against the agencies' own sites:
+- **17:13–17:15 `/emergency` numbers** against the agencies' own sites:
   Poison Control (poison.org), CenterPoint electric and gas
   (centerpointenergy.com), the Red Cross (redcross.org) and the Harris
   County Sheriff ((713) 221-6000 on harriscountyso.org, read with
@@ -740,7 +740,7 @@ Times are UTC (Central is six hours behind).
   challenge, a web search found no page with the number, and Seabrook's
   official emergency page links CAER Online without one. Those two stay
   unconfirmed here.
-- **17:17–17:18 The 2026-12-01 fixes, live.** UI-8: the `/es/traffic`
+- **17:15 The 2026-12-01 fixes, live.** UI-8: the `/es/traffic`
   closure's location, schedule and lanes each in `lang="en"`. API-4:
   `/alerts.xml` and `/news.xml` ETags are body digests
   (`W/"OjjcDoHrn0Vg…"`). UI-9: the home "Today" rows are High 55°, Low 36°,
@@ -751,6 +751,28 @@ Times are UTC (Central is six hours behind).
   13.6, 15.2, 15.5 and 20.0 h late, five of them more than 14 h (the Dec 2
   slot never ran); the workflow
   comment and `docs/pages/pollen.md` now say "5 to 14 hours".
+- **17:16–17:18** `test-sw-offline` read: it boots `wrangler dev --local`
+  with an empty local KV, so `/` cold-fetches every feed (CI-10). Upstream
+  call sites listed: 21, two with a timeout (LIVE-6). TTFB, three samples
+  on twelve routes: 0.14–0.74 s through the session proxy, `/rain` slowest.
+  GitHub's "Triggering a workflow from a workflow" page read for CI-7.
+- **17:17–17:20** Wrote the summary, index, re-check table, findings,
+  batches and re-run commands.
+- **17:20–17:25 Review and follow-up checks.** An independent review of the
+  draft raised ten points; each was checked. No line on the AQI path has
+  changed since #292 (Nov 16), and D1 shows the model running about twice
+  the monitors' values, so DATA-8 now claims "at least part of every day"
+  plus every sample during the audit (17:00, 17:02, 17:23 modeled). The
+  pollen index's second page lists Dec 3 as `/node/14046` and
+  `/node/14021`, undated; 14021 parses as the measured count, so all nine
+  missing counts exist, and the DATA-7 fix must handle undated links.
+  `/api/pollen`'s `updated` (Dec 8 14:31 UTC) shows the six quiet days
+  before the feed turned `ok: false`. The NFHS page's own `SportsEvent`
+  JSON-LD places the game in Derby, CT. The escaping fuzz re-run with
+  `source` and `category` poisoned too (1,034 strings): no new page. The
+  index's batch numbers now match "Proposed PR batches", CI-8 notes the
+  hand-deploy route as the owner's call, and the log times were reconciled
+  against the commit times.
 
 ## Re-run commands
 
