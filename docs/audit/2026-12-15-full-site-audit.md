@@ -60,7 +60,7 @@ page in light, dark, with the phone menu open, or at desktop width. Ten of
 the 2026-12-01 audit's 12 fixes hold live; DATA-5 is re-checked across noon
 below, and CI-6's timing statement is off (DOC-3).
 
-15 new findings: 2 high, 5 medium, 8 low.
+16 new findings: 2 high, 5 medium, 9 low.
 
 ### Index
 
@@ -81,6 +81,7 @@ below, and CI-6's timing statement is off (DOC-3).
 | CI-9 | Low | `npm audit`: 3 high (one `ws` advisory) through wrangler 4.169.0; 4.171.0 is outside the range | 3 |
 | CI-10 | Low | "Browser tests" failed on #349's PR and merge (`test-sw-offline`, which depends on every live upstream) and #349 merged | 3 |
 | DOC-3 | Low | `cron.js` header still says calendar ~24 h; Pollen watch's "5 to 14 hours" was 1.5–21 h; a rain-series date | 2, 3 |
+| DOC-4 | Low | `main`'s live protection requires five checks, not the two `CLAUDE.md` names, and contradicts `docs/ops/ci-cd.md` and `github-security.md` on CodeQL, strictness and readability | 3 |
 
 ## The 12 fixes of 2026-12-01, re-checked
 
@@ -414,6 +415,33 @@ Same scheme as the two earlier audits, most severe first:
 - `src/features/rain.js:22-23` says the second precipitation series "began
   2026-07-13"; USGS's metadata says 2026-08-17.
 
+### DOC-4 (Low): the documented branch protection is not the live one
+
+- **Evidence (GET, 17:30).** The ruleset `new-relo-main-ruleset` requires
+  "Build check (dry-run)", "Syntax check", "Analyze (actions)" and
+  "Analyze (javascript-typescript)", with
+  `strict_required_status_checks_policy: false` and no `code_scanning`
+  rule. Classic protection (`branches/main/protection`, readable from this
+  session) requires "Syntax check", "Build check (dry-run)" and "CodeQL",
+  with `strict: true`. GitHub applies the union: five required contexts,
+  and the branch must be up to date with `main`.
+- **What the repository says.** `CLAUDE.md`: "The two required checks are
+  'Syntax check' and 'Build check (dry-run)'". `docs/ops/ci-cd.md:405-447`:
+  the ruleset is strict and carries a `code_scanning` rule; "Deliberately
+  not the `CodeQL` check run added as a `required_status_check`";
+  "`Analyze (javascript-typescript)` / `Analyze (actions)` are NOT required
+  anywhere"; a session "cannot read the classic settings (… 403)".
+  `docs/ops/github-security.md:64-73`: "CodeQL's workflow is advisory only;
+  do NOT add it to branch protection as a required check".
+- **Why it matters.** A fixing session plans merges from these files. The
+  three CodeQL checks are GitHub-run Actions jobs too, so they are also
+  stopped by CI-8. Whether the settings or the docs are what the owner
+  intends is the owner's call; the docs should say what is live.
+- **Fix.** Rewrite the protection section of `docs/ops/ci-cd.md`, the
+  CodeQL lines of `docs/ops/github-security.md` and `CLAUDE.md`'s
+  "Workflow" line from the live settings, or have the owner restore the
+  documented ones.
+
 ## Proposed PR batches
 
 `CLAUDE.md`: "One change per PR, verified live before the next. An audit's
@@ -433,8 +461,9 @@ CI-8 is cleared.
    CSP-hashed script.
 3. **Routine and CI** (`scripts/fetch-news.mjs` and its test,
    `.github/workflows/`, `package.json`, the lockfile, `.claude/rules/ci.md`,
-   `docs/pages/pollen.md`): CI-7, DATA-10, CI-9, CI-10, DOC-3's Pollen watch
-   line.
+   `docs/pages/pollen.md`, `docs/ops/ci-cd.md`, `docs/ops/github-security.md`,
+   `CLAUDE.md`): CI-7, DATA-10, CI-9, CI-10, DOC-3's Pollen watch line,
+   DOC-4.
 
 Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
 "Tests"), and each check is mutation-tested as `CLAUDE.md` describes.
@@ -811,6 +840,9 @@ Times are UTC (Central is six hours behind).
   ContactPage, Dataset; no forecast, rating or FAQ schema); all 60 pages
   carry `en-US`, `es-MX` and `x-default` alternates pointing at the right
   pair.
+- **17:29–17:31 Branch protection** (GET only): the ruleset's rules and
+  the classic protection, both readable; they differ from the repository's
+  account of them (DOC-4). `.github/dependabot.yml` present.
 
 ## Re-run commands
 
