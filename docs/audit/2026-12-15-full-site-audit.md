@@ -576,8 +576,9 @@ Times are UTC (Central is six hours behind).
   locked due to a billing issue."
 - **16:56–16:57 GitHub Actions.** Every job since 2026-12-11 22:12 UTC has
   been refused for the billing lock: both open PRs (#350, a test-only
-  CodeQL fix; #351, a `claude.yml` change), three News fallback runs, both
-  Pollen watch runs, and the scheduled code scan (CI-8). The last deploy
+  CodeQL fix; #351, a `claude.yml` change), four News fallback runs (Dec
+  12–15), both Pollen watch runs, and the scheduled code scan (CI-8); the
+  annotations were read on every one at 17:21. The last deploy
   was #349's merge on Dec 10 20:46, whose deploy job passed; #349's titles
   are live. On that run and on #349's PR run, the non-required "Browser
   tests" job failed: `test-sw-offline` timed out after 30 s waiting for
