@@ -21,8 +21,8 @@ leaves production alone, so:
 - Nothing was changed: no code, no deploy, no canary route, no KV or D1
   write, no zone setting, no GitHub issue, comment or PR. This file is the
   only addition. It is committed to the session branch and not merged here,
-  because a push to `main` redeploys the Worker; both earlier audits did the
-  same and were merged with their fixes.
+  because a merge to `main` redeploys the Worker (once CI-8 is cleared);
+  both earlier audits did the same and were merged with their fixes.
 - Every request to crosbynews.com sent the bot User-Agent from `CLAUDE.md`
   (`CrosbyNewsVerifyBot/1.0`), so the D1 page counts and the MCP usage
   counters file the audit as automated traffic, except the one browser
@@ -71,7 +71,7 @@ below, and CI-6's timing statement is off (DOC-3).
 | CI-7 | Medium | Pollen watch's issue can never start the `@claude` run: it is created with `GITHUB_TOKEN` | 3 |
 | DATA-8 | Medium | AirNow has failed at least part of every day since Dec 1, and all through this audit, while `/api/health` says `air: ok`; the failure is recorded nowhere | 2 |
 | SEC-7 | Medium | A `</script>` in a school event's title or venue ends `/calendar`'s JSON-LD early; AirNow names and the NWS wind direction print unescaped | 2 |
-| UI-11 | Medium | The Markdown of `/`, `/es`, `/weather`, `/es/weather` prints the fallback UV value without naming uvindexapi.com or OpenUV.io; live nightly | 2 |
+| UI-11 | Medium | The Markdown of `/`, `/es`, `/weather`, `/es/weather` prints the fallback UV value without naming uvindexapi.com or OpenUV.io; by the code, every night | 2 |
 | DATA-10 | Medium | A Connecticut high-school football recap is on `/news` as Crosby news | 3 |
 | UI-12 | Low | The tab row hides the current tab on `/alerts` at every phone width up to 390 px, and on `/uv` at 320 px | 2 |
 | SEC-6 | Low | Push dispatch spends one KV read per subscription out of the tick's 1,000 operations; bulk reads would make it 8; `sendPush()` has no timeout | 2 |
@@ -168,14 +168,13 @@ Same scheme as the two earlier audits, most severe first:
   due to a billing issue.": both runs of PR #350 and #351, the scheduled
   code scan (Dec 13), News fallback (Dec 12, 13, 14, 15), Pollen watch (Dec
   12 and 15). The last run that started was Pollen watch on Dec 11 08:35.
-- **Why it matters.** Branch protection requires "Syntax check" and "Build
-  check (dry-run)", which cannot run, so no pull request can merge; a merge
+- **Why it matters.** Branch protection requires five checks (DOC-4), all
+  Actions jobs, none of which can run, so no pull request can merge; a merge
   would not deploy, because the deploy job is Actions too. No fix in this
   file can merge until it clears, nor can the two open PRs (#350 closes the
   ten open code-scanning alerts in `scripts/test-uv-fallback.mjs`). A hand
   deploy (`/deploy` in `CLAUDE.md`) still works, but would serve code that
-  is not on `main`. The two
-  backstops are off: Pollen watch, and News fallback behind the news
+  is not on `main`. The two backstops are off: Pollen watch, and News fallback behind the news
   routine (the routine itself still ran today at 10:58 UTC). Scheduled code
   scanning has stopped.
 - **Fix (owner only).** Clear the lock in GitHub's billing settings for the
@@ -211,10 +210,9 @@ Same scheme as the two earlier audits, most severe first:
 
 - **Evidence.** D1 `aqi_daily.measured` follows the source of each day's
   highest reading. It is 0 on every day from Dec 1 to Dec 15 (and Nov 23)
-  and was 1 on every other day since Nov 11. The model runs about twice the
-  monitors' values (Nov 30's measured maximum 29, Dec 1's modeled 60), so
-  one fallback reading wins a day's maximum: this proves the fallback was
-  used every day, not that it was used all day. `/api/air` at 17:00, 17:02
+  and was 1 on every other day since Nov 11. A single fallback reading can
+  set a day's maximum, so this proves the fallback was used on every one of
+  those days, not that it was used all day. `/api/air` at 17:00, 17:02
   and 17:23 UTC today: `"measured": false`, source Open-Meteo,
   `nearbyMonitor: null`, so both AirNow requests the Worker makes
   (`fetchAqiAirNow()` and `fetchNearbyOzone()`,
@@ -278,8 +276,9 @@ Same scheme as the two earlier audits, most severe first:
 - **Why it matters.** uvindexapi.com's terms (dated 2026-01-17) require "a
   visible link to uvindexapi.com on any page where the UV Index data is
   displayed" (CC BY-SA 4.0). The site's Markdown is the form it offers
-  agents (`Link` header, `llms.txt`). This is live, not latent: EPA's hourly
-  product is down every night until about 3:15 AM CT (`uvNightlyGap()`;
+  agents (`Link` header, `llms.txt`). By the code this happens every night,
+  not only in an outage: EPA's hourly product is down every night until
+  about 3:15 AM CT (`uvNightlyGap()`;
   `carryUvToday()`'s comment says the source switches at least twice a day),
   and the chain answers those hours from uvindexapi.com; `/api/health`'s
   `uv` row last changed at 3:15 AM today. For OpenUV the same lines would
@@ -521,8 +520,9 @@ Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
 
 - **AirNow's actual response to the Worker** (DATA-8): only a deployed
   canary can read it, and this audit deploys nothing.
-- **The FEMA helpline and the CAER line** on `/emergency`: both sites
-  refused the container (403, a Cloudflare bot challenge).
+- **The FEMA helpline and the CAER line** on `/emergency`: fema.gov
+  answered the container 403 and disasterassistance.gov's home page shows
+  no number; ehcma.org served a Cloudflare bot challenge.
 - **The admin views** (`ADMIN_KEY`) and **secret-scanning alerts** (the
   session's GitHub proxy refuses that path, as before).
 - **Web Push end to end**: no severe warning was active, and subscribing a
@@ -791,9 +791,10 @@ Times are UTC (Central is six hours behind).
   batches and re-run commands.
 - **17:20–17:25 Review and follow-up checks.** An independent review of the
   draft raised ten points; each was checked. No line on the AQI path has
-  changed since #292 (Nov 16), and D1 shows the model running about twice
-  the monitors' values, so DATA-8 now claims "at least part of every day"
-  plus every sample during the audit (17:00, 17:02, 17:23 modeled). The
+  changed since #292 (Nov 16), and a single modeled reading can set a
+  day's maximum in `aqi_daily`, so DATA-8 now claims "at least part of
+  every day" plus every sample during the audit (17:00, 17:02, 17:23
+  modeled). The
   pollen index's second page lists Dec 3 as `/node/14046` and
   `/node/14021`, undated; 14021 parses as the measured count, so all nine
   missing counts exist, and the DATA-7 fix must handle undated links.
