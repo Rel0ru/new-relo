@@ -340,8 +340,9 @@ Same scheme as the two earlier audits, most severe first:
   which was turned off because `/privacy` says Cloudflare's request logs are
   "not something this site adds to your browser". This is exactly that: on
   a sampled page view the visitor's browser sends Cloudflare a report
-  carrying the page URL for each blocked connection (every page registers
-  the service worker; `/alerts` also fetches the VAPID key). The site loads
+  carrying the page URL for each blocked connection (`/`, `/weather` and
+  `/alerts` in both languages register the service worker; `/alerts` also
+  fetches the VAPID key). The site loads
   no third-party script, so the monitoring has nothing to find.
   `/verify-site`'s edge check greps for `nel`, `report-to` and
   `speculation-rules` with the bot User-Agent, so it cannot see this.
