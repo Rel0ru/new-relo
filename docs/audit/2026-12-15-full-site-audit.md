@@ -851,7 +851,7 @@ Times are UTC (Central is six hours behind).
 - **17:28–17:29 Branch protection** (GET only): the ruleset's rules and
   the classic protection, both readable; they differ from the repository's
   account of them (DOC-4). `.github/dependabot.yml` present.
-- **17:31–17:36 Lighthouse 12** (installed with `npx` into the npm cache,
+- **17:30–17:33 Lighthouse 12** (installed with `npx` into the npm cache,
   run on the preinstalled Chromium with `--emulated-user-agent` set to the
   bot): `/` performance 100, accessibility 100, best practices 96, SEO 100,
   LCP 0.9 s, CLS 0, TBT 10 ms; `/alerts` 99, 100, 96, 100, LCP 0.8 s, CLS
