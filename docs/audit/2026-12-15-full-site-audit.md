@@ -518,6 +518,8 @@ Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
   in SEC-7; news links are `http(s)` by construction.
 - Zone, DNS, DNSSEC, CAA, DMARC, DKIM, DNS-AID, certificates: as recorded.
 - `/emergency`: five of seven numbers confirmed on the agencies' own sites.
+- Lighthouse: `/` 100/100/96/100 and `/alerts` 99/100/96/100
+  (performance, accessibility, best practices, SEO); LCP under 1 s.
 
 ## Not checked, and why
 
@@ -531,8 +533,9 @@ Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
 - **Web Push end to end**: no severe warning was active, and subscribing a
   browser would write to production KV.
 - **Safari/WebKit**: only Chromium is installed.
-- **Lighthouse**: not installed; page weights (17.5–54.7 KB) and TTFB
-  (0.14–0.74 s through the session proxy) were measured instead.
+- **The report-only CSP issues Lighthouse shows** (best practices 96): not
+  attributable to the site from this sandbox; re-check in an ordinary
+  browser's DevTools "Issues" panel on `/alerts`.
 - **The uvindexapi.com and OpenUV.io paths live**: EPA's hourly product was
   up throughout; the nightly switch is read from the code and the `uv`
   health stamp, not observed.
@@ -848,6 +851,21 @@ Times are UTC (Central is six hours behind).
 - **17:28–17:29 Branch protection** (GET only): the ruleset's rules and
   the classic protection, both readable; they differ from the repository's
   account of them (DOC-4). `.github/dependabot.yml` present.
+- **17:31–17:36 Lighthouse 12** (installed with `npx` into the npm cache,
+  run on the preinstalled Chromium with `--emulated-user-agent` set to the
+  bot): `/` performance 100, accessibility 100, best practices 96, SEO 100,
+  LCP 0.9 s, CLS 0, TBT 10 ms; `/alerts` 99, 100, 96, 100, LCP 0.8 s, CLS
+  0.066 (one `<div>`, below the 0.1 "good" line). The 4 best-practice
+  points are Chrome "inspector issues": with the service worker allowed,
+  Chromium here reports report-only CSP violations, `worker-src` for
+  `/sw.js` and `connect-src` for `/api/push/vapid-key`. No response from the
+  site carries a report-only policy (curl, and Chromium's own view of the
+  headers on `/`, `/alerts`, `/weather`, `/sw.js` and the VAPID route), and
+  this sandbox's Chromium runs under managed policies (egress CA,
+  address-space overrides for the proxy), so the report is put down to the
+  environment, not the site; it should be re-checked from an ordinary
+  browser. Lighthouse lets the service worker register, so its precache
+  requests may have gone out without the bot User-Agent.
 
 ## Re-run commands
 
