@@ -56,9 +56,9 @@ languages, NWS, NWPS, NHC, the Forest Service, TranStar, Crosby ISD and USGS
 match their upstreams, the Worker has logged zero errors in 132,758
 invocations since Dec 1, the Nu checker reports nothing, every `/api/*`
 body validates against `/openapi.json`, and axe reports no violation on any
-page in light, dark, with the phone menu open, or at desktop width. Ten of
-the 2026-12-01 audit's 12 fixes hold live; DATA-5 is re-checked across noon
-below, and CI-6's timing statement is off (DOC-3).
+page in light, dark, with the phone menu open, or at desktop width. Eleven of
+the 2026-12-01 audit's 12 fixes hold live, DATA-5 re-checked across noon
+Central; CI-6's timing statement is off (DOC-3).
 
 16 new findings: 2 high, 5 medium, 9 low.
 
@@ -87,7 +87,7 @@ below, and CI-6's timing statement is off (DOC-3).
 
 | ID | Live evidence today | Holds |
 |---|---|---|
-| DATA-5 | Before noon Central: the five all-day Dec 15 entries on `/api/calendar`, `/calendar`, the home card and MCP `get_school_events`; after noon: see the 18:05 log entry | See log |
+| DATA-5 | At 10:54 AM and again at 12:05 PM CST, the five all-day Dec 15 entries on `/api/calendar`, and "Flannel Day" (Dec 15 only) on `/calendar`, the home card and MCP `get_school_events`: unchanged across noon | Yes |
 | UI-8 | `/es/traffic`: the closure's location, schedule and lane text each in `lang="en"`; the 30 Spanish pages carry no unmarked English sentence | Yes |
 | API-5 | At 11:05 AM CT, KV's first hourly period was 10 AM; `/api/weather` `hourly[0]`, `/hourly` and MCP `get_forecast` began at 11 AM | Yes |
 | SEC-5 | Code: host allowlist, wake-up before store, cap 800; `/api/health` push 4 of 800 | As specified; residual in SEC-6 |
@@ -212,8 +212,8 @@ Same scheme as the two earlier audits, most severe first:
   highest reading. It is 0 on every day from Dec 1 to Dec 15 (and Nov 23)
   and was 1 on every other day since Nov 11. A single fallback reading can
   set a day's maximum, so this proves the fallback was used on every one of
-  those days, not that it was used all day. `/api/air` at 17:00, 17:02
-  and 17:23 UTC today: `"measured": false`, source Open-Meteo,
+  those days, not that it was used all day. `/api/air` at 17:00, 17:02,
+  17:23 and 18:05 UTC today: `"measured": false`, source Open-Meteo,
   `nearbyMonitor: null`, so both AirNow requests the Worker makes
   (`fetchAqiAirNow()` and `fetchNearbyOzone()`,
   `src/features/air.js:426,517`) were failing throughout this audit.
@@ -866,6 +866,13 @@ Times are UTC (Central is six hours behind).
   environment, not the site; it should be re-checked from an ordinary
   browser. Lighthouse lets the service worker register, so its precache
   requests may have gone out without the bot User-Agent.
+- **18:05:30** The scheduled capture, at 12:05 PM CST: `/api/calendar`
+  still lists all five all-day Dec 15 entries, and "Flannel Day" is still
+  on `/calendar` (1), the home card (1) and the MCP answer (2), as before
+  noon. DATA-5 holds. At the same minute `/api/air` was still modeled
+  and `/api/pollen` still served Dec 2.
+- **18:06** Finished. Raw captures (sweeps, upstream copies, browser and
+  Lighthouse results) stay in the session scratchpad, not the repository.
 
 ## Re-run commands
 
