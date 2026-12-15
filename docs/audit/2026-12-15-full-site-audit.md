@@ -27,7 +27,9 @@ leaves production alone, so:
   (`CrosbyNewsVerifyBot/1.0`), so the D1 page counts and the MCP usage
   counters file the audit as automated traffic, except the one browser
   User-Agent request the `/verify-site` skill allows for the byte
-  comparison (noted where it happened).
+  comparison (noted where it happened). Lighthouse and two Chromium runs
+  let the service worker register; its precache requests may have gone
+  out without the bot User-Agent.
 - D1 was read with `SELECT` only; KV with `list` and `get --remote`; the
   Cloudflare API with reads only; GitHub with `GET` only.
 - No `POST` was sent to `/api/push/*` or `/api/news/*`.
@@ -60,7 +62,7 @@ page in light, dark, with the phone menu open, or at desktop width. Eleven of
 the 2026-12-01 audit's 12 fixes hold live, DATA-5 re-checked across noon
 Central; CI-6's timing statement is off (DOC-3).
 
-16 new findings: 2 high, 5 medium, 9 low.
+17 new findings: 2 high, 6 medium, 9 low.
 
 ### Index
 
@@ -73,6 +75,7 @@ Central; CI-6's timing statement is off (DOC-3).
 | SEC-7 | Medium | A `</script>` in a school event's title or venue ends `/calendar`'s JSON-LD early; AirNow names and the NWS wind direction print unescaped | 2 |
 | UI-11 | Medium | The Markdown of `/`, `/es`, `/weather`, `/es/weather` prints the fallback UV value without naming uvindexapi.com or OpenUV.io; by the code, every night | 2 |
 | DATA-10 | Medium | A Connecticut high-school football recap is on `/news` as Crosby news | 3 |
+| SEC-8 | Medium | Cloudflare Page Shield is on: a sample of browsers get a report-only CSP and send violation reports to Cloudflare, which `/privacy` does not allow for | owner, 3 |
 | UI-12 | Low | The tab row hides the current tab on `/alerts` at every phone width up to 390 px, and on `/uv` at 320 px | 2 |
 | SEC-6 | Low | Push dispatch spends one KV read per subscription out of the tick's 1,000 operations; bulk reads would make it 8; `sendPush()` has no timeout | 2 |
 | LIVE-6 | Low | 19 of the Worker's 21 upstream fetch call sites have no timeout, inside a cron that fetches feed after feed | 2 |
@@ -151,7 +154,14 @@ Same scheme as the two earlier audits, most severe first:
   undated link either read the date from the count page's own `<title>`
   after fetching it, or from the link text; the latter is what Pollen
   watch reads, so it would cost the watch its independence for those
-  links, and the page title is the better source. Keep
+  links, and the page title is the better source. A `/node/` href carries
+  no "pollen" either, so the selector can recognise one only by its link
+  text or by sitting in the index's count listing; Pollen watch has the
+  same blind spot (it scopes to hrefs containing `pollen-mold`,
+  `.github/scripts/pollen-watch.mjs:96-97`), so a newest count published
+  only as a `/node/` link would be missed by both. Two candidates can share
+  a day and only one may parse (Dec 3), so try candidates newest-first
+  until one parses instead of throwing on the first. Keep
   `parsePollenCount()` as the strict gate. Pin it in
   `scripts/test-pollen-parse.mjs` with today's index saved as a fixture.
   Make the species note date-honest ("Only types the lab counted on
@@ -232,7 +242,10 @@ Same scheme as the two earlier audits, most severe first:
   Worker's key cannot be tried from here. AirNow's API home page lists only
   a Dec 17 maintenance window; third-party reports describe other AirNow
   endpoints retired with 410, nothing on these two. Workers Logs are off,
-  so the status AirNow gives the Worker is recorded nowhere.
+  so the status AirNow gives the Worker is recorded nowhere, and a
+  `wrangler tail` to read the cron's log line was refused (Cloudflare API
+  code 10013 on `POST …/workers/scripts/crosbynews/tails`, with each of the
+  three tokens in the session).
 - **Fix.** Record the AirNow failure: keep `aqi.degraded` with the HTTP
   status (as `uv.degraded` does) and report `air` as `ok: false` with that
   reason while the headline is modeled. Then read the status (one canary,
@@ -303,6 +316,41 @@ Same scheme as the two earlier audits, most severe first:
   model's higher bar in `news-ai.mjs`), or reject NFHS items naming a
   Connecticut opponent; add this headline to `test-fetch-news`. Hide the
   live item with the `/news?admin=` nuke until the routine's next run.
+
+### SEC-8 (Medium): Cloudflare Page Shield makes a sample of browsers report to Cloudflare
+
+- **Evidence.** The zone's Page Shield (client-side resource monitoring)
+  setting, read at 18:08: `{"enabled": true, "use_cloudflare_reporting_endpoint":
+  true}`, last changed 2026-05-30. Cloudflare's documentation ("How it
+  works", "CSP HTTP header format", read today): with monitoring on,
+  Cloudflare "automatically adds a `content-security-policy-report-only`
+  HTTP header to a sample of HTML responses", of the form `script-src
+  'unsafe-inline' 'unsafe-eval'; connect-src 'none'; report-uri
+  https://csp-reporting.cloudflare.com/cdn-cgi/script_monitor/report?…`,
+  and the "browser sends violation reports to Cloudflare"; it "may also
+  omit the resource monitoring header from requests identified as automated
+  traffic". In Chromium, on some loads of `/` and `/alerts` (Lighthouse
+  17:30–17:32; a capture at 17:32), the browser reported report-only
+  violations of exactly that policy: `worker-src` for `/sw.js` (the policy's
+  `script-src` has no `'self'`) and `connect-src` for
+  `/api/push/vapid-key` (`connect-src 'none'`). The Worker sends no such
+  header, and 30 curl samples and 23 Chromium samples, all with the bot
+  User-Agent, did not receive it.
+- **Why it matters.** Same class as the 2026-11-30 audit's SEC-1 (NEL),
+  which was turned off because `/privacy` says Cloudflare's request logs are
+  "not something this site adds to your browser". This is exactly that: on
+  a sampled page view the visitor's browser sends Cloudflare a report
+  carrying the page URL for each blocked connection (every page registers
+  the service worker; `/alerts` also fetches the VAPID key). The site loads
+  no third-party script, so the monitoring has nothing to find.
+  `/verify-site`'s edge check greps for `nel`, `report-to` and
+  `speculation-rules` with the bot User-Agent, so it cannot see this.
+- **Fix.** Owner's choice, as with NEL: turn resource monitoring off
+  (`PUT /zones/{zone}/page_shield` with `{"enabled": false}`, a zone change
+  reversible the same way), or disclose it on `/privacy` in both languages.
+  Then add `content-security-policy-report-only` to the `/verify-site` edge
+  grep, run it with a browser User-Agent and several samples, and record
+  the setting in `docs/ops/cloudflare-zone.md`.
 
 ### UI-12 (Low): the tab row hides the current page's tab on `/alerts` at phone widths
 
@@ -451,6 +499,7 @@ non-critical findings share one PR, two at most." Nothing can merge until
 CI-8 is cleared.
 
 0. **Owner, first:** CI-8 (GitHub billing). Then let #350 and #351 run.
+   SEC-8's zone setting (monitoring off, or keep it and disclose it).
    Optionally, the owner may have DATA-7 deployed by hand from its branch
    (`/deploy`) before CI-8 clears, accepting that production would run
    code not yet on `main` until the PR merges.
@@ -464,8 +513,10 @@ CI-8 is cleared.
 3. **Routine and CI** (`scripts/fetch-news.mjs` and its test,
    `.github/workflows/`, `package.json`, the lockfile, `.claude/rules/ci.md`,
    `docs/pages/pollen.md`, `docs/ops/ci-cd.md`, `docs/ops/github-security.md`,
-   `CLAUDE.md`): CI-7, DATA-10, CI-9, CI-10, DOC-3's Pollen watch line,
-   DOC-4.
+   `CLAUDE.md`, `.claude/skills/verify-site/SKILL.md`,
+   `docs/ops/cloudflare-zone.md`, and `src/pages/privacy.js` if SEC-8 is
+   disclosed): CI-7, DATA-10, CI-9, CI-10, DOC-3's Pollen watch line, DOC-4,
+   SEC-8's documentation.
 
 Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
 "Tests"), and each check is mutation-tested as `CLAUDE.md` describes.
@@ -494,8 +545,9 @@ Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
   both Markdown forms, PUT 405, self-canonical, unique titles (70 or fewer)
   and descriptions (65–158), `og:locale`, no `Last-Modified`.
 - All 38 non-page routes: right status and type, DELETE 405, 304 on every
-  ETag; one-hop redirects; 404s; security headers; nothing added at the
-  edge (headers and bytes).
+  ETag; one-hop redirects; 404s; security headers. For the bot
+  User-Agent the edge adds nothing (headers and bytes); for a sample of
+  browsers it adds Page Shield's header (SEC-8).
 - Feeds against upstreams: NWS 7-day, hourly and alerts; NWPS for six
   gauges; NHC; the Forest Service for Harris and seven neighbours; TranStar
   with a looser independent pattern; Crosby ISD for ten days; USGS rain by
@@ -533,9 +585,11 @@ Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
 - **Web Push end to end**: no severe warning was active, and subscribing a
   browser would write to production KV.
 - **Safari/WebKit**: only Chromium is installed.
-- **The report-only CSP issues Lighthouse shows** (best practices 96): not
-  attributable to the site from this sandbox; re-check in an ordinary
-  browser's DevTools "Issues" panel on `/alerts`.
+- **Page Shield's header in a response this audit could read**: it is
+  sampled and may be withheld from automated traffic, so 53 bot-labelled
+  samples never carried it; the evidence is the browser's own violation
+  reports and Cloudflare's documentation (SEC-8). An ordinary browser's
+  DevTools on `/alerts`, reloaded a few times, would show it.
 - **The uvindexapi.com and OpenUV.io paths live**: EPA's hourly product was
   up throughout; the nightly switch is read from the code and the `uv`
   health stamp, not observed.
@@ -843,7 +897,7 @@ Times are UTC (Central is six hours behind).
 - **17:28** uvindexapi.com, one request for Crosby's coordinates: `ok`,
   `America/Chicago`, 144 hourly rows, today's peak 3. The overnight
   fallback (UI-11) has data to serve.
-- **17:29** From the saved pages: 84 JSON-LD blocks, all parse (types
+- **17:28** From the saved pages: 84 JSON-LD blocks, all parse (types
   Organization, WebSite, BreadcrumbList, Event, WebPage, AboutPage,
   ContactPage, Dataset; no forecast, rating or FAQ schema); all 60 pages
   carry `en-US`, `es-MX` and `x-default` alternates pointing at the right
@@ -860,18 +914,28 @@ Times are UTC (Central is six hours behind).
   Chromium here reports report-only CSP violations, `worker-src` for
   `/sw.js` and `connect-src` for `/api/push/vapid-key`. No response from the
   site carries a report-only policy (curl, and Chromium's own view of the
-  headers on `/`, `/alerts`, `/weather`, `/sw.js` and the VAPID route), and
-  this sandbox's Chromium runs under managed policies (egress CA,
-  address-space overrides for the proxy), so the report is put down to the
-  environment, not the site; it should be re-checked from an ordinary
-  browser. Lighthouse lets the service worker register, so its precache
+  headers on `/`, `/alerts`, `/weather`, `/sw.js` and the VAPID route).
+  First put down to the sandbox's managed Chromium policies; at 18:07–18:10
+  traced to Cloudflare Page Shield instead (SEC-8). Lighthouse lets the service worker register, so its precache
   requests may have gone out without the bot User-Agent.
 - **18:05:30** The scheduled capture, at 12:05 PM CST: `/api/calendar`
   still lists all five all-day Dec 15 entries, and "Flannel Day" is still
   on `/calendar` (1), the home card (1) and the MCP answer (2), as before
   noon. DATA-5 holds. At the same minute `/api/air` was still modeled
   and `/api/pollen` still served Dec 2.
-- **18:06** Finished. Raw captures (sweeps, upstream copies, browser and
+- **18:07–18:10 Review follow-ups.** Page Shield read from the zone API
+  (enabled, Cloudflare reporting endpoint); 30 curl samples of `/alerts`
+  with the bot User-Agent: no report-only header; 20 fresh Chromium
+  contexts and three more loads with the service worker allowed: none
+  either; Cloudflare's client-side security docs describe the sampled
+  header and its omission for automated traffic, and its directives match
+  the violations Chromium reported (SEC-8). `.github/scripts/pollen-watch.mjs`
+  scopes to `pollen-mold` hrefs, so it shares the `/node/` blind spot
+  (DATA-7's fix updated).
+- **18:11** `wrangler tail crosbynews` to read the 18:15 cron's AirNow log
+  line: refused by the Cloudflare API (code 10013), and the same for a
+  direct `POST …/tails` with each of the three tokens (DATA-8).
+- **18:12** Finished. Raw captures (sweeps, upstream copies, browser and
   Lighthouse results) stay in the session scratchpad, not the repository.
 
 ## Re-run commands
