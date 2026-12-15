@@ -80,7 +80,7 @@ below, and CI-6's timing statement is off (DOC-3).
 | UI-13 | Low | Push notifications are English and open the English `/alerts` for subscribers from `/es/alerts` | 2 |
 | CI-9 | Low | `npm audit`: 3 high (one `ws` advisory) through wrangler 4.169.0; 4.171.0 is outside the range | 3 |
 | CI-10 | Low | "Browser tests" failed on #349's PR and merge (`test-sw-offline`, which depends on every live upstream) and #349 merged | 3 |
-| DOC-3 | Low | `cron.js` header still says calendar ~24 h; Pollen watch's "5 to 14 hours" was 1.5–21 h; a rain-series date | 2, 3 |
+| DOC-3 | Low | `cron.js` header still says calendar ~24 h; Pollen watch's "5 to 14 hours" was 1.5–21 h; a rain-series date; the nightly UV comment | 2, 3 |
 | DOC-4 | Low | `main`'s live protection requires five checks, not the two `CLAUDE.md` names, and contradicts `docs/ops/ci-cd.md` and `github-security.md` on CodeQL, strictness and readability | 3 |
 
 ## The 12 fixes of 2026-12-01, re-checked
@@ -403,7 +403,7 @@ Same scheme as the two earlier audits, most severe first:
   needs no network. Making the job required is a branch-protection setting,
   so it is the owner's step (a session gets 403 on repository settings).
 
-### DOC-3 (Low): three statements the code or the data contradict
+### DOC-3 (Low): four statements the code or the data contradict
 
 - `src/cron.js:7-16`: "calendar ~24h (Crosby ISD's calendar changes
   rarely), and / and burnban every tick". #341 made it about every three
@@ -413,6 +413,9 @@ Same scheme as the two earlier audits, most severe first:
   1.5–21.1 h late, five over 14 h, and the Dec 2 slot never ran.
 - `src/features/rain.js:22-23` says the second precipitation series "began
   2026-07-13"; USGS's metadata says 2026-08-17.
+- `src/features/air.js:291-295` says that during EPA's nightly 404 "the
+  daily peak still answers, the site shows it". Since #344 the chain asks
+  uvindexapi.com first, and shows its hourly rows whenever it answers.
 
 ### DOC-4 (Low): the documented branch protection is not the live one
 
@@ -456,7 +459,7 @@ CI-8 is cleared.
    backfill, `docs/pages/pollen.md`, closing #348.
 2. **Site code** (`src/`, its tests, `docs/pages/`, `docs/endpoints/`):
    DATA-8, SEC-7, UI-11, UI-12, SEC-6, LIVE-6, DATA-9, UI-13, and DOC-3's
-   `cron.js` and `rain.js` lines. Touches `/sw.js` (UI-13) but no
+   `cron.js`, `rain.js` and `air.js` lines. Touches `/sw.js` (UI-13) but no
    CSP-hashed script.
 3. **Routine and CI** (`scripts/fetch-news.mjs` and its test,
    `.github/workflows/`, `package.json`, the lockfile, `.claude/rules/ci.md`,
