@@ -246,3 +246,41 @@ Times are UTC (Central is six hours behind).
   at every width** (tabs need 379 px in English and 391 px in Spanish; the
   row gets the viewport minus 32 px), and `/uv` and `/es/uv` too at 320 px
   (UI-12).
+- **17:11** Cloudflare API: the live Worker is version `724e487d`, deployed
+  2026-12-10 20:47 UTC by #349's merge. GraphQL `workersInvocationsAdaptive`
+  for Dec 1–15: 132,758 invocations, every one `success` except three
+  `clientDisconnected`; CPU p99 at most 114 ms on any day.
+- **17:12** News snapshot (written 10:58 UTC today, 10 items): DATA-4 holds,
+  no title ends in its outlet or a section label. **"Game Recap: Varsity
+  Football Crosby High School vs. Derby High School" (NFHS Network, Nov 2)
+  is a Connecticut game**: the NFHS page carries the Connecticut
+  Interscholastic Athletic Conference as its publisher (DATA-10).
+- **17:12** The one browser-User-Agent request: `/contact` for iPhone Safari
+  and for the bot, byte-identical.
+- **17:13** Spanish pages: an HTML parser walked every text node of the 30
+  `/es` pages outside `lang="en"` and flagged any with two or more common
+  English function words. Nothing flagged. Control: the same scan with
+  `lang` ignored flags 13 passages on `/weather`. Read the Spanish strings
+  added since the last audit (UV notes, `/methods`, `/es/mcp`): correct,
+  and the cloud factors in the text match the code.
+- **17:14–17:17 `/emergency` numbers** against the agencies' own sites:
+  Poison Control (poison.org), CenterPoint electric and gas
+  (centerpointenergy.com), the Red Cross (redcross.org) and the Harris
+  County Sheriff ((713) 221-6000 on harriscountyso.org, read with
+  Playwright) confirmed. FEMA's helpline: disasterassistance.gov's home page
+  shows no number and fema.gov answers the container 403. The CAER line
+  (281-476-2237): ehcma.org serves the container a Cloudflare bot
+  challenge, a web search found no page with the number, and Seabrook's
+  official emergency page links CAER Online without one. Those two stay
+  unconfirmed here.
+- **17:17–17:18 The 2026-12-01 fixes, live.** UI-8: the `/es/traffic`
+  closure's location, schedule and lanes each in `lang="en"`. API-4:
+  `/alerts.xml` and `/news.xml` ETags are body digests
+  (`W/"OjjcDoHrn0Vg…"`). UI-9: the home "Today" rows are High 55°, Low 36°,
+  rain, UV, wind, humidity, dew point, air quality; no feels-like row.
+  UI-10: the older-datum table has no "#" column. CI-6: measured against
+  the latest weekday 17:23 UTC slot before each run, the ten scheduled
+  Pollen watch runs since Dec 1 started 14.4, 21.1, 1.5, 6.6, 12.3, 9.4,
+  13.6, 15.2, 15.5 and 20.0 h late, five of them more than 14 h (the Dec 2
+  slot never ran); the workflow
+  comment and `docs/pages/pollen.md` now say "5 to 14 hours".
