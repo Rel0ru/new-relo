@@ -773,6 +773,24 @@ Times are UTC (Central is six hours behind).
   index's batch numbers now match "Proposed PR batches", CI-8 notes the
   hand-deploy route as the owner's call, and the log times were reconciled
   against the commit times.
+- **17:26–17:31 Discovery, sitemap, privacy.** The digest
+  `/.well-known/agent-skills/index.json` publishes equals the SHA-256 of
+  the served `SKILL.md`; the server card and `server.json` both say 1.10.0;
+  `security.txt` expires 2027-10-01. The sitemap dates each feed page by
+  its content's last change (`/pollen` Dec 2, `/tropics` Nov 30, `/uv`
+  09:15 UTC today). D1 `hits`: `agent` holds 24 fixed classes and `ref` 9
+  (none, internal, other-site, six named engines and assistants); paths
+  outside the page set are bucketed (`(other)`, `(icons)`, `(well-known)`,
+  `(api-other)`) or are the named routes; retention 400 days. Matches
+  `.claude/rules/privacy.md`.
+- **17:31** For DATA-5, the pre-noon state in detail: `/api/calendar`'s
+  all-day Dec 15 entries are "BES 12 days of Holiday Dress Up!", "BES
+  Holiday Parties", "CKC 12 Days of Christmas - Flannel Day", "Final
+  Exams" and "NES 12 Days of Christmas" ("Final Exams" also on Dec 16 and
+  17, so "Flannel Day", Dec 15 only, is the marker for the HTML and MCP
+  surfaces: once on `/calendar` and the home card, twice in the MCP
+  answer). A background job captures the same four surfaces at 18:05:30
+  UTC.
 
 ## Re-run commands
 
