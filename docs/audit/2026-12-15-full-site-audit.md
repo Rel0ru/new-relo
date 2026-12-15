@@ -417,7 +417,7 @@ Same scheme as the two earlier audits, most severe first:
 
 ### DOC-4 (Low): the documented branch protection is not the live one
 
-- **Evidence (GET, 17:30).** The ruleset `new-relo-main-ruleset` requires
+- **Evidence (GET, 17:29).** The ruleset `new-relo-main-ruleset` requires
   "Build check (dry-run)", "Syntax check", "Analyze (actions)" and
   "Analyze (javascript-typescript)", with
   `strict_required_status_checks_policy: false` and no `code_scanning`
@@ -840,7 +840,7 @@ Times are UTC (Central is six hours behind).
   ContactPage, Dataset; no forecast, rating or FAQ schema); all 60 pages
   carry `en-US`, `es-MX` and `x-default` alternates pointing at the right
   pair.
-- **17:29–17:31 Branch protection** (GET only): the ruleset's rules and
+- **17:28–17:29 Branch protection** (GET only): the ruleset's rules and
   the classic protection, both readable; they differ from the repository's
   account of them (DOC-4). `.github/dependabot.yml` present.
 
