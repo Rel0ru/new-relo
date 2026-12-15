@@ -219,7 +219,9 @@ Same scheme as the two earlier audits, most severe first:
   (`fetchAqiAirNow()` and `fetchNearbyOzone()`,
   `src/features/air.js:426,517`) were failing throughout this audit.
   `/api/health`'s `air` row is `ok: true`, because the cron judges it on
-  whether any AQI came back (`src/cron.js:61,67`). `/air` and MCP say
+  whether any AQI came back (`src/cron.js:61,67`). The MCP server's `instructions`
+  still advertise "a measured air-quality index (EPA/AirNow)"; the tool
+  itself says "Modeled estimate". `/air` and MCP say
   "modeled", so nothing false is published, but the page's measured
   numbers and its "nearest monitor" card have been missing, at least part
   of every day, for two weeks, unnoticed.
@@ -791,6 +793,16 @@ Times are UTC (Central is six hours behind).
   surfaces: once on `/calendar` and the home card, twice in the MCP
   answer). A background job captures the same four surfaces at 18:05:30
   UTC.
+- **17:28–17:30 MCP error paths and the modern era.** `get_forecast
+  {"hours": -3}`: `isError` with "must be a whole number from 1 to 48";
+  an unknown tool: -32602; a broken body: -32700. `server/discover` at
+  2026-07-28 without `Mcp-Method`: -32020 "Header mismatch"; with it and
+  without client capabilities: -32602; with both: four supported versions,
+  1.10.0. The server's `instructions` advertise "a measured air-quality
+  index (EPA/AirNow)" while `get_air_quality` correctly says "Modeled
+  estimate" (DATA-8).
+- **17:30** EPA `getEnvirofactsUVHOURLY/ZIP/77532`: 7 AM–5 PM values
+  0, 0, 1, 2, 3, 3, 3, 2, 1, 0, 0, equal to KV `weather.uv.hourly`.
 
 ## Re-run commands
 
