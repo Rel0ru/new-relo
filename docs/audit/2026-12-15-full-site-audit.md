@@ -53,3 +53,108 @@ Times are UTC (Central is six hours behind).
 - **16:54** Captured `/api/calendar`, `/calendar`, the home page and MCP
   `get_school_events` before noon Central, to re-check DATA-5 across noon:
   five all-day entries dated Dec 15 ("Final Exams" and four dress-up days).
+- **16:53–16:55 Build.** `npm ci` then `npx wrangler deploy --dry-run`
+  (wrangler 4.169.0): pass, 864.05 KiB, 242.54 KiB gzipped, bindings
+  `WEATHER`, `DB`, `ASSETS`, `MCP_METRICS`, `SITE_METRICS`. `npm audit`: 3
+  high, all one advisory (`ws` 8.0.0–8.22.2, GHSA-37g9-w4hg-h9qr) through
+  `miniflare` in wrangler ≤ 4.170.0 (dev-only; see CI-9).
+- **16:55 `/api/health`.** Cron 0.2 h ago; every feed `ok` except
+  **pollen: `ok: false`, "HHD pollen index listed no count pages", content
+  unchanged since Dec 2 (313.7 h)**. Push: 4 subscriptions of 800.
+- **16:55–16:58 Pollen.** `/api/pollen` serves `countDate` 2026-12-02.
+  HHD's index (fetched from the container) now links each count at the site
+  root, `/houston-pollen-mold-spore-count-tuesday-december-152026`, not under
+  `/services/pollen-mold/`; page 2 of the index has Dec 4, 7 and 8 the same
+  way. The real `pollenNewestFromIndex()` on today's index returns `null`;
+  the real `parsePollenCount()` on today's page parses all four groups and
+  the species lists. So the selector's path prefix is the only break
+  (DATA-7).
+- **16:58–17:00 Why nobody fixed it.** Pollen watch filed #348 on Dec 4
+  ("serving 2026-12-02, published 2026-12-04") and it is still open with no
+  comment. The `@claude` workflow has no run for that event: the issue is
+  created with `github.token`, and GitHub starts no workflow run from an
+  event made with `GITHUB_TOKEN` (CI-7). Then the Dec 12 and Dec 15 Pollen
+  watch runs failed with "The job was not started because your account is
+  locked due to a billing issue."
+- **17:00–17:04 GitHub Actions.** Every job since 2026-12-11 22:12 UTC has
+  been refused for the billing lock: both open PRs (#350, a test-only
+  CodeQL fix; #351, a `claude.yml` change), three News fallback runs, both
+  Pollen watch runs, and the scheduled code scan (CI-8). The last deploy
+  was #349's merge on Dec 10 20:46, whose deploy job passed; #349's titles
+  are live. On that run and on #349's PR run, the non-required "Browser
+  tests" job failed: `test-sw-offline` timed out after 30 s waiting for
+  `networkidle` on `/` under `wrangler dev`; it passes here today (CI-10).
+- **17:04–17:10 UV fallback chain (#344–#346).** Read the diff of
+  `src/features/air.js`, `uv.js`, `weather.js`, `cron.js` and the MCP
+  server. Live state (KV `weather`, read only): EPA's hourly product is the
+  source now (no `source`, no `degraded`, 11 rows 7 AM–5 PM); the `openuv`
+  key does not exist, so OpenUV.io has never been called. `wrangler secret
+  list`: `ADMIN_KEY`, `AIRNOW_API_KEY`, `OPENUV_API_KEY`, `USGS_ACCOUNT_ID`,
+  `USGS_API_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`; no literal key in
+  the repository. Read both providers' terms on their own sites:
+  uvindexapi.com (terms dated 2026-01-17) requires "a visible link to
+  uvindexapi.com on any page where the UV Index data is displayed", CC BY-SA
+  4.0, 1,000 requests a day per IP; OpenUV.io's `/kb/tos` (a script-rendered
+  page, read with Playwright) permits display "to individual end-users of
+  your application(s)" and forbids transfer "outside of your
+  application(s)", and lists "modify … prepare derivative work(s)" among the
+  prohibited acts, while its FAQ invites cloud correction (the code's
+  comment quotes it).
+- **17:10–17:14 UV attribution, every surface.** With the repository's
+  harness, rendered all 60 pages in HTML and Markdown three times (EPA
+  rows, uvindexapi.com rows, OpenUV rows, with different values) and kept
+  the outputs that change with the UV source. HTML of `/`, `/es`,
+  `/weather`, `/es/weather`, `/uv`, `/es/uv` and the Markdown of `/uv`,
+  `/es/uv` name the source. **The Markdown of `/`, `/es`, `/weather` and
+  `/es/weather` prints the value ("UV tomorrow: 11 (Extreme)", "[Peak UV
+  tomorrow](…/uv): Extreme (11)") and names neither provider** (UI-11).
+  `test-uv-fallback` pins only the HTML of those four. `/api/weather` and
+  MCP strip OpenUV's numbers as intended (`uvForExport`), and say why.
+- **17:14–17:18 Push subscribe (SEC-5's fix), code only.** The endpoint
+  must be an allowlisted push host over HTTPS; the Worker sends the same
+  empty VAPID wake-up the cron sends and stores the endpoint only on 2xx;
+  new endpoints are refused past 800. Cloudflare's KV limits page, read
+  today through the Cloudflare docs search: 1,000 operations per invocation
+  on both plans, and a bulk `get()` of up to 100 keys counts as one. The
+  dispatch does one `get` per subscription and one `delete` per pruned one,
+  mid-tick, and the rest of the tick (feeds, D1 cached reads, the MCP
+  rollup over 30 shards, `cron_status`) runs after it (SEC-6).
+- **17:14–17:18 Live page sweep** (60 URLs from the live `/sitemap.xml`; for
+  each: GET as HTML, HEAD, `If-None-Match`, `?format=md`, `Accept:
+  text/markdown`, PUT). All 60: 200, one `<h1>`, 17.5–54.7 KB (median
+  26.5 KB), `Vary: Accept`, no `Last-Modified` (LIVE-4 holds), HEAD 200,
+  both Markdown forms identical and `text/markdown`, PUT 405 with `Allow:
+  GET, HEAD` (`/mcp` adds POST and OPTIONS; `/es/mcp` 404 by design). Every
+  ETag revalidates to 304 (the two `/mcp` pages send none). Titles 70
+  characters or fewer once entities are decoded, unique; descriptions
+  65–158, unique; self-canonical; `lang` `en` and `es-MX`; `og:locale` on
+  all 60.
+- **17:18–17:22 D1** (SELECT only; no migrations pending). Rain: 96
+  readings every day Nov 30–Dec 14. Gauges: six a day. **Pollen: newest row
+  Dec 2**; nine published counts are missing (DATA-7). **AQI: `measured` is
+  0 for every day since Dec 1**, and Nov 23 (DATA-8).
+- **17:22–17:28 AQI.** `/api/air` now: Open-Meteo modeled, `nearbyMonitor`
+  null, so both AirNow requests the Worker makes are failing.
+  `/api/health` says `air: ok`, because the row is judged on whether any
+  AQI came back. From the container, both AirNow endpoints answer 401
+  "Invalid API key" to a dummy key, so they exist, but the key check comes
+  first and the cause can't be told apart from here; AirNow's API home page
+  lists only a Dec 17 maintenance window, and a web search found
+  third-party reports of other AirNow endpoints retired with 410 but
+  nothing on `ziplatlong` or `/aq/data/`. Without Workers Logs, nothing
+  records the status AirNow gives the Worker.
+- **17:22–17:24 Non-page routes** (38): every one 200 with the documented
+  type; none sends `Last-Modified`; every ETag revalidates to 304; DELETE
+  405 on all. `/og-image.png` is byte-identical to `/icon-maskable-512.png`
+  (512 × 512), by design in `scripts/build-icons.mjs`, with a `summary`
+  card. 404s: HTML in the path's language with `Vary: Accept` and
+  `Cache-Control: no-store` (LIVE-5 holds); `POST /nope` and `POST /es/mcp`
+  404; `OPTIONS /api/weather` 204; `/weather/` one 301; www and http one
+  301 each, query kept. Homepage security headers all present; no `nel`,
+  `report-to` or `speculation-rules`.
+- **17:24–17:28 MCP.** `initialize` (2025-06-18, as `crosbynews-verify`):
+  server 1.10.0. `tools/list`: 17. Each tool called with no arguments: all
+  answer. `get_pollen` says "measured count for Wednesday, Dec 2"; `/pollen`
+  says "Count for Wednesday, December 2, 2026", then "Only types the lab
+  actually counted today are listed"; `/weather` says "Mold: Low (count of
+  Dec 2)".
