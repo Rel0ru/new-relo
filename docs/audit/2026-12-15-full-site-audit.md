@@ -775,7 +775,7 @@ Times are UTC (Central is six hours behind).
   index's batch numbers now match "Proposed PR batches", CI-8 notes the
   hand-deploy route as the owner's call, and the log times were reconciled
   against the commit times.
-- **17:26–17:31 Discovery, sitemap, privacy.** The digest
+- **17:25–17:26 Discovery, sitemap, privacy.** The digest
   `/.well-known/agent-skills/index.json` publishes equals the SHA-256 of
   the served `SKILL.md`; the server card and `server.json` both say 1.10.0;
   `security.txt` expires 2027-10-01. The sitemap dates each feed page by
@@ -785,7 +785,7 @@ Times are UTC (Central is six hours behind).
   outside the page set are bucketed (`(other)`, `(icons)`, `(well-known)`,
   `(api-other)`) or are the named routes; retention 400 days. Matches
   `.claude/rules/privacy.md`.
-- **17:31** For DATA-5, the pre-noon state in detail: `/api/calendar`'s
+- **17:26** For DATA-5, the pre-noon state in detail: `/api/calendar`'s
   all-day Dec 15 entries are "BES 12 days of Holiday Dress Up!", "BES
   Holiday Parties", "CKC 12 Days of Christmas - Flannel Day", "Final
   Exams" and "NES 12 Days of Christmas" ("Final Exams" also on Dec 16 and
@@ -793,7 +793,7 @@ Times are UTC (Central is six hours behind).
   surfaces: once on `/calendar` and the home card, twice in the MCP
   answer). A background job captures the same four surfaces at 18:05:30
   UTC.
-- **17:28–17:30 MCP error paths and the modern era.** `get_forecast
+- **17:27 MCP error paths and the modern era.** `get_forecast
   {"hours": -3}`: `isError` with "must be a whole number from 1 to 48";
   an unknown tool: -32602; a broken body: -32700. `server/discover` at
   2026-07-28 without `Mcp-Method`: -32020 "Header mismatch"; with it and
@@ -801,7 +801,7 @@ Times are UTC (Central is six hours behind).
   1.10.0. The server's `instructions` advertise "a measured air-quality
   index (EPA/AirNow)" while `get_air_quality` correctly says "Modeled
   estimate" (DATA-8).
-- **17:30** EPA `getEnvirofactsUVHOURLY/ZIP/77532`: 7 AM–5 PM values
+- **17:27** EPA `getEnvirofactsUVHOURLY/ZIP/77532`: 7 AM–5 PM values
   0, 0, 1, 2, 3, 3, 3, 2, 1, 0, 0, equal to KV `weather.uv.hourly`.
 
 ## Re-run commands
