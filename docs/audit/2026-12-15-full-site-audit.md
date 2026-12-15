@@ -722,3 +722,83 @@ Times are UTC (Central is six hours behind).
   13.6, 15.2, 15.5 and 20.0 h late, five of them more than 14 h (the Dec 2
   slot never ran); the workflow
   comment and `docs/pages/pollen.md` now say "5 to 14 hours".
+
+## Re-run commands
+
+Every live request uses the bot User-Agent:
+
+```bash
+UA='Mozilla/5.0 (compatible; CrosbyNewsVerifyBot/1.0; +https://crosbynews.com/)'
+```
+
+DATA-7 (expect today's weekday date, or Friday's at a weekend, and
+`pollen.ok: true`):
+
+```bash
+curl -s -A "$UA" https://crosbynews.com/api/pollen | python3 -c "import sys,json; print(json.load(sys.stdin)['countDate'])"
+curl -s -A "$UA" https://crosbynews.com/api/health | python3 -c "import sys,json; print(json.load(sys.stdin)['feeds']['pollen'])"
+curl -sL https://www.houstonhealth.org/services/pollen-mold | grep -oiE 'href="[^"]*pollen-mold[^"]*[0-9]{4}"' | sort -u
+```
+
+DATA-7, the selector against a saved index (save as a `.mjs` file outside
+the repository; expect the newest count, not `null`):
+
+```js
+import { readFileSync } from "node:fs";
+import { pollenNewestFromIndex } from "/home/user/new-relo/src/features/pollen.js";
+console.log(pollenNewestFromIndex(readFileSync(process.argv[2], "utf8")));
+```
+
+CI-8 and CI-7 (expect runs that started; after a Pollen watch issue, a
+`claude.yml` run with event `issues`):
+
+```bash
+gh api "repos/reloru/new-relo/actions/runs?per_page=10" --jq '.workflow_runs[] | [.name, .event, .created_at, .conclusion] | @tsv'
+gh api "repos/reloru/new-relo/actions/workflows/claude.yml/runs?per_page=5&event=issues" --jq '.workflow_runs[] | [.created_at, .conclusion] | @tsv'
+```
+
+DATA-8 (expect `measured: true`, or `air.ok: false` with AirNow's status
+while it is not):
+
+```bash
+curl -s -A "$UA" https://crosbynews.com/api/air | python3 -c "import sys,json; a=json.load(sys.stdin)['airQuality']; print(a['measured'], a['source'], a['nearbyMonitor'])"
+npx wrangler d1 execute crosby-record --remote --command "SELECT day, measured FROM aqi_daily ORDER BY day DESC LIMIT 7"
+```
+
+SEC-7 and UI-11 use the harness. The scripts this audit ran are short:
+`xss.mjs` put `"'><img src=x onerror=alert(1)></script><svg onload=1>` into
+every string of every KV fixture (`createHarness({ mutate })`), rendered
+each `PAGES` path in both languages and both forms, and printed the 220
+characters before each unescaped hit; `uv-surfaces.mjs` rendered every page
+three times with `weather.uv` set to EPA rows, `source: "uvindexapi"` rows
+and `source: "openuv"` rows with different values, and listed the outputs
+that change with the source and whether each names it.
+
+DATA-10:
+
+```bash
+curl -s -A "$UA" https://crosbynews.com/api/news | python3 -c "import sys,json; [print(i['source'], '|', i['title']) for i in json.load(sys.stdin)['items']]"
+```
+
+UI-12 (Playwright; expect `true` for each once fixed):
+
+```js
+// for w of [320, 360, 375, 390] and u of ["/alerts", "/es/alerts", "/uv", "/es/uv"]
+const n = document.querySelector("nav.tab-row"), a = n.querySelector("[aria-current]");
+a.getBoundingClientRect().right <= n.getBoundingClientRect().right + 1;
+```
+
+DATA-9 (four oxygen and four temperature values at one stamp; compare the
+one `/api/fishing` shows):
+
+```bash
+curl -s "https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items?monitoring_location_id=USGS-$(curl -s -A "$UA" https://crosbynews.com/api/fishing | python3 -c "import sys,json; print([s['id'] for s in json.load(sys.stdin)['stations'] if 'Jack' in s['spot']][0])")&parameter_code=00010,00300&f=json" | python3 -c "import sys,json; [print(f['properties']['parameter_code'], f['properties']['time_series_id'][:8], f['properties']['value']) for f in json.load(sys.stdin)['features']]"
+```
+
+CI-9: `npm audit` (expect 0 vulnerabilities).
+
+The browser pass is the earlier audits' method: Playwright Chromium with the
+bot User-Agent and service workers blocked, axe-core injected in a context
+with `bypassCSP: true`, the Nu checker from the `vnu-jar` npm package, and
+Ajv 2020 with formats against each `/api/*` 200 schema in `/openapi.json`,
+all installed in the session's scratchpad, not the repository.
