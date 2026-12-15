@@ -803,6 +803,14 @@ Times are UTC (Central is six hours behind).
   estimate" (DATA-8).
 - **17:27** EPA `getEnvirofactsUVHOURLY/ZIP/77532`: 7 AM–5 PM values
   0, 0, 1, 2, 3, 3, 3, 2, 1, 0, 0, equal to KV `weather.uv.hourly`.
+- **17:28** uvindexapi.com, one request for Crosby's coordinates: `ok`,
+  `America/Chicago`, 144 hourly rows, today's peak 3. The overnight
+  fallback (UI-11) has data to serve.
+- **17:29** From the saved pages: 84 JSON-LD blocks, all parse (types
+  Organization, WebSite, BreadcrumbList, Event, WebPage, AboutPage,
+  ContactPage, Dataset; no forecast, rating or FAQ schema); all 60 pages
+  carry `en-US`, `es-MX` and `x-default` alternates pointing at the right
+  pair.
 
 ## Re-run commands
 
