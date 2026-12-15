@@ -46,8 +46,9 @@ backstop built for exactly this failure filed issue #348 on Dec 4, but the
 22:12 UTC GitHub has refused every Actions job on the account for a billing
 lock (CI-8): no CI on pull requests, so nothing can merge, no deploy on
 merge, no Pollen watch, no News fallback, no scheduled code scan. CI-8 is
-the owner's to clear in GitHub's billing settings; every fix below waits on
-it.
+the owner's to clear in GitHub's billing settings. Until then no fix can
+merge; a hand deploy from a branch (`/deploy`) is possible but would put
+code on production that is not on `main`, which is the owner's call.
 
 Everything else is healthy: all 38 local checks pass, the dry-run build
 passes, all 60 pages and 38 other routes answer correctly in both
@@ -67,19 +68,19 @@ below, and CI-6's timing statement is off (DOC-3).
 |---|---|---|---|
 | DATA-7 | High | `/pollen` frozen on Dec 2 for 13 days: HHD moved its count pages out of `/services/pollen-mold/`; nine counts missing from the record | 1 |
 | CI-8 | High | GitHub Actions refused on the account since Dec 11 for a billing lock: no CI, merges, deploys, watches or scans | owner |
-| CI-7 | Medium | Pollen watch's issue can never start the `@claude` run: it is created with `GITHUB_TOKEN` | 2 |
-| DATA-8 | Medium | Air quality has been the modeled fallback since Dec 1 while `/api/health` says `air: ok`; AirNow's failure is recorded nowhere | 1 |
-| SEC-7 | Medium | A `</script>` in a school event's title or venue ends `/calendar`'s JSON-LD early; AirNow names and the NWS wind direction print unescaped | 1 |
-| UI-11 | Medium | The Markdown of `/`, `/es`, `/weather`, `/es/weather` prints the fallback UV value without naming uvindexapi.com or OpenUV.io; live nightly | 1 |
-| DATA-10 | Medium | A Connecticut high-school football recap is on `/news` as Crosby news | 2 |
-| UI-12 | Low | The tab row hides the current tab on `/alerts` at every phone width up to 390 px, and on `/uv` at 320 px | 1 |
-| SEC-6 | Low | Push dispatch spends one KV read per subscription out of the tick's 1,000 operations; bulk reads would make it 8; `sendPush()` has no timeout | 1 |
-| LIVE-6 | Low | 19 of the Worker's 21 upstream fetch call sites have no timeout, inside a cron that fetches feed after feed | 1 |
-| DATA-9 | Low | Jack's Ditch shows oxygen from one depth and temperature from another, unlabelled, chosen by response order | 1 |
-| UI-13 | Low | Push notifications are English and open the English `/alerts` for subscribers from `/es/alerts` | 1 |
-| CI-9 | Low | `npm audit`: 3 high (one `ws` advisory) through wrangler 4.169.0; 4.171.0 is outside the range | 2 |
-| CI-10 | Low | "Browser tests" failed on #349's PR and merge (`test-sw-offline`, which depends on every live upstream) and #349 merged | 2 |
-| DOC-3 | Low | `cron.js` header still says calendar ~24 h; Pollen watch's "5 to 14 hours" was 1.5–21 h; a rain-series date | 1, 2 |
+| CI-7 | Medium | Pollen watch's issue can never start the `@claude` run: it is created with `GITHUB_TOKEN` | 3 |
+| DATA-8 | Medium | AirNow has failed at least part of every day since Dec 1, and all through this audit, while `/api/health` says `air: ok`; the failure is recorded nowhere | 2 |
+| SEC-7 | Medium | A `</script>` in a school event's title or venue ends `/calendar`'s JSON-LD early; AirNow names and the NWS wind direction print unescaped | 2 |
+| UI-11 | Medium | The Markdown of `/`, `/es`, `/weather`, `/es/weather` prints the fallback UV value without naming uvindexapi.com or OpenUV.io; live nightly | 2 |
+| DATA-10 | Medium | A Connecticut high-school football recap is on `/news` as Crosby news | 3 |
+| UI-12 | Low | The tab row hides the current tab on `/alerts` at every phone width up to 390 px, and on `/uv` at 320 px | 2 |
+| SEC-6 | Low | Push dispatch spends one KV read per subscription out of the tick's 1,000 operations; bulk reads would make it 8; `sendPush()` has no timeout | 2 |
+| LIVE-6 | Low | 19 of the Worker's 21 upstream fetch call sites have no timeout, inside a cron that fetches feed after feed | 2 |
+| DATA-9 | Low | Jack's Ditch shows oxygen from one depth and temperature from another, unlabelled, chosen by response order | 2 |
+| UI-13 | Low | Push notifications are English and open the English `/alerts` for subscribers from `/es/alerts` | 2 |
+| CI-9 | Low | `npm audit`: 3 high (one `ws` advisory) through wrangler 4.169.0; 4.171.0 is outside the range | 3 |
+| CI-10 | Low | "Browser tests" failed on #349's PR and merge (`test-sw-offline`, which depends on every live upstream) and #349 merged | 3 |
+| DOC-3 | Low | `cron.js` header still says calendar ~24 h; Pollen watch's "5 to 14 hours" was 1.5–21 h; a rain-series date | 2, 3 |
 
 ## The 12 fixes of 2026-12-01, re-checked
 
@@ -115,31 +116,42 @@ Same scheme as the two earlier audits, most severe first:
   no count pages", content unchanged since Dec 2 9:15 AM CST (313.7 h).
   `/api/pollen`: `countDate` 2026-12-02. HHD's index today links its counts
   at the site root, for example
-  `/houston-pollen-mold-spore-count-tuesday-december-152026`; page 2 of the
-  index has Dec 4, 7 and 8 the same way. `pollenNewestFromIndex()`
+  `/houston-pollen-mold-spore-count-tuesday-december-152026`; the index's
+  second page has Dec 4, 7 and 8 the same way, and Dec 3 as two links with
+  no date at all, `/node/14046` and `/node/14021`, both titled "Houston
+  Pollen and Mold Count-Thursday, December 3,2026" (14021 is the measured
+  count; 14046 does not parse). `pollenNewestFromIndex()`
   (`src/features/pollen.js:186-192`) matches only
   `href="/services/pollen-mold/…"`, so on today's index it returns `null`,
   and `fetchPollen()` throws at `:202`. The real `parsePollenCount()` on
   today's page parses all four groups (tree None 0, weed Medium 16, grass
   None 0, mold Low 4,398) and the species lists, so the path is the only
-  break. D1 `pollen_daily`'s newest row is Dec 2: the counts for Dec 3, 4,
-  7, 8, 9, 10, 11, 14 and 15 are missing from the record.
+  break. D1 `pollen_daily`'s newest row is Dec 2: the nine published counts
+  for Dec 3, 4, 7, 8, 9, 10, 11, 14 and 15 are missing from the record.
 - **What a visitor sees.** `/pollen`: "Count for Wednesday, December 2,
   2026 · new counts publish weekday mornings", then "Only types the lab
   actually counted today are listed", which is false for that count. MCP
   `get_pollen` and `/weather` ("Mold: Low (count of Dec 2)") date it
   correctly. Nothing tells the reader that newer counts exist; the weed
   category today is Medium, not the Low shown.
-- **Why it matters.** It is the fifth break of the same shape (four in
-  Aug–Sep 2026, `docs/pages/pollen.md`), and the first in which the
-  selection fails outright rather than quietly picking an older page. The
-  structural fact the selector kept, "the page lives under the pollen
-  section", is the one HHD changed.
-- **Fix.** Select by what has survived all five changes: a same-site href
-  whose slug contains `pollen` and ends in a date `pollenSlugDate()` can
-  read, wherever it sits (`href="(/[^"#?]*pollen[^"#?]*)"`, case-insensitive,
-  plus absolute `https://www.houstonhealth.org/…` forms), and let
-  `parsePollenCount()` stay the strict gate. Pin it in
+- **How it unfolded.** `/api/pollen`'s `updated` is 2026-12-08 14:31 UTC
+  while its `countDate` is Dec 2: for six days the old `/Services/…` link
+  to Dec 2 was still on the index's first page, and the cron re-picked and
+  re-stored it every hour while `/api/health` could read `ok`, the silent
+  freeze of the four earlier breaks (`docs/pages/pollen.md`). Pollen watch
+  was the only signal in that phase, and filed #348 on Dec 4 (CI-7). Once
+  the Dec 2 link left the first page, the selector found nothing and the
+  feed turned `ok: false`. The structural fact the selector kept, "the page
+  lives under the pollen section", is the one HHD changed.
+- **Fix.** Stop tying selection to the path: take same-site count links
+  wherever they sit (`/houston-pollen-mold-…`, `/Services/pollen-mold/…`,
+  absolute forms), dated by the slug when `pollenSlugDate()` can read it.
+  A slug-only rule would still miss Dec 3's `/node/` links, so for an
+  undated link either read the date from the count page's own `<title>`
+  after fetching it, or from the link text; the latter is what Pollen
+  watch reads, so it would cost the watch its independence for those
+  links, and the page title is the better source. Keep
+  `parsePollenCount()` as the strict gate. Pin it in
   `scripts/test-pollen-parse.mjs` with today's index saved as a fixture.
   Make the species note date-honest ("Only types the lab counted on
   Tuesday, Dec 15 are listed", and the Markdown heading
@@ -157,15 +169,18 @@ Same scheme as the two earlier audits, most severe first:
   12 and 15). The last run that started was Pollen watch on Dec 11 08:35.
 - **Why it matters.** Branch protection requires "Syntax check" and "Build
   check (dry-run)", which cannot run, so no pull request can merge; a merge
-  would not deploy, because the deploy job is Actions too. Every fix in
-  this file waits on it, including the two open PRs (#350 closes the ten
-  open code-scanning alerts in `scripts/test-uv-fallback.mjs`). The two
+  would not deploy, because the deploy job is Actions too. No fix in this
+  file can merge until it clears, nor can the two open PRs (#350 closes the
+  ten open code-scanning alerts in `scripts/test-uv-fallback.mjs`). A hand
+  deploy (`/deploy` in `CLAUDE.md`) still works, but would serve code that
+  is not on `main`. The two
   backstops are off: Pollen watch, and News fallback behind the news
   routine (the routine itself still ran today at 10:58 UTC). Scheduled code
   scanning has stopped.
 - **Fix (owner only).** Clear the lock in GitHub's billing settings for the
   `reloru` account. Nothing in the repository or a session can do it. Then
-  re-run #350 and #351's checks.
+  re-run #350 and #351's checks. Whether DATA-7 should go out by hand
+  first, from a branch, is the owner's decision.
 
 ### CI-7 (Medium): Pollen watch's issue can never start the `@claude` run it exists to start
 
@@ -182,28 +197,36 @@ Same scheme as the two earlier audits, most severe first:
   repository's account of the freeze's handling assumes it fires. It did
   not, and #348 sat for 11 days with no comment.
 - **Fix.** Either create the issue with a token whose events do start
-  workflows (the `GH_TOKEN` Actions secret, which acts as the owner, so the
-  ordinary human path in `claude.yml` admits it), and then remove the
+  workflows (a personal access token or a GitHub App token, not
+  `GITHUB_TOKEN`; if the `GH_TOKEN` Actions secret is the owner's token,
+  the ordinary human path in `claude.yml` admits it), and then remove the
   `github-actions[bot]` exception from both the job `if:` and
   `allowed_bots` together as `.claude/rules/ci.md` requires; or have the
   workflow mention `@claude` from that token in a comment. Update
   `.claude/rules/ci.md`, `docs/pages/pollen.md` and the two workflow
   comments. Verify with `workflow_dispatch` once CI-8 is cleared.
 
-### DATA-8 (Medium): air quality has been the modeled fallback for two weeks while health says `ok`
+### DATA-8 (Medium): AirNow has been failing for two weeks while health says `air: ok`
 
-- **Evidence.** D1 `aqi_daily.measured`, which follows the source of each
-  day's highest reading, is 0 on every day from Dec 1 to Dec 15 (and Nov
-  23); it was 1 on every other day since Nov 11. `/api/air` now:
-  `"measured": false`, source Open-Meteo, `nearbyMonitor: null`, so both
-  AirNow requests the Worker makes (`fetchAqiAirNow()` and
-  `fetchNearbyOzone()`, `src/features/air.js:426,517`) are failing.
+- **Evidence.** D1 `aqi_daily.measured` follows the source of each day's
+  highest reading. It is 0 on every day from Dec 1 to Dec 15 (and Nov 23)
+  and was 1 on every other day since Nov 11. The model runs about twice the
+  monitors' values (Nov 30's measured maximum 29, Dec 1's modeled 60), so
+  one fallback reading wins a day's maximum: this proves the fallback was
+  used every day, not that it was used all day. `/api/air` at 17:00, 17:02
+  and 17:23 UTC today: `"measured": false`, source Open-Meteo,
+  `nearbyMonitor: null`, so both AirNow requests the Worker makes
+  (`fetchAqiAirNow()` and `fetchNearbyOzone()`,
+  `src/features/air.js:426,517`) were failing throughout this audit.
   `/api/health`'s `air` row is `ok: true`, because the cron judges it on
   whether any AQI came back (`src/cron.js:61,67`). `/air` and MCP say
   "modeled", so nothing false is published, but the page's measured
-  numbers and its "nearest monitor" card have been gone for two weeks
-  unnoticed.
-- **Cause, not established.** Both AirNow endpoints answer a dummy key with
+  numbers and its "nearest monitor" card have been missing, at least part
+  of every day, for two weeks, unnoticed.
+- **Cause, not established.** Not this repository: no line on the AQI path
+  (`fetchAqi*`, `fetchNearbyOzone()`, their calls in `fetchWeather()`, the
+  cron's handling) has changed since #292 on Nov 16, and AirNow worked
+  until Nov 30. Both AirNow endpoints answer a dummy key with
   401 "Invalid API key", so they exist and the key is checked first; the
   Worker's key cannot be tried from here. AirNow's API home page lists only
   a Dec 17 maintenance window; third-party reports describe other AirNow
@@ -266,10 +289,10 @@ Same scheme as the two earlier audits, most severe first:
 
 - **Evidence.** `/news`, `/api/news`, the home page and MCP
   `get_crosby_news` list "Game Recap: Varsity Football Crosby High School
-  vs. Derby High School" (NFHS Network, Nov 2). The linked NFHS page names
-  the Connecticut Interscholastic Athletic Conference as its publisher:
-  this is Crosby High School in Waterbury, Connecticut, against Derby,
-  Connecticut.
+  vs. Derby High School" (NFHS Network, Nov 2). The linked NFHS page's own
+  `SportsEvent` JSON-LD gives the game's location as Derby, CT
+  (`addressRegion: "CT"`), home team Derby High School, away team Crosby
+  High School, Oct 30: Crosby High School of Waterbury, Connecticut.
 - **Why it matters.** The routine counts any headline containing "crosby
   high" as core Crosby (`REQUIRE`, `scripts/fetch-news.mjs:37-40`) and
   relies on "waterbury" appearing to reject this school (`GEO_REJECT`, the
@@ -331,8 +354,9 @@ Same scheme as the two earlier audits, most severe first:
 - **Evidence.** USGS publishes four temperature and four oxygen series for
   Lake Houston at Jack's Ditch at the same moment, at 1, 6, 12 and 14 ft
   (`web_description`, time-series metadata). At 16:00 UTC `/fishing` showed
-  oxygen 9.5 mg/L (the 6 ft sensor) and 59 °F (the 12 ft sensor), where
-  the 1 ft sensors read 9.7 mg/L and 15.3 °C. `fetchFishing()` keeps the
+  oxygen 9.5 mg/L, which only the 6 ft sensor read, and 59 °F, which is the
+  12 ft or 14 ft sensor (both 15.2 °C; the 1 and 6 ft sensors read
+  15.3 °C, 60 °F); the 1 ft oxygen sensor read 9.7 mg/L. `fetchFishing()` keeps the
   first series in response order on a timestamp tie
   (`src/features/fishing.js:99-102`).
 - **Fix.** Prefer the shallowest series (fishing is mostly near the
@@ -374,7 +398,8 @@ Same scheme as the two earlier audits, most severe first:
   fails on upstream weather teaches the reader to ignore it.
 - **Fix.** Seed the local KV from `scripts/fixtures/kv/` before starting
   `wrangler dev` (as the harness does for the other tests), so the test
-  needs no network; then make the job required.
+  needs no network. Making the job required is a branch-protection setting,
+  so it is the owner's step (a session gets 403 on repository settings).
 
 ### DOC-3 (Low): three statements the code or the data contradict
 
@@ -394,6 +419,9 @@ non-critical findings share one PR, two at most." Nothing can merge until
 CI-8 is cleared.
 
 0. **Owner, first:** CI-8 (GitHub billing). Then let #350 and #351 run.
+   Optionally, the owner may have DATA-7 deployed by hand from its branch
+   (`/deploy`) before CI-8 clears, accepting that production would run
+   code not yet on `main` until the PR merges.
 1. **DATA-7 alone, first**, because the page has been wrong for 13 days: the
    selector, the date-honest species note, the test fixture, the record
    backfill, `docs/pages/pollen.md`, closing #348.
@@ -452,8 +480,9 @@ Any new test goes into `.github/workflows/deploy.yml` (`CLAUDE.md`,
 - The Nu HTML checker: no message on the 60 pages.
 - Spanish: no unmarked English sentence on the 30 `/es` pages; the new
   Spanish strings read correctly.
-- Escaping: every third-party string the fuzz reached is escaped except
-  the three places in SEC-7; news links are `http(s)` by construction.
+- Escaping: every third-party string the fuzz reached (1,034 of them,
+  outlet names and categories included) is escaped except the three places
+  in SEC-7; news links are `http(s)` by construction.
 - Zone, DNS, DNSSEC, CAA, DMARC, DKIM, DNS-AID, certificates: as recorded.
 - `/emergency`: five of seven numbers confirmed on the agencies' own sites.
 
