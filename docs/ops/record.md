@@ -46,6 +46,7 @@ be read — and the pages built on it do not change between a crawler's visits.
 | `pollen_daily` | HHD count date | when a count is fetched, and hourly from the cache; backfill `scripts/backfill-pollen.mjs` for days the cron missed | the `pollen` snapshot; HHD's count pages for a backfill |
 | `aqi_daily` | Central day: highest index seen, its time and pollutant, measured vs modeled | every tick | the `weather` snapshot's `aqi` |
 | `burnban_periods` | burn ban: start day, end day, where each date came from | on each burn-ban refresh, and hourly from the cache | the `burnban` snapshot |
+| `source_outages` | outage at an agency the site reads from: the feed it affected, the start dated by the agency's own notice, its page on the outage, the first day this site's record shows the effect, the end and where it came from (`migrations/0010_source_outages.sql`) | by hand, `scripts/seed-source-outages.mjs` (dry run by default, `--apply`); the cron's "air outages" step closes an open air outage on the first day AirNow answers with measured readings again | the agency's notices; this site's own observation for an end (`end_source = 'observed'`) |
 
 ### `nws_events.scope` — how an event covered Crosby
 
@@ -94,6 +95,25 @@ becomes "latest". `max_rank` is the highest NWS flood category that day: 0 none,
 1 action, 2 minor, 3 moderate, 4 major. Flow is in thousand cubic feet per
 second, as NWPS reports it in the live reading; crest flow is in cubic feet per
 second, as NWPS publishes crests.
+
+### `source_outages`
+
+One row per outage at an agency the site reads from, shown on the page of the
+feed it affected. The first is TCEQ's IT outage, which kept the Houston-area
+air monitors' readings from reaching AirNow: `started` is Dec 2, 2026, the
+start of the Texas Attorney General's catastrophe notice for TCEQ
+(`start_url`), and `first_seen` is Dec 1, the first day the modeled fallback
+set the daily maximum in `aqi_daily`; the two are kept apart rather than one
+standing in for the other. `note` quotes each source: the notice, TCEQ's
+statement that the monitors kept collecting, its Dec 14 update.
+
+An open air outage (`ended IS NULL`) explains `/air`'s modeled number. The
+cron's "air outages" step (`closeAirOutages()`, `src/record.js`) closes it on
+the first measured AirNow reading, dated by that reading's own local date,
+with `end_source = 'observed'`; only open rows are touched, and never one
+starting after that date. A re-run of the seed updates the sourced fields
+but never reopens a closed row (`COALESCE` on the end columns). A second
+outage at the same agency is a new row with its own id.
 
 ### `burnban_periods`
 

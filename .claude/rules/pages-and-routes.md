@@ -39,4 +39,5 @@ paths:
   `/burn-ban/history`) answer 502 on a D1 failure rather than render with
   their history missing.
   `/fishing` is the exception: it is live status first, so a D1 failure drops
-  only the water-samples section. `/burn-ban` reads no D1 at all.
+  only the water-samples section. `/air` likewise drops only its outage note
+  and record (`source_outages`). `/burn-ban` reads no D1 at all.

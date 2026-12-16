@@ -429,6 +429,20 @@ export async function recordPollen(env, pollen, nowIso = new Date().toISOString(
 
 // The day's highest index among the readings this site saw. `weather` is the
 // weather cache entry, which carries the AQI.
+// Close an open air outage (D1 `source_outages`, entered by hand) on the first
+// day AirNow answers with measured Houston-area readings again: what this site
+// observed ends it, dated by the reading's own local date. A modeled reading,
+// or none, leaves it open. Idempotent: only rows still open are touched, and
+// never one whose start is after that day.
+export async function closeAirOutages(env, aqi, now = Date.now()) {
+  if (!env?.DB || !aqi?.measured) return 0;
+  const day = typeof aqi.observed === "string" && /^\d{4}-\d{2}-\d{2}/.test(aqi.observed) ? aqi.observed.slice(0, 10) : ctDay(now);
+  const r = await env.DB.prepare(
+    "UPDATE source_outages SET ended = ?1, end_source = 'observed', end_url = NULL WHERE feed = 'air' AND ended IS NULL AND started <= ?1",
+  ).bind(day).run();
+  return r.meta?.changes ?? 0;
+}
+
 export async function recordAqi(env, weather) {
   const a = weather?.aqi;
   if (!env?.DB || !a || !Number.isFinite(a.usAqi)) return 0;

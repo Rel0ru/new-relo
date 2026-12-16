@@ -68,10 +68,15 @@ paths:
 - River flood warnings are filed live from NWS's own flood products: the
   hydrologic VTEC line names the gauge's NWS LID, which the alert API does
   not carry. Before 2026-11-12 they come from the IEM archive.
-- Hand-entered rows (past burn bans) go through a committed script that
-  dry-runs by default (`scripts/seed-burnban-periods.mjs`), and every date
-  must be sourced. A row with no dated end is `end_unknown = 1`, never an
-  open row: the cron closes and opens only rows with `end_unknown = 0`.
+- Hand-entered rows (past burn bans, upstream outages in `source_outages`)
+  go through a committed script that dry-runs by default
+  (`scripts/seed-burnban-periods.mjs`, `scripts/seed-source-outages.mjs`),
+  and every date must be sourced. A burn ban with no dated end is
+  `end_unknown = 1`, never an open row: the cron closes and opens only rows
+  with `end_unknown = 0`. For an outage, the agency's own date and the day
+  this site's record first shows the effect are kept apart, and the cron
+  closes an open air outage on the first measured AirNow reading; a re-run
+  of the seed never reopens it.
 - Tables, scopes, the archive backfill and hand-entered rows:
   `docs/ops/record.md`.
 

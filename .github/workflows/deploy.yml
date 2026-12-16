@@ -255,6 +255,12 @@ jobs:
       # CC BY-SA licence requires on every page and response showing it.
       - name: Check UV fallback
         run: node scripts/test-uv-fallback.mjs
+      # /air's outage note and record (D1 source_outages): the note only when
+      # AirNow answers with no observations and an outage is open, both
+      # languages and forms, the record once it ends, the page surviving a D1
+      # failure, the cron closing the outage when measured readings return.
+      - name: Check air outage record
+        run: node scripts/test-air-outage.mjs
       # The app icons decide whether Chrome on Android installs a real WebAPK
       # and whether iOS Add to Home Screen shows the icon or a letter tile, and
       # both fail silently: every page still returns 200 and looks fine on a
