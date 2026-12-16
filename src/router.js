@@ -18,7 +18,7 @@ import { SW_SCRIPT } from "./assets/sw-script.js";
 import { SITE, UPSTREAM_TIMEOUT_MS } from "./config.js";
 import { linkHeader } from "./lib/http.js";
 import { centralStamp } from "./lib/format.js";
-import { airHtml, airMarkdown, apiAir } from "./features/air.js";
+import { airHtml, airMarkdown, apiAir, loadAirOutages } from "./features/air.js";
 import { uvHtml, uvMarkdown } from "./features/uv.js";
 import { loadWeather, renderHtml, renderMarkdown, apiWeather, badgeSvg } from "./features/weather.js";
 import { aboutHtml, aboutMarkdown } from "./pages/about.js";
@@ -688,7 +688,17 @@ const PAGE_HANDLERS = {
   "/pollen": { source: "the Houston Health Department", load: ({ env }) => loadPollen(env), html: pollenHtml, md: pollenMarkdown },
   // The AQI is folded into the weather cache (AirNow measured / Open-Meteo
   // modeled fallback); there is no separate KV key.
-  "/air": { source: "the air-quality monitors", load: weatherData, html: airHtml, md: airMarkdown },
+  // The outage record (D1) explains a modeled number; like /fishing's samples,
+  // a D1 failure drops only that, never the page.
+  "/air": {
+    source: "the air-quality monitors",
+    load: async (c) => {
+      const [weather, outages] = await Promise.all([weatherData(c), loadAirOutages(c.env).catch(() => null)]);
+      return { weather, outages };
+    },
+    html: (d, lang) => airHtml(d.weather, lang, d.outages),
+    md: (d, lang) => airMarkdown(d.weather, lang, d.outages),
+  },
   "/uv": { source: "the EPA's UV forecast", load: weatherData, html: uvHtml, md: uvMarkdown },
   "/burn-ban": {
     source: "the Texas A&M Forest Service",

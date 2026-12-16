@@ -47,7 +47,7 @@ import { pushSevereAlerts, countPushSubscriptions, PUSH_MAX_SUBSCRIPTIONS } from
 import { cronRunRecorder, recordCronRun } from "./api/health.js";
 import { mcpRollUp } from "./mcp/metrics.js";
 import { pruneHits } from "./metrics.js";
-import { recordAlerts, recordAqi, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater, recordStationPeaks, hasStationPeaks } from "./record.js";
+import { recordAlerts, recordAqi, closeAirOutages, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater, recordStationPeaks, hasStationPeaks } from "./record.js";
 
 // The `air` row on /api/health, judged on the fresh fetch. A modeled reading
 // that stands in for AirNow is a failure of the measured source, not a success
@@ -355,6 +355,7 @@ async function recordTick(env, seen, run) {
   if (seen.weather) {
     await step("alerts", () => recordAlerts(env, seen.weather.alerts));
     await step("air quality", () => recordAqi(env, seen.weather));
+    await step("air outages", () => closeAirOutages(env, seen.weather.aqi));
   }
   if (seen.water) {
     await step("gauges", () => recordGauges(env, seen.water));

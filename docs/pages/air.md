@@ -1,11 +1,13 @@
 # `/air` — air quality
 
-The measured US Air Quality Index for the area that includes Crosby, with a
-per-pollutant breakdown and health guidance.
+The US Air Quality Index for the area that includes Crosby, measured by the
+area's monitors when they report and a model's estimate when they do not, with
+a per-pollutant breakdown, health guidance, and the record of outages that left
+the page on the model.
 
 | | |
 |---|---|
-| **Handlers** | `airHtml(weather, lang)` / `airMarkdown(weather, lang)` — `src/features/air.js` |
+| **Handlers** | `airHtml(weather, lang, outages)` / `airMarkdown(weather, lang, outages)` — `src/features/air.js` |
 | **Route** | `PAGE_HANDLERS["/air"]` (`src/router.js`) |
 | **Spanish** | `/es/air` |
 | **Cache** | `public, max-age=600` |
@@ -23,12 +25,21 @@ per-pollutant breakdown and health guidance.
 | EPA-band "how to read the AQI" table | static |
 | Evergreen Gulf Coast ozone / PM2.5 guide — ozone peaks on hot stagnant afternoons; TCEQ Ozone Action Days | static |
 | Source note (`aqiSourceNote`) — names the per-pollutant monitors, or says modeled | derived |
+| Outage note under the number (`airOutageNoteHtml`/`Md`), `data-nosnippet`: the agency, since when (its notice's date, in a `<time>`), what it said, a link to its page on the outage. Shown only when an air outage is open in D1 **and** AirNow answered with no observations (`airMonitorsSilent()`); a 401, a timeout or a measured reading never shows it | D1 `source_outages`, `weather.aqi.degraded` |
+| "Monitor outages" / "Fallas de los monitores": each ended outage, start to end, what happened, a link to the notice that dates it | D1 `source_outages` |
 
 ## Data
 
 **No KV key of its own and no cron write.** This page renders the AQI object that
 `fetchAqi()` already folds into the `weather` cache, so `loadWeather(env)` feeds
-it. The dedicated URL exists to give the number a standalone page for search
+it. It also reads D1 `source_outages` (`loadAirOutages()`): outages at the agency
+behind the monitors, entered by hand with every date sourced
+(`scripts/seed-source-outages.mjs`) and closed by the cron on the first day
+AirNow answers with measured readings again (`docs/ops/record.md`). Like
+`/fishing`'s samples, a D1 failure drops only the outage note and record, never
+the page. The first row is TCEQ's IT outage, dated Dec 2, 2026 by the Attorney
+General's catastrophe notice; this site's own record shows the model setting
+every daily maximum from Dec 1. The dedicated URL exists to give the number a standalone page for search
 ("Crosby / Houston air quality") and room for the breakdown.
 
 **Measured first, modeled as fallback.** `fetchAqi(env)` tries EPA/AirNow —
@@ -77,7 +88,7 @@ On throw: `renderError`, 502.
 
 ## Meta
 
-- Title and `<h1>` "Crosby, TX Air Quality" / "Calidad del aire de Crosby, TX"; description built in `airHtml`
+- Title and `<h1>` "Crosby, TX Air Quality" / "Calidad del aire de Crosby, TX"; description built in `airHtml`. Neither the description, the intro nor the AirNow link says the number is measured outright: each says it is measured when the monitors report and a model's estimate when they do not
 - OG title/description/type/url
 - JSON-LD: `JSONLD_SITE` only
 - `sharedHead(lang)` (`src/seo.js`): viewport, `theme-color` `#0b3d61`, `og:site_name`, `og:locale` (`en_US` or `es_MX`, the other as `og:locale:alternate`), absolute `og:image` (`/og-image.png`, 512×512 PNG with type/width/height/alt), `twitter:card`, PNG tab icons, inline 180px PNG `apple-touch-icon`, `<link rel="manifest">`
