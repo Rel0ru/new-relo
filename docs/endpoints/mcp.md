@@ -126,7 +126,8 @@ or no response at all if it had no `id`.
 ## Tools
 
 Seventeen: `get_current_conditions`, `get_forecast` (optional `hours` 1–48, the
-full KV hourly supply, counted from the hour covering the clock), `get_alerts`, `get_tropical_outlook`, `get_pollen`,
+full KV hourly supply, counted from the hour covering the clock), `get_alerts` (since 1.11.0 also
+the Storm Prediction Center's day 1-3 severe outlook at Crosby, `outlook`; #94), `get_tropical_outlook`, `get_pollen`,
 `get_burn_ban`, `get_air_quality`, `get_crosby_news`, `get_school_events`,
 `get_river_levels`, `get_traffic`, `get_fishing`, `get_emergency_contacts`,
 `get_radar`, and three that read the D1 record instead of KV:

@@ -20,6 +20,7 @@ bare "no alerts" page is thin content).
 | Status panel — active count, or an all-clear | `weather` KV `alerts` |
 | Emergency-resources row, directly under the status panel | static, links `/emergency` |
 | Full alert products — event, headline, description, instruction, effective/expires | `weather` KV `alerts`, verbatim NWS |
+| **Severe storm outlook** (`severeOutlookHtml()` / `severeOutlookMarkdown()`, `src/features/severe.js`): the Storm Prediction Center's day 1-3 categorical risk at Crosby's point, each period with its words ("Marginal risk (level 1 of 5)", "No thunderstorms forecast") and SPC's one-line meaning, a hand-written Spanish version, and a note that it is a forecast, not a warning. Periods that have ended are dropped. `data-nosnippet` on the list | `severe` KV (see Data) |
 | **Severe-alert push opt-in** (`#push-optin`) | `/api/push/vapid-key`; hidden without support or a key |
 | Evergreen severe-weather guide (`ALERT_GUIDE` / `ALERT_GUIDE_ES`) — watch vs warning, what each product means, what to do | static |
 | RSS discovery link | `/alerts.xml` |
@@ -74,6 +75,21 @@ subscriber from `/es/alerts` is notified in Spanish and sent to `/es/alerts`
 ## Data
 
 `loadWeather(env)` → `weather` KV `alerts`. On throw: `renderError`, 502.
+
+The severe storm outlook comes from `loadSevere(env)` → `severe` KV, written by
+the cron about every 30 minutes (`severeDue()`). `fetchSevereOutlook()` reads
+SPC's `day{1,2,3}otlk_cat.lyr.geojson` and keeps, for each day, the highest
+category whose polygon contains Crosby's point (`outlookAtPoint()`, ray casting
+with holes), or null when none does. A failed request or an unreadable shape
+throws, so the last outlook stays; a load failure drops only this section,
+never the page. Issue #94 also asked about two things this does not carry: NWS
+Houston/Galveston's text Hazardous Weather Outlook, which HGX no longer issues
+(api.weather.gov lists 40 offices that do, checked 2026-12-16), and lightning
+strikes, whose real-time networks are commercial. Worker reachability to
+`www.spc.noaa.gov` was canary-verified from the deployed runtime on
+2026-12-16. `scripts/test-severe.mjs` pins the reading against SPC's real
+GeoJSON (`scripts/fixtures/spc/`) and hand-built polygons, both languages and
+MCP `get_alerts`.
 
 ## Canonical & sitemap
 

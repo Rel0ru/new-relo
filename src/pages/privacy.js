@@ -23,7 +23,7 @@ export const PRIVACY = {
       h: "Third-party data sources",
       p: [
         "The site displays data from several external, public sources. The site's server fetches all of it and keeps a copy, so your browser never contacts these sources and nothing about you is sent to them:",
-        "U.S. National Weather Service (api.weather.gov): public-domain forecasts, conditions, and alerts for Crosby, TX; and the U.S. EPA (UV index) and NOAA (river and bayou levels, the tropical outlook and the radar image).",
+        "U.S. National Weather Service (api.weather.gov): public-domain forecasts, conditions, and alerts for Crosby, TX; and the U.S. EPA (UV index) and NOAA (river and bayou levels, the tropical outlook, the radar image, and the Storm Prediction Center's severe storm outlook from spc.noaa.gov).",
         "uvindexapi.com: an hourly UV forecast for Crosby's coordinates, requested only while EPA's hourly UV forecast is unavailable.",
         "OpenUV.io: an hourly UV forecast for Crosby's coordinates, requested at most every two hours, only while the EPA's UV forecasts and uvindexapi.com are unavailable.",
         "EPA/AirNow (airnowapi.org): the measured air-quality index for the Houston-Galveston-Brazoria reporting area that includes Crosby; Open-Meteo provides a modeled fallback for Crosby's coordinates when AirNow isn't reporting (labeled measured vs modeled throughout).",
@@ -86,7 +86,7 @@ export const PRIVACY_ES = {
       h: "Fuentes de datos de terceros",
       p: [
         "El sitio muestra datos de varias fuentes externas y públicas. El servidor del sitio lo obtiene todo y guarda una copia, así que tu navegador nunca contacta estas fuentes y no se les envía nada sobre ti:",
-        "Servicio Meteorológico Nacional de EE. UU. (api.weather.gov): pronósticos, condiciones y alertas de dominio público para Crosby, TX; además de la EPA de EE. UU. (índice UV) y la NOAA (niveles de ríos y arroyos, el panorama tropical y la imagen de radar).",
+        "Servicio Meteorológico Nacional de EE. UU. (api.weather.gov): pronósticos, condiciones y alertas de dominio público para Crosby, TX; además de la EPA de EE. UU. (índice UV) y la NOAA (niveles de ríos y arroyos, el panorama tropical, la imagen de radar y el pronóstico de tormentas severas del Storm Prediction Center, de spc.noaa.gov).",
         "uvindexapi.com: un pronóstico UV por hora para las coordenadas de Crosby, que se pide solo mientras el pronóstico UV por hora de la EPA no está disponible.",
         "OpenUV.io: un pronóstico UV por hora para las coordenadas de Crosby, que se pide como máximo cada dos horas, solo mientras los pronósticos UV de la EPA y uvindexapi.com no están disponibles.",
         "EPA/AirNow (airnowapi.org): el índice de calidad del aire medido para el área de reporte Houston-Galveston-Brazoria que incluye a Crosby; Open-Meteo aporta un respaldo modelado para las coordenadas de Crosby cuando AirNow no reporta (etiquetado como medido o modelado en todo el sitio).",

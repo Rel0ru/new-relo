@@ -16,9 +16,10 @@ with no framework and no runtime dependencies.
 - **[Hourly](https://crosbynews.com/hourly)** — the full 48-hour forecast table.
 - **[Radar](https://crosbynews.com/radar)** — the NWS KHGX (Houston-Galveston)
   radar loop, which covers Crosby.
-- **[Alerts](https://crosbynews.com/alerts)** — active NWS alerts plus a
-  plain-language severe-weather guide, with opt-in push notifications for
-  life-threatening warnings.
+- **[Alerts](https://crosbynews.com/alerts)** — active NWS alerts, the
+  Storm Prediction Center's severe storm outlook at Crosby for the next three
+  days, and a plain-language severe-weather guide, with opt-in push
+  notifications for life-threatening warnings.
 - **[Water Levels](https://crosbynews.com/water)** — live river/bayou flood
   gauges for the waters around Crosby (NOAA/NWS NWPS).
 - **Gauge flood histories** — one page per gauge with a recorded history

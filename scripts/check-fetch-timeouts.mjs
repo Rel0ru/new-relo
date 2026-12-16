@@ -19,7 +19,7 @@ import { join, relative } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const SRC = join(ROOT, "src");
-const EXPECTED_CALLS = 24;
+const EXPECTED_CALLS = 25;
 
 const files = [];
 const walk = (dir) => {

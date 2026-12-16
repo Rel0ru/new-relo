@@ -79,8 +79,8 @@ export const PAGES = [
     name: { en: "Alerts", es: "Alertas" },
     nav: { en: "Alerts", es: "Alertas", desktop: true },
     desc: { en: "Active NWS weather alerts plus a severe-weather guide.", es: "Alertas meteorológicas activas del NWS más una guía de clima severo." },
-    llms: "Active NWS weather alerts for Crosby, TX plus a plain-language severe-weather guide.",
-    feeds: ["weather"],
+    llms: "Active NWS weather alerts for Crosby, TX, the Storm Prediction Center's severe storm outlook for the next three days, and a plain-language severe-weather guide.",
+    feeds: ["weather", "severe"],
   },
   {
     path: "/history", section: "weather", maxAge: 3600,
