@@ -480,6 +480,17 @@ const newestAdvertised = proj.reduce((a, b) => (b.iso > a.iso ? b : a));
 check("newest advertised is the measured count", newestAdvertised.iso, "2026-09-16");
 check("...not the later projection", newestAdvertised.iso === "2026-09-17", false);
 
+// The watch's own blind spot of 2026-12: its scope was hrefs containing
+// "pollen-mold", so a count HHD links only as "/node/14021" was invisible to it
+// as well as to the selector. It now also takes an anchor whose TEXT says
+// pollen, and still dates it from that text.
+console.log("\nadvertisedDates — the real 2026-12-15 index pages, /node/ links included:");
+const watchP1 = advertisedDates(IDX_DEC15_P1);
+check("all five counts on the second page are seen", watchP1.map((d) => d.iso).join(" "), "2026-12-08 2026-12-07 2026-12-04 2026-12-03 2026-12-03");
+check("...the two Dec 3 entries by their /node/ hrefs", watchP1.filter((d) => d.iso === "2026-12-03").map((d) => d.href).join(" "), "/node/14046 /node/14021");
+check("the first page's newest is Dec 15", advertisedDates(IDX_DEC15).reduce((a, b) => (b.iso > a.iso ? b : a)).iso, "2026-12-15");
+check("nothing else on the page is read as a count", advertisedDates(IDX_DEC15).length + advertisedDates(IDX_DEC15_P1).length, 10);
+
 // The served date reaches $GITHUB_OUTPUT and an issue title: only YYYY-MM-DD.
 check("servedCountDate: a date passes", servedCountDate({ countDate: "2026-11-25" }), "2026-11-25");
 check("servedCountDate: a newline is refused", servedCountDate({ countDate: "2026-11-25\nbehind=true" }), null);

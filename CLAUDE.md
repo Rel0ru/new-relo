@@ -22,9 +22,11 @@ runtime dependencies: `fetch`, KV, D1 and static assets only.
 
 - One change per PR, verified live before the next. An audit's non-critical
   findings share one PR, two at most.
-- Open and squash-merge the PR yourself. The two required checks are
-  "Syntax check" and "Build check (dry-run)", and the branch must be up to
-  date with `main`.
+- Open and squash-merge the PR yourself. Five checks are required: "Syntax
+  check", "Build check (dry-run)", "Analyze (actions)", "Analyze
+  (javascript-typescript)" and "CodeQL", which fails on a new high alert,
+  test files included (`docs/ops/ci-cd.md`, "Branch protection"). Update the
+  branch when `main` has moved.
 - A merge deletes the head branch. Start the next change with
   `git fetch origin main && git checkout -B <branch> origin/main`. A session
   cannot delete branches or change repo settings (403): don't retry.

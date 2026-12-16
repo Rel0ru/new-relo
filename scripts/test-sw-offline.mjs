@@ -22,10 +22,11 @@
 // Playwright is the global install (no devDependency); NODE_PATH must point at it.
 
 import { createRequire } from "node:module";
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadFixtures } from "./lib/harness.mjs";
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -76,10 +77,21 @@ async function serverUp() {
 async function main() {
   const profile = mkdtempSync(join(tmpdir(), "sw-test-"));
 
+  // Seed the local KV with the test fixtures, in a state directory of its own.
+  // With an empty KV, `/` cold-warmed every feed from the live upstreams, so
+  // one slow upstream timed out the networkidle wait below: "Browser tests"
+  // failed on #349 for weather, not for the service worker (2026-12-15 audit,
+  // CI-10). load*() judge freshness by shape, not age, so the fixtures serve.
+  const state = mkdtempSync(join(tmpdir(), "sw-state-"));
+  const fixtures = await loadFixtures();
+  const bulk = join(state, "kv.json");
+  writeFileSync(bulk, JSON.stringify(Object.entries(fixtures).map(([key, v]) => ({ key, value: JSON.stringify(v) }))));
+  execFileSync("npx", ["wrangler", "kv", "bulk", "put", bulk, "--binding", "WEATHER", "--local", "--persist-to", state], { stdio: "ignore" });
+
   // Boot wrangler dev in its own process group so we can kill the whole tree
   // (wrangler spawns workerd as a child).
   console.log(`Starting wrangler dev on :${PORT} ...`);
-  const dev = spawn("npx", ["wrangler", "dev", "--port", PORT, "--local", "--ip", "127.0.0.1"], {
+  const dev = spawn("npx", ["wrangler", "dev", "--port", PORT, "--local", "--ip", "127.0.0.1", "--persist-to", state], {
     stdio: "ignore",
     detached: true,
   });
@@ -89,6 +101,9 @@ async function main() {
   try {
     if (!(await waitForServer(60000))) throw new Error("dev server never became ready");
     ok("dev server ready");
+    const served = await (await fetch(`${BASE}/api/weather`)).json().catch(() => ({}));
+    if (served.updated === fixtures.weather.updated) ok("the Worker reads the seeded fixtures, not the live upstreams");
+    else bad(`the Worker is not reading the seeded fixtures (weather.updated ${served.updated}, fixture ${fixtures.weather.updated})`);
 
     // --- Phase 1: register + precache with the server UP ---
     console.log("Phase 1 — register SW and precache:");
@@ -149,6 +164,7 @@ async function main() {
     if (browser) await browser.close().catch(() => {});
     killDev();
     rmSync(profile, { recursive: true, force: true });
+    rmSync(state, { recursive: true, force: true });
   }
 
   console.log("");

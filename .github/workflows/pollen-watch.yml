@@ -34,10 +34,10 @@ on:
     # 17:23 UTC on weekdays: 12:23 PM CDT / 11:23 AM CST, after HHD's morning
     # post either side of daylight saving. GitHub delays scheduled runs under
     # load and can drop one, so the watch really runs some time after 17:23,
-    # often the next morning: at '0 17' the last ten runs started 5-10 hours
-    # late (2026-11-30 audit, CI-4), and the first at '23 17' 14 h 25 min late
-    # (2026-12-01 audit, CI-6). A missed count is caught that evening or the
-    # next morning. Weekdays only: HHD publishes Mon-Fri, so a weekend run
+    # often the next day: the ten runs from Dec 1 to Dec 11, 2026 started 1.5
+    # to 21.1 hours late, five of them more than 14 hours, and the Dec 2 slot
+    # never ran (2026-12-15 audit, DOC-3). A missed count is caught that
+    # evening or the next day, and a dropped run costs a day more. Weekdays only: HHD publishes Mon-Fri, so a weekend run
     # could only ever be a no-op.
     - cron: '23 17 * * 1-5'
   workflow_dispatch:
@@ -68,10 +68,18 @@ jobs:
           node .github/scripts/pollen-watch.mjs \
             /tmp/hhd-index.html /tmp/served.json /tmp/issue-body.md >> "$GITHUB_OUTPUT"
 
+      # Filed with the owner's token (the GH_TOKEN secret), not GITHUB_TOKEN.
+      # GitHub starts no workflow run from an event GITHUB_TOKEN makes, so an
+      # issue filed as github-actions[bot] never started claude.yml: #348
+      # (2026-12-04) sat 11 days with no run (2026-12-15 audit, CI-7). Filed
+      # by the owner, it is an ordinary issue from a MEMBER and claude.yml
+      # picks it up like any other.
       - name: Report a missed count
         if: steps.compare.outputs.behind == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Falls back to GITHUB_TOKEN so the issue is still filed if the
+          # secret is ever missing; the last step then fails and says so.
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
           ADVERTISED: ${{ steps.compare.outputs.advertised }}
           SERVED: ${{ steps.compare.outputs.served }}
         run: |
@@ -106,4 +114,22 @@ jobs:
             echo "::warning::/pollen is behind HHD (serving $SERVED, published $ADVERTISED)"
           else
             echo "In step with HHD: serving $SERVED, newest published $ADVERTISED."
+          fi
+
+      # Every run proves the issue token still works: it must act as a user
+      # (not a bot) with push access here, or a missed count would be filed
+      # by nobody, or by an account claude.yml does not answer. No issue, no
+      # comment: two reads.
+      - name: Check the issue token
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::The GH_TOKEN secret is not set, so a missed count cannot reach @claude."; exit 1; fi
+          kind=$(gh api user --jq .type)
+          push=$(gh api "repos/$GITHUB_REPOSITORY" --jq .permissions.push)
+          echo "Issue token: a $kind with push=$push on $GITHUB_REPOSITORY."
+          if [ "$kind" != "User" ] || [ "$push" != "true" ]; then
+            echo "::error::GH_TOKEN must be a user's token with push access to $GITHUB_REPOSITORY (got $kind, push=$push)."
+            exit 1
           fi

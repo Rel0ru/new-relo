@@ -92,12 +92,18 @@ export function advertisedDates(html) {
   // never have detected. The DETECTOR must not share the selector's
   // assumptions or it cannot falsify them. (In 2026-12 HHD did move every
   // count off the section path, and the selector, not this, was fixed.)
-  const anchors = html.matchAll(
-    /<a\s[^>]*href="(\/[^"#?]*pollen-mold[^"#?]*)"[^>]*>([\s\S]*?)<\/a>/gi,
-  );
+  //
+  // Since 2026-12 an anchor counts if its href says pollen-mold OR its text
+  // says pollen: HHD listed Dec 3 only as "/node/14046" and "/node/14021",
+  // whose hrefs say nothing, and the selector now takes them by their text
+  // (2026-12-15 audit, DATA-7). Pagination and the archive spreadsheets carry
+  // "?" in the href and never match.
+  const anchors = html.matchAll(/<a\s[^>]*href="(\/[^"#?]*)"[^>]*>([\s\S]*?)<\/a>/gi);
   for (const m of anchors) {
     const text = stripToText(m[2]);
+    if (!/pollen-mold/i.test(m[1]) && !/pollen/i.test(text)) continue;
     if (PROJECTED.test(text) || PROJECTED.test(m[1])) continue;
+    // "December 3,2026" and "Thursday December 10,2026" as HHD writes them.
     const d = text.match(/([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
     if (!d) continue;
     const mo = MONTHS[d[1].toLowerCase()];

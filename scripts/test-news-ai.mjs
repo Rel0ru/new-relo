@@ -31,6 +31,11 @@ check("St. Louis Barrett Station Road is a hard reject (KSDK/KMOV)", [areaCandid
 check("a real Barrett Station headline still passes", areaTier("Barrett Station residents hold town hall on drainage - Houston Chronicle", ""), "core");
 check("obituary is never a candidate", areaCandidate("Debra Smith Obituary - Crosby", "Legacy"), null);
 check("unrelated headline is not a candidate", areaCandidate("City council votes on budget", ""), null);
+// Crosby High School of Waterbury, CT: NFHS's recap names neither town, and
+// "crosby high" alone made it core (2026-12-15 audit, DATA-10).
+check("a context-less Crosby High recap is a candidate, not core (Waterbury, CT)", [areaTier("Game Recap: Varsity Football Crosby High School vs. Derby High School", "NFHS Network"), areaCandidate("Game Recap: Varsity Football Crosby High School vs. Derby High School", "NFHS Network")], [null, "maybeCore"]);
+check("Crosby High with Texas context stays core", areaTier("Crosby High School band advances to state, Texas", ""), "core");
+check("the Cougars stay core", areaTier("Humble Wildcats vs Crosby Cougars", ""), "core");
 
 // --- decisions --------------------------------------------------------------
 console.log("aiDecision");
