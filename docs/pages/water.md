@@ -52,6 +52,12 @@ a flood). `fetchWater()` pulls each gauge from
 A total NWPS outage therefore aborts without writing, and the last good snapshot
 survives. `loadWater()` cold-warms on a missing or stale-shaped entry.
 
+NWPS sends `validTime` "0001-01-01T00:00:00Z" (with stage -999 and
+`floodCategory` "obs_not_current") when it has no current observation.
+`waterTime()` stores that as `null`, so no card, `/api/water` row or MCP
+answer shows a time for it. Before 2026-12-16 the card read "as of 6:09 PM
+CT" and the gauge page "reading of Dec 31, 1".
+
 `USGS_API_KEY` is used by `/fishing` (see `docs/pages/fishing.md`), not `/water` —
 this page still reads NWPS, no key needed. `USGS_ACCOUNT_ID` exists as a Worker
 secret alongside it but is unused by either page.

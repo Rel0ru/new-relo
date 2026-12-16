@@ -55,6 +55,13 @@ export const nwpsGaugeUrl = (lid) => `https://water.noaa.gov/gauges/${lid}`;
 // NWPS uses -9999 (undefined threshold) and -999 (no current forecast) as
 // sentinels; treat anything that low as "not a real reading".
 export const waterNum = (v) => (typeof v === "number" && v > -900 ? v : null);
+// NWPS sends validTime "0001-01-01T00:00:00Z" with stage -999 when it has no
+// current observation (floodCategory "obs_not_current"; GMKT2 from 2026-12-15,
+// after USGS's gauge stopped sending). That is "no time", never a date.
+export const waterTime = (t) => {
+  const ms = Date.parse(t || "");
+  return Number.isFinite(ms) && new Date(ms).getUTCFullYear() >= 2000 ? t : null;
+};
 
 // NWPS floodCategory -> display label. Order low→high for context math.
 export const WATER_CAT_ORDER = ["no_flooding", "action", "minor", "moderate", "major"];
@@ -133,7 +140,7 @@ export async function fetchWaterFull() {
             stageUnit: obs.primaryUnit || "ft",
             flow: g.noFlow ? null : waterNum(obs.secondary), // kcfs
             category: obs.floodCategory || "unknown",
-            validTime: obs.validTime || null,
+            validTime: waterTime(obs.validTime),
             thresholds,
           },
           history: {

@@ -32,7 +32,7 @@ gauge's own station had been checked.
 | Block | Source | Snippet |
 |---|---|---|
 | Lede: gauge id, how many crests NOAA lists and since when, the highest one against today's stages | D1 `gauge_crests` + `water` KV thresholds | quotable |
-| Current level: stage, flood-category badge, distance to action stage, reading time | `water` KV | `data-nosnippet` |
+| Current level: stage, flood-category badge, distance to action stage, reading time. With no current reading (NWPS `obs_not_current`, as at GMKT2 from 2026-12-15 08:00 UTC, when USGS's gauge stopped sending) it says so once and gives the last reading this site recorded (`last_stage`/`last_at` of the newest `gauge_daily` row) with its time; with none recorded either, only "Reading not available right now" | `water` KV, `gauge_daily` | `data-nosnippet` |
 | Flood stages defined today | `water` KV thresholds | quotable |
 | Highest recorded crests (every crest on the current datum, highest first) with today's-stage comparison, NOAA flow, USGS flow, status | D1 `gauge_crests`, `gauge_peaks` | quotable |
 | Crests on an older gauge datum (newest first, never compared, no "#" column: the rows are in date order, unlike the ranked table above; 2026-12-01 audit, UI-10) | D1 `gauge_crests.old_datum = 1` | quotable |
