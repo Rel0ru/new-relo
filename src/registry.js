@@ -107,8 +107,9 @@ export const PAGES = [
   // One page per river gauge with a recorded flood history. `gauge` is the
   // NWPS location id the page is about; router.js gives each one the shared
   // gauge handler and /water links each card to its page. A gauge is listed
-  // here only once the record gives it content of its own (NOAA crests): Luce
-  // Bayou (HFFT2) and Goose Creek (GMKT2) have none yet.
+  // here only once the record gives it content of its own: NOAA crests, or for
+  // Luce Bayou (HFFT2) a retired USGS station's annual peaks (#281). Goose
+  // Creek (GMKT2) has none yet.
   {
     path: "/water/cedar-bayou-crosby", section: "weather", maxAge: 900, gauge: "HCDT2",
     name: { en: "Cedar Bayou near Crosby: flood history", es: "Cedar Bayou cerca de Crosby: historial de inundaciones" },
@@ -132,6 +133,12 @@ export const PAGES = [
     name: { en: "East Fork San Jacinto near New Caney: flood history", es: "Bifurcación Este del San Jacinto cerca de New Caney: historial" },
     desc: { en: "Every crest NOAA lists for the East Fork near New Caney, its flood stages and warnings, and the current level.", es: "Cada cresta que NOAA registra para la Bifurcación Este cerca de New Caney, sus etapas, avisos y el nivel actual." },
     llms: "East Fork San Jacinto River near New Caney (NWS gauge NCET2), upstream of Lake Houston: every historic crest NOAA publishes against today's flood stages, NOAA's flood-impact statements, river flood warnings for the gauge, the site's daily readings, and the current level.",
+  },
+  {
+    path: "/water/luce-bayou-huffman", section: "weather", maxAge: 900, gauge: "HFFT2",
+    name: { en: "Luce Bayou near Huffman: flood history", es: "Luce Bayou cerca de Huffman: historial de inundaciones" },
+    desc: { en: "Luce Bayou's yearly flood peaks from a USGS gauge that no longer reports, plus its flood stages, warnings and current level.", es: "Los picos anuales de Luce Bayou de un medidor del USGS que ya no reporta, sus etapas, avisos y el nivel actual." },
+    llms: "Luce Bayou near Huffman (NWS gauge HFFT2): the highest flow of each year from 1985 to 2021 at a USGS gauge on the bayou that no longer reports (site 08071280, a different spot and datum, never compared with today's stages), river flood warnings for the gauge, the site's daily readings, and the current level.",
   },
   {
     path: "/fishing", section: "weather", maxAge: 300,

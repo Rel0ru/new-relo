@@ -1,6 +1,6 @@
 # `/water/<gauge>` — river-gauge flood history pages
 
-One page per river gauge whose record has content of its own. All four share
+One page per river gauge whose record has content of its own. All five share
 one handler, so this one file describes them all.
 
 | Path | Gauge (NWS LID) | Spanish |
@@ -9,10 +9,12 @@ one handler, so this one file describes them all.
 | `/water/san-jacinto-sheldon` | SHLT2, San Jacinto River near Sheldon | `/es/water/san-jacinto-sheldon` |
 | `/water/lake-houston` | HSJT2, San Jacinto River at Lake Houston | `/es/water/lake-houston` |
 | `/water/east-fork-new-caney` | NCET2, East Fork San Jacinto River near New Caney | `/es/water/east-fork-new-caney` |
+| `/water/luce-bayou-huffman` | HFFT2, Luce Bayou near Huffman | `/es/water/luce-bayou-huffman` |
 
-Luce Bayou (HFFT2) and Goose Creek (GMKT2) have no page: NOAA lists no crests
-for them, so a page would be the live card and nothing else. Add one (a `PAGES`
-entry with `gauge:`) once the record gives it content.
+Goose Creek (GMKT2) has no page: NOAA lists no crests for it, so a page would be
+the live card and nothing else. Add one (a `PAGES` entry with `gauge:`) once the
+record gives it content. Luce Bayou has no NOAA crests either; its page exists
+because of a retired station's record (below, #281).
 
 | | |
 |---|---|
@@ -41,6 +43,19 @@ A section with nothing to show is left out (impacts, old-datum crests) or says
 so in a sentence (warnings, daily record). Lake Houston defines no flood
 stages, so its crest table has no comparison column.
 
+
+**A retired station's annual peaks** (`retiredSection` in `gaugeHtml()`, and
+the Markdown). A gauge in `WATER_GAUGES` may name a `retired` USGS station on
+the same water. Its annual peaks (D1 `station_peaks`, filled once by
+`scripts/backfill-station-peaks.mjs`) show under "Annual peaks at a gauge that
+no longer reports": largest flow first, with the date and the height at that
+gauge, and a paragraph saying it stood at a different spot with its own
+reference level, so its heights are not set against this gauge's readings or
+flood stages. Only Luce Bayou has one: USGS 08071280, Luce Bayou above Lake
+Houston near Huffman, 37 peaks from water years 1985 to 2021 (the largest
+33,600 cfs on Sep 20, 2019). The lede says the gauge has no NOAA crests and
+points to the section. Issue #281 also proposes a groundwater and subsidence
+page and a sampling history per waterway; neither is built yet.
 ## Rules the page follows
 
 - **Comparisons use today's flood stages**, and the page says so: the stages in
@@ -103,7 +118,7 @@ overrides registry `feeds`. No `Last-Modified` header is sent (see
   `GAUGE_DOC_TITLE` in `src/features/gauge.js` plus " — crosbynews.com", for
   example "Cedar Bayou near Crosby: Flood History" and "Río San Jacinto cerca
   de Sheldon: inundaciones": at most 70 characters, so results show it whole
-  with the words that tell the four gauges apart first (2026-11-30 audit,
+  with the words that tell the five gauges apart first (2026-11-30 audit,
   SEO-1; the longest had been 114). `og:title` keeps the long form,
   "<gauge>: Flood History and Current Level". `test-routes` fails any page
   title over 70 characters.

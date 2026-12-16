@@ -41,6 +41,9 @@ paths:
   stays a calendar date.
 - USGS's annual peak flow (`gauge_peaks`) shows beside a crest only when the
   dates match. Both agencies' flows are shown, never merged.
+- A retired USGS station's annual peaks (`station_peaks`) show on its gauge
+  page as that station's own record, apart from the current gauge's crests,
+  readings and flood stages (another spot, its own datum).
 - Rain (`/rain`) is stored as USGS's raw 15-minute amounts (`rain_readings`)
   and summed at request time. `rainDay()` files the reading stamped midnight
   under the day it closes, and a day short of readings is marked incomplete,
