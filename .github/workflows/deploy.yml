@@ -199,6 +199,10 @@ jobs:
       # CO-OPS's real answers, in both languages (#95). Pure node.
       - name: Check bay tides
         run: node scripts/test-tides.mjs
+      # Houston's normals and records for today's date from ACIS on /weather,
+      # against ACIS's real answers including a three-way tie (#96). Pure node.
+      - name: Check Houston climate record
+        run: node scripts/test-climate.mjs
       # The outlook is refreshed about hourly all year. A seasonal throttle made
       # the page's "checks again about every hour" false from December to May
       # and polled May 15-31 daily while NHC issued four outlooks a day. Also

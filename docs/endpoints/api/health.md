@@ -169,7 +169,7 @@ which would read as "just now".
 
 ## `lastAttempt` is an attempt, not a tick
 
-Five feeds are throttled — `calendar` ~3h, `tropics` ~1h all year, `severe` (the SPC outlook) and `tides` (Morgans Point) ~30 min, `pollen` skipped on
+Six feeds are throttled — `calendar` ~3h, `tropics` ~1h all year, `severe` (the SPC outlook) and `tides` (Morgans Point) ~30 min, `climate` (Houston's record) once per Central date, `pollen` skipped on
 Sat/Sun and otherwise attempted only once the cached count is no longer
 today's — so most cron ticks skip them. A skipped tick is **not** an attempt:
 it records nothing, and `recordCronRun()` carries the previous attempt

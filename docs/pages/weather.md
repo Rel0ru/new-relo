@@ -31,6 +31,7 @@ temperature is quotable).
 | Rain in the forecast (`renderRainOutlook`): every period whose short forecast names rain, showers, thunder, drizzle, sleet, snow or storms, or whose chance is `RAIN_POP_MIN` (20)% or more; otherwise "No rain in the forecast through <last period>". The chance shown here and on each 7-day card is `periodPop()`, NWS's value rounded to the nearest 10 the way its own forecast text rounds it (API 66, text "70%", page 70%); before 2026-11-30 the page printed 17% beside text saying 20% (audit UI-7). Inclusion still uses the raw value, and `/api/weather` and the hourly strip keep NWS's numbers as given | `rainPeriods(weather.periods)` |
 | Next 12 hours (`renderHourly`): time, icon, temperature, a "Feels" row only when some hour is ≥ 3° off (`feelsLikeF`), rain chance; link to `/hourly` | `nextHours(data)`: starts at the hour covering the clock, never `hourly[0]` |
 | Sun, air and pollen (`renderOutdoors` / `outdoorRows`): peak UV today (tomorrow's once today's daytime period is gone, as on `/`; `uvFocusDate()`) linking `/uv`, air quality category and number (", modeled" when not measured) linking `/air`, the worst of tree/weed/grass and mold linking `/pollen` with the count's day ("Friday's count") on a muted line under the value when the count is not today's, sunrise, sunset. Two columns on desktop, one below 300 px of card width (`minmax(min(300px,100%),1fr)`; a fixed 300 px minimum overflowed a 320 px screen). A row with no data is left out | `uvPeakOn`, `weather.aqi`, `pollen` KV, `sunTimesForCtDate` |
+| **Today in Houston's weather record** (`climateHtml()` / `climateMarkdown()`, `src/features/climate.js`, #96): today's normal high and low (1991–2020) and the record high and low with every year that holds them, from NOAA's threaded Houston record (ACIS `IAHthr`: downtown from 1888, IAH since 1969, 18.6 miles from Crosby), with a note that these are Houston's numbers, not Crosby's. After the live block; its list of numbers is `data-nosnippet` because they change every day (`test-freshness` refuses a quotable temperature), while the heading and note stay quotable. Shown only on the Central date it describes; a load failure drops only the section | `climate` KV, written once per Central date |
 | Seven-day forecast cards (`renderDaily`), night periods tinted | `weather.periods` |
 | Button row (`linkRow()`): Radar, Rain totals, Water levels, How these numbers are made (`/methods#weather`); the burn-ban line when a ban is in effect | static, `burnban` KV |
 
@@ -46,6 +47,16 @@ entry it fetches live, warms the cache, and reports `x-cache: miss-warmed` (or
 `forecastHourly` + active alerts), EPA UV, the AQI chain and the nearby-ozone
 cross-reference. The non-NWS calls degrade to `null` rather than block the NWS
 refresh. 48 hourly periods are kept.
+
+**Houston's record** comes from ACIS (`data.rcc-acis.org`, keyless), two
+requests a day: the date's 1991–2020 normals, and each earlier year's high and
+low on the same month and day, from which `parseClimate()` takes the record and
+every year that holds it (ACIS's own summary names only one). Feb 29 steps four
+years at a time. It throws on an unusable answer, so the last snapshot stays.
+Worker reachability was canary-verified on 2026-12-16. `scripts/test-climate.mjs`
+pins it against ACIS's real answers for Dec 16, Jul 4 and May 25 (a three-way
+tied record high) and the section in both languages. Issue #96's plan: this is
+slice 1; month-to-date rain against normal and an MCP surface follow.
 
 **UV has two EPA products and a fallback between them.** `fetchUv()` reads the
 hourly forecast (`getEnvirofactsUVHOURLY`); when that fails it reads the daily

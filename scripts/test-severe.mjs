@@ -83,7 +83,7 @@ const en = await page("/alerts", "text/html");
 check("/alerts: the section", en.includes('<h2 id="outlook-h">Severe storm outlook</h2>'), true);
 check("/alerts: day 1 in words, with its period", en.includes("<strong>Marginal risk (level 1 of 5)</strong>") && en.includes('<time datetime="2026-11-11T01:00:00.000Z">Tuesday 7 PM to Wednesday 6 AM</time>'), true);
 check("/alerts: day 3 says no thunderstorms", en.includes("<strong>No thunderstorms forecast</strong>"), true);
-check("/alerts: the outlook is marked not for snippets", /<ul class="ol-days" data-nosnippet>/.test(en), true);
+check("/alerts: the outlook is marked not for snippets, on a div (Google honours it only on div, section and span)", en.includes('<div data-nosnippet><ul class="ol-days">'), true);
 const es = await page("/es/alerts", "text/html");
 check("/es/alerts: Spanish words", es.includes("<strong>Riesgo marginal (nivel 1 de 5)</strong>") && es.includes("Pronóstico de tormentas severas"), true);
 const md = await page("/alerts", "text/markdown");
