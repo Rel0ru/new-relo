@@ -3,7 +3,7 @@
   "name": "com.crosbynews/weather",
   "title": "Crosby, TX Weather",
   "description": "Crosby, TX weather, air, tropics, floods, fishing, pollen, roads, burn bans, radar, news & schools.",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "websiteUrl": "https://crosbynews.com/mcp",
   "repository": { "url": "https://github.com/Rel0ru/new-relo", "source": "github" },
   "remotes": [

@@ -36,7 +36,11 @@ export const WATER_GAUGES = [
   // NWPS's figure stays thousands of cfs positive. Stage is real at both.
   { lid: "SHLT2", en: "San Jacinto River near Sheldon", es: "Río San Jacinto cerca de Sheldon", noFlow: true },
   { lid: "HSJT2", en: "San Jacinto River at Lake Houston", es: "Río San Jacinto en Lake Houston", noFlow: true },
-  { lid: "HFFT2", en: "Luce Bayou near Huffman", es: "Luce Bayou cerca de Huffman" },
+  // retired: a USGS station on the same bayou that no longer reports. Its
+  // annual peaks (D1 station_peaks) show on the gauge page as a separate
+  // record: another spot and its own datum, never merged with this gauge's.
+  { lid: "HFFT2", en: "Luce Bayou near Huffman", es: "Luce Bayou cerca de Huffman",
+    retired: { usgsId: "08071280", en: "Luce Bayou above Lake Houston near Huffman", es: "Luce Bayou arriba de Lake Houston cerca de Huffman" } },
   { lid: "GMKT2", en: "Goose Creek near McNair", es: "Goose Creek cerca de McNair" },
   { lid: "NCET2", en: "East Fork San Jacinto River near New Caney", es: "Bifurcación Este del Río San Jacinto cerca de New Caney" },
 ];

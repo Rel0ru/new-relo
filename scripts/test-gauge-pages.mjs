@@ -47,6 +47,15 @@ db.exec(`
     ('HCDT2', '2026-11-09', 54.0, '2026-11-09T12:00:00.000Z', 53.0, 53.5, '2026-11-09T23:00:00.000Z', 2.0, 2, 40);
 `);
 
+// A retired station's annual peaks (USGS 08071280, Luce Bayou above Lake
+// Houston near Huffman), three of its real rows as USGS publishes them (#281).
+db.exec(`
+  INSERT INTO station_peaks (usgs_id, day, water_year, flow, stage, flow_qualifier, stage_qualifier, recorded) VALUES
+    ('08071280', '2019-09-20', 2019, 33600, 36.85, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z'),
+    ('08071280', '2017-08-29', 2017, 32800, 37.86, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z'),
+    ('08071280', '1985-03-22', 1985, 2500, 23.25, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z');
+`);
+
 // The table row whose crest cell holds `stage` (the lede repeats some stages).
 const rowOf = (html, stage) => {
   const at = html.indexOf(`<td class="num">${stage}</td>`);
@@ -166,8 +175,8 @@ const get = async (path, accept = "text/html") => {
 // --- /water links each card with a page, and only those ---
 {
   const { main } = await get("/water");
-  for (const p of ["/water/cedar-bayou-crosby", "/water/san-jacinto-sheldon", "/water/lake-houston", "/water/east-fork-new-caney"]) has(main, `href="${p}"`, `/water links ${p}`);
-  ok((main.match(/class="gauge-more"/g) || []).length === 4, "only the four gauges with pages get a history link");
+  for (const p of ["/water/cedar-bayou-crosby", "/water/san-jacinto-sheldon", "/water/lake-houston", "/water/east-fork-new-caney", "/water/luce-bayou-huffman"]) has(main, `href="${p}"`, `/water links ${p}`);
+  ok((main.match(/class="gauge-more"/g) || []).length === 5, "only the five gauges with pages get a history link (Goose Creek has none)");
   has((await get("/es/water")).main, 'href="/es/water/cedar-bayou-crosby"', "/es/water links the Spanish gauge page");
   has((await get("/water", "text/markdown")).body, `Flood history: ${SITE}/water/cedar-bayou-crosby`, "/water markdown links the page");
 }
@@ -192,6 +201,26 @@ const get = async (path, accept = "text/html") => {
   ok(r.headers.get("last-modified") === null, "no Last-Modified header (2026-12-01 audit, LIVE-4)");
   const xml = await (await h.get("/sitemap.xml")).text();
   has(xml, `<loc>${SITE}/water/east-fork-new-caney</loc>\n    <lastmod>2026-11-11T09:00:00.000Z</lastmod>`, "a newer crest dates the page in the sitemap");
+}
+
+// --- Luce Bayou: no NOAA crests, a retired station's annual peaks (#281) ---
+{
+  const { r, main } = await get("/water/luce-bayou-huffman");
+  ok(r.status === 200, `luce bayou: status ${r.status}`);
+  has(main, "NOAA lists no historic crests for it yet.", "luce: no NOAA crests, said plainly");
+  has(main, "Annual peaks at a gauge that no longer reports", "luce: the retired station's section");
+  has(main, "the highest flow of each water year from 1985 to 2019, 3 in all, largest first", "luce: years and count from the rows");
+  has(main, "its heights cannot be set against this gauge's readings or flood stages", "luce: says why the heights are not comparable");
+  const first = main.slice(main.indexOf("<td>1</td>"), main.indexOf("</tr>", main.indexOf("<td>1</td>")));
+  ok(first.includes("33,600") && first.includes('<time datetime="2019-09-20">Sep 20, 2019</time>') && first.includes("36.85 ft"), `luce: the largest peak first, on USGS's own date (got ${first})`);
+  lacks(main.slice(main.indexOf("Annual peaks at a gauge"), main.indexOf("River flood warnings")), "action stage", "luce: no retired height is set against today's stages");
+  const es = (await get("/es/water/luce-bayou-huffman")).main;
+  has(es, "Picos anuales en un medidor que ya no reporta", "luce: Spanish section");
+  has(es, '<time datetime="2019-09-20">20 sep 2019</time>', "luce: Spanish date");
+  const md = (await get("/water/luce-bayou-huffman", "text/markdown")).body;
+  has(md, "| 1 | 33,600 | Sep 20, 2019 | 36.85 ft |", "luce: Markdown row");
+  const cedar = (await get("/water/cedar-bayou-crosby")).main;
+  lacks(cedar, "Annual peaks at a gauge that no longer reports", "a gauge with no retired station shows no such section");
 }
 
 // --- the MCP tool reads the same record ---

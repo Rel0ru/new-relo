@@ -33,6 +33,7 @@ h.env.DB.raw.exec(`INSERT INTO nws_events VALUES
     ev(2006, "TO", "A", 13, "county", "Tornado Watch", "2006-04-20T23:36:00.000Z"),
     ev(2024, "FL", "W", 14, "gauge", "Flood Warning", "2024-05-03T08:57:00.000Z", { nwsli: "SHLT2" }),
     ev(2024, "FL", "W", 15, "gauge", "Flood Warning", "2024-05-04T08:57:00.000Z", { nwsli: "HFFT2" }),
+    ev(2024, "FL", "W", 16, "gauge", "Flood Warning", "2024-05-05T08:57:00.000Z", { nwsli: "GMKT2" }),
   ].join(",\n  ")}`);
 
 const get = async (path, accept = "text/html") => {
@@ -62,7 +63,8 @@ const get = async (path, accept = "text/html") => {
   has(main, "since Nov 7, 2005", "zone record start, computed");
   lacks(main, "Dense Fog Advisory: ", "advisories are not in the lede");
   has(main, 'href="/water/san-jacinto-sheldon">San Jacinto River near Sheldon</a>', "gauge with a page is linked");
-  has(main, "<td>Luce Bayou near Huffman</td>", "gauge without a page is named, not linked");
+  has(main, 'href="/water/luce-bayou-huffman">Luce Bayou near Huffman</a>', "Luce Bayou has a page since #281, so it is linked");
+  has(main, "<td>Goose Creek near McNair</td>", "gauge without a page is named, not linked");
   has(main, "Oct 1, 2007", "polygon start date printed");
   has(main, "Inland Harris", "zone redraw printed");
   has(main, "Iowa Environmental Mesonet", "archive credited");
