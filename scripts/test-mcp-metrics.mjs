@@ -633,18 +633,46 @@ console.log("\nlatency and client mix:\n");
   assert("our own client is reported by name", (await kinds).ownClients, { "crosbynews-verify": { last7Days: 0, lifetime: 4 } });
 }
 
+// mcpRecord keeps its open bucket in module state, so a block that starts just
+// past a 10-minute boundary first flushes the previous block's leftovers into
+// its own fresh KV, under the old bucket's key. Reading "the first mcpm: key"
+// then read those leftovers: CI run 46219077477 failed the 700-client cap with
+// 1 client (#334). Each block runs at one held instant in a bucket after any
+// used so far, which forces that roll every time, and reads back the shard and
+// the day of that instant.
+//
+// Keep these held blocks AFTER every block that records in real time: they
+// leave the module's lastWriteMs up to 15 minutes ahead of the real clock, and
+// a later real-time recording block would sleep that long in debouncedFlush().
+let lastHeld = 0;
+async function inNextBucket(fn) {
+  const realNow = Date.now;
+  const t = (Math.floor(Math.max(realNow(), lastHeld) / BUCKET_MS) + 1) * BUCKET_MS + 5 * 60 * 1000;
+  lastHeld = t;
+  Date.now = () => t;
+  try {
+    await fn();
+  } finally {
+    Date.now = realNow;
+  }
+  return { bucket: bucketOf(t), day: dayOf(t) };
+}
+const shardOf = (env, bucket) => [...env.store.keys()].find((k) => k.startsWith(`${MCP_SHARD_PREFIX}${bucket}:`));
+
 // Tried tool names are caller-controlled and the set is open, so it must be
 // capped like client names or a loop of random names grows the record.
 {
   const env = fakeKv();
   const pending = [];
   const ctx = { waitUntil: (p) => pending.push(p) };
-  for (let i = 0; i < 120; i++) {
-    mcpRecord(env, ctx, { jsonrpc: "2.0", id: i, method: "tools/call", params: { name: `junk_${i}` } }, { error: { code: -32602 } }, 5);
-  }
-  await Promise.all(pending);
-  const shardKey = [...env.store.keys()].find((k) => k.startsWith(MCP_SHARD_PREFIX));
-  const tried = JSON.parse(env.store.get(shardKey)).days[day()].unknownTools;
+  const at = await inNextBucket(async () => {
+    for (let i = 0; i < 120; i++) {
+      mcpRecord(env, ctx, { jsonrpc: "2.0", id: i, method: "tools/call", params: { name: `junk_${i}` } }, { error: { code: -32602 } }, 5);
+    }
+    await Promise.all(pending);
+  });
+  assert("the block's records land in its own bucket's shard", !!shardOf(env, at.bucket), true);
+  const tried = JSON.parse(env.store.get(shardOf(env, at.bucket))).days[at.day].unknownTools;
   assert("120 distinct tried names are capped at 50 plus (other)", Object.keys(tried).length, 51);
   assert("...and the overflow is counted in (other)", tried["(other)"] > 0, true);
   const probe = classify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "x".repeat(200) } }, { error: { code: -32602 } }, 1);
@@ -658,12 +686,13 @@ console.log("\nlatency and client mix:\n");
   const env = fakeKv();
   const pending = [];
   const ctx = { waitUntil: (p) => pending.push(p) };
-  for (let i = 0; i < 700; i++) {
-    mcpRecord(env, ctx, { jsonrpc: "2.0", id: i, method: "initialize", params: { clientInfo: { name: `cl${i}` } } }, { result: {} }, 1);
-  }
-  await Promise.all(pending);
-  const key = [...env.store.keys()].find((k) => k.startsWith(MCP_SHARD_PREFIX));
-  const clients = JSON.parse(env.store.get(key)).days[day()].clients;
+  const at = await inNextBucket(async () => {
+    for (let i = 0; i < 700; i++) {
+      mcpRecord(env, ctx, { jsonrpc: "2.0", id: i, method: "initialize", params: { clientInfo: { name: `cl${i}` } } }, { result: {} }, 1);
+    }
+    await Promise.all(pending);
+  });
+  const clients = JSON.parse(env.store.get(shardOf(env, at.bucket))).days[at.day].clients;
   assert("700 distinct client names are capped at 500 plus (other)", Object.keys(clients).length, 501);
 }
 
