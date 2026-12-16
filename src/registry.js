@@ -107,9 +107,10 @@ export const PAGES = [
   // One page per river gauge with a recorded flood history. `gauge` is the
   // NWPS location id the page is about; router.js gives each one the shared
   // gauge handler and /water links each card to its page. A gauge is listed
-  // here only once the record gives it content of its own: NOAA crests, or for
-  // Luce Bayou (HFFT2) a retired USGS station's annual peaks (#281). Goose
-  // Creek (GMKT2) has none yet.
+  // here only once the record gives it content of its own: NOAA crests, or
+  // another USGS station's annual peaks: a retired one for Luce Bayou (HFFT2,
+  // #281), and USGS's gauge at Baytown for Goose Creek (GMKT2), whose own USGS
+  // station began only in 2022.
   {
     path: "/water/cedar-bayou-crosby", section: "weather", maxAge: 900, gauge: "HCDT2",
     name: { en: "Cedar Bayou near Crosby: flood history", es: "Cedar Bayou cerca de Crosby: historial de inundaciones" },
@@ -139,6 +140,12 @@ export const PAGES = [
     name: { en: "Luce Bayou near Huffman: flood history", es: "Luce Bayou cerca de Huffman: historial de inundaciones" },
     desc: { en: "Luce Bayou's yearly flood peaks from a USGS gauge that no longer reports, plus its flood stages, warnings and current level.", es: "Los picos anuales de Luce Bayou de un medidor del USGS que ya no reporta, sus etapas, avisos y el nivel actual." },
     llms: "Luce Bayou near Huffman (NWS gauge HFFT2): the highest flow of each year from 1985 to 2021 at a USGS gauge on the bayou that no longer reports (site 08071280, a different spot and datum, never compared with today's stages), river flood warnings for the gauge, the site's daily readings, the current level, and TCEQ water samples, including two sites TCEQ sampled from 1984 to 2004.",
+  },
+  {
+    path: "/water/goose-creek-mcnair", section: "weather", maxAge: 900, gauge: "GMKT2",
+    name: { en: "Goose Creek near McNair: flood history", es: "Goose Creek cerca de McNair: historial de inundaciones" },
+    desc: { en: "Goose Creek's yearly peaks from USGS's gauge at Baytown since 1985, plus its flood stages, warnings and current level.", es: "Los picos anuales de Goose Creek del medidor del USGS en Baytown desde 1985, sus etapas, avisos y el nivel actual." },
+    llms: "Goose Creek near McNair (NWS gauge GMKT2): the highest water of each year since 1985 at USGS's Goose Creek gauge at Baytown, about 2 miles downstream (site 08067525, a different spot and datum, never compared with today's stages; flows since 2007), river flood warnings for the gauge, the site's daily readings, the current level, and TCEQ water samples from three sites sampled from 1982 to 1991.",
   },
   {
     path: "/water/groundwater", section: "weather", maxAge: 3600,

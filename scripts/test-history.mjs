@@ -64,7 +64,7 @@ const get = async (path, accept = "text/html") => {
   lacks(main, "Dense Fog Advisory: ", "advisories are not in the lede");
   has(main, 'href="/water/san-jacinto-sheldon">San Jacinto River near Sheldon</a>', "gauge with a page is linked");
   has(main, 'href="/water/luce-bayou-huffman">Luce Bayou near Huffman</a>', "Luce Bayou has a page since #281, so it is linked");
-  has(main, "<td>Goose Creek near McNair</td>", "gauge without a page is named, not linked");
+  has(main, 'href="/water/goose-creek-mcnair">Goose Creek near McNair</a>', "Goose Creek has a page since its Baytown peaks were found, so it is linked");
   has(main, "Oct 1, 2007", "polygon start date printed");
   has(main, "Inland Harris", "zone redraw printed");
   has(main, "Iowa Environmental Mesonet", "archive credited");

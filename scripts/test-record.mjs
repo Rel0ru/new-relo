@@ -256,6 +256,7 @@ eq(await cdb.prepare("SELECT flow, stage, flow_qualifier FROM gauge_peaks WHERE 
 const peaksBefore = (await cdb.prepare("SELECT * FROM gauge_peaks ORDER BY lid").all()).results;
 await R.recordUsgsPeaks(cronH.env, peaksBefore[0].lid, peaksBefore[0].usgs_id, [{ day: "2017-08-28", waterYear: 2017, flow: 10600, stage: 59.06, flowQualifier: '["EVENT"]' }], peaksBefore[0].recorded);
 eq((await cdb.prepare("SELECT * FROM gauge_peaks ORDER BY lid").all()).results, peaksBefore, "replaying a peak changes nothing");
+eq(await cdb.prepare("SELECT usgs_id, day, flow, stage FROM station_peaks").all().then((r) => r.results), [{ usgs_id: "08067525", day: "2017-08-28", flow: 10600, stage: 59.06 }], "the cron files the nearby Baytown station's peaks while it has none (and no retired station's)");
 eq(await cdb.prepare("SELECT inches FROM rain_readings").first("inches"), 0.12, "the cron files the latest rain readings");
 eq(await cdb.prepare("SELECT station, day, measure, value, unit FROM water_samples").first(), { station: "TCEQMAIN-11212", day: "2026-05-13", measure: "ecoli", value: 59, unit: "MPN/100mL" }, "the cron loads TCEQ's water samples while the table is empty");
 eq([gwCalls.length, gwCalls.filter((u) => u.searchParams.get("datetime")).length, await cdb.prepare("SELECT COUNT(*) AS c FROM groundwater_levels").first("c")], [11, 0, 11], "while the groundwater table is empty the cron reads every well's whole record, one static reading each here");
