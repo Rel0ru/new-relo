@@ -3,6 +3,7 @@
 // sites that are physically closer are deliberately excluded, because nearest
 // data is not the same as a place people fish.
 
+import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
 import { esc, fullTime, clockTime, dateStamp } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
@@ -37,7 +38,15 @@ export const FISHING_KV_KEY = "fishing";
 export const USGS_PARAMS = { "00010": "tempC", "00300": "do", "00400": "ph", "63680": "turb", "00065": "gageFt" };
 export const FISHING_SITES = [
   { id: "300032095080501", water: "Lake Houston", es: "Lake Houston", spot: "FM 1960 bridge", esSpot: "puente FM 1960", fish: "bass, crappie, white bass, catfish", esFish: "lobina, crappie, lobina blanca, bagre" },
-  { id: "295554095093402", water: "Lake Houston", es: "Lake Houston", spot: "Jack's Ditch", esSpot: "Jack's Ditch" },
+  // USGS measures a profile here: temperature and oxygen at 1, 6, 12 and 14 ft,
+  // each its own time series, all stamped the same moment. The page showed
+  // whichever the response listed first, so oxygen from 6 ft could sit beside
+  // temperature from 12 ft, unlabelled (2026-12-15 audit, DATA-9). `series`
+  // names the 1 ft series (USGS time-series metadata, web_description "1 ft."),
+  // since fishing here is mostly near the surface, and the page says so.
+  { id: "295554095093402", water: "Lake Houston", es: "Lake Houston", spot: "Jack's Ditch", esSpot: "Jack's Ditch",
+    series: { tempC: "ef930ee6ecde4de492de6a053eb73459", do: "0ffc5807bf764877906bf48f04f1ab29" },
+    depthNote: ["Temperature and oxygen are from the sensor 1 ft below the surface. USGS also measures them at 6, 12 and 14 ft.", "La temperatura y el oxígeno son del sensor a 1 pie bajo la superficie. El USGS también los mide a 6, 12 y 14 pies."] },
   { id: "295826095082200", water: "Lake Houston", es: "Lake Houston", spot: "Union Pacific RR bridge", esSpot: "puente del FC Union Pacific" },
   { id: "08069500", water: "San Jacinto River — West Fork", es: "Río San Jacinto — Bifurcación Oeste", spot: "near Humble", esSpot: "cerca de Humble", fish: "largemouth bass, catfish", esFish: "lobina negra, bagre" },
   { id: "08070200", water: "San Jacinto River — East Fork", es: "Río San Jacinto — Bifurcación Este", spot: "near New Caney", esSpot: "cerca de New Caney", fish: "largemouth bass, catfish", esFish: "lobina negra, bagre" },
@@ -58,7 +67,7 @@ export const cToF = (c) => Math.round((c * 9) / 5 + 32);
 export async function fetchUsgsOgc(url, env) {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, {
-      headers: { "User-Agent": "crosbynews.com", Accept: "application/json", "X-Api-Key": env.USGS_API_KEY || "" },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json", "X-Api-Key": env.USGS_API_KEY || "" },
     });
     if (res.ok) return res;
     if (attempt > 0 || (res.status !== 503 && res.status !== 429)) {
@@ -88,6 +97,7 @@ export async function fetchFishing(env) {
   const features = j?.features;
   if (!Array.isArray(features) || !features.length) throw new Error("USGS OGC: no features");
   const byId = {};
+  const preferred = {}; // id → key → the named series' reading, when it came back
   for (const f of features) {
     const p = f?.properties;
     const id = p?.monitoring_location_id?.replace(/^USGS-/, "");
@@ -96,9 +106,18 @@ export async function fetchFishing(env) {
     const num = usgsNum(p.value);
     if (num == null) continue;
     const time = p.time || null;
+    if (p.time_series_id && fishMeta(id).series?.[key] === p.time_series_id) (preferred[id] ||= {})[key] = { value: num, time, preferred: true };
     const existing = (byId[id] ||= {})[key];
     if (!existing || (time && (!existing.time || time > existing.time))) {
       byId[id][key] = { value: num, time };
+    }
+  }
+  // A station's named series wins unless it has fallen more than three hours
+  // behind the newest reading of the same parameter (a stalled sensor).
+  for (const [id, keys] of Object.entries(preferred)) {
+    for (const [key, r] of Object.entries(keys)) {
+      const newest = byId[id][key];
+      if (!r.time || !newest.time || Date.parse(newest.time) - Date.parse(r.time) <= 3 * 3600e3) byId[id][key] = r;
     }
   }
   const stations = FISHING_SITES.map((s) => {
@@ -161,6 +180,12 @@ export function fishingNote(st, lang) {
   else if (turb != null && turb < 10) parts.push(T(lang, "The water is clear, which suits lighter, natural-looking baits.", "El agua está clara, lo que favorece señuelos más ligeros y de aspecto natural."));
   return parts.join(" ");
 }
+// Which depth a profiling station's readings are from, when they came from the
+// series FISHING_SITES names (Jack's Ditch); nothing otherwise.
+export function fishingDepthNote(st, lang) {
+  const note = fishMeta(st.id).depthNote;
+  return note && (st.params.tempC?.preferred || st.params.do?.preferred) ? T(lang, note[0], note[1]) : "";
+}
 // Metric chips: the full water-quality suite, or a water-level chip.
 export function fishingMetrics(st, lang) {
   const p = st.params;
@@ -212,6 +237,7 @@ export function fishingHtml(data, lang, samples = null) {
           <div class="fcard-head"><h3>${esc(spot)}</h3><span class="fbadge">${esc(state.label)}</span></div>
           <div class="fmetrics">${fishingMetrics(st, lang)}</div>
           ${fishingNote(st, lang) ? `<p class="fnote">${esc(fishingNote(st, lang))}</p>` : ""}
+          ${fishingDepthNote(st, lang) ? `<p class="fnote">${esc(fishingDepthNote(st, lang))}</p>` : ""}
           <p class="fmeta">${st.observed ? `${T(lang, "as of", "a las")} ${esc(clockTime(st.observed, lang))} CT &middot; ` : ""}<a href="${usgsSiteUrl(st.id)}" target="_blank" rel="noopener">USGS</a></p>
         </article>`;
             })
@@ -315,6 +341,7 @@ export function fishingMarkdown(data, lang, samples = null) {
         if (p.gageFt && !p.do) bits.push(`${T(lang, "water level", "nivel")} ${p.gageFt.value.toFixed(2)} ft`);
         out.push(`- **${T(lang, m.spot || "", m.esSpot || m.spot || "")}** (${fishingState(st, lang).label})${bits.length ? ` — ${bits.join(", ")}` : ""}${st.observed ? ` · ${T(lang, "as of", "a las")} ${clockTime(st.observed, lang)} CT` : ""}`);
         if (fishingNote(st, lang)) out.push(`  ${fishingNote(st, lang)}`);
+        if (fishingDepthNote(st, lang)) out.push(`  ${fishingDepthNote(st, lang)}`);
       }
       out.push("");
     }

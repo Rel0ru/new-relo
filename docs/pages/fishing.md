@@ -60,6 +60,18 @@ series, so the parser keeps whichever feature has the most recent `time` per
 live that Jack's Ditch (Lake Houston) reports multiple time series per
 parameter, which a naive last-wins parse would have picked nondeterministically.
 
+**Jack's Ditch is a depth profile.** USGS measures temperature and oxygen there
+at 1, 6, 12 and 14 ft, four series each, all stamped the same moment, so
+newest-wins fell back to response order and the page could pair oxygen from
+6 ft with temperature from 12 ft, unlabelled (2026-12-15 audit, DATA-9). Its
+`FISHING_SITES` entry names the 1 ft series (`series`, from USGS's
+time-series metadata, `web_description` "1 ft."), since fishing there is mostly
+near the surface; a named series wins unless it is more than three hours behind
+the newest reading of that parameter. When it wins, the card and the Markdown
+add "Temperature and oxygen are from the sensor 1 ft below the surface. USGS
+also measures them at 6, 12 and 14 ft." (`fishingDepthNote()`, both languages).
+`test-display` pins it with the real series ids in an adverse order.
+
 `api.waterdata.usgs.gov` can still return a transient 503, or 429 if the
 per-key rate limit is ever exceeded (unlikely at ~4 requests/hour); the fetch
 retries once, after a 1.5s delay, on either before giving up — anything else

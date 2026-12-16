@@ -16,7 +16,7 @@ bare "no alerts" page is thin content).
 
 | Block | Source |
 |---|---|
-| Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Not in the Markdown version | static |
+| Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Below about 400 px it wraps to a second line rather than scrolling, so the current tab stays on screen (`test-layout` pins it at 320 and 375 px). Not in the Markdown version | static |
 | Status panel — active count, or an all-clear | `weather` KV `alerts` |
 | Emergency-resources row, directly under the status panel | static, links `/emergency` |
 | Full alert products — event, headline, description, instruction, effective/expires | `weather` KV `alerts`, verbatim NWS |
@@ -66,7 +66,10 @@ worker answers that wake-up with "Crosby, TX weather alerts are on"
 a subscription (the push service did not accept the wake-up, or 800 are
 stored), the script unsubscribes the browser's copy as well, so a later visit
 does not read it as alerts being on. `test-push` runs the real inline script
-and the real `/sw.js` text against stubs to pin both.
+and the real `/sw.js` text against stubs to pin both. The script also stores
+the page's language for the service worker before subscribing, so a
+subscriber from `/es/alerts` is notified in Spanish and sent to `/es/alerts`
+(`docs/endpoints/sw.js.md`).
 
 ## Data
 

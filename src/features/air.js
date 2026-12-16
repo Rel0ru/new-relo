@@ -7,7 +7,7 @@
 // rather than getting their own keys, and both are labeled by source wherever
 // they appear.
 
-import { LAT, LON, TZ } from "../config.js";
+import { LAT, LON, TZ, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
 import { esc, fullTime, dateStamp } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
@@ -24,7 +24,7 @@ export const UV_ZIP = "77532"; // Crosby
 export const UV_MONTHS = { JAN: "01", FEB: "02", MAR: "03", APR: "04", MAY: "05", JUN: "06", JUL: "07", AUG: "08", SEP: "09", OCT: "10", NOV: "11", DEC: "12" };
 async function fetchUvHourly() {
   const res = await fetch(`https://data.epa.gov/efservice/getEnvirofactsUVHOURLY/ZIP/${UV_ZIP}/JSON`, {
-    headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`EPA UV request failed: ${res.status}`);
   const rows = await res.json();
@@ -57,7 +57,7 @@ export function parseUvDaily(rows) {
 }
 async function fetchUvDaily() {
   const res = await fetch(`https://data.epa.gov/efservice/getEnvirofactsUVDAILY/ZIP/${UV_ZIP}/JSON`, {
-    headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`EPA daily UV request failed: ${res.status}`);
   const daily = parseUvDaily(await res.json());
@@ -287,12 +287,30 @@ export const uvAttributionHtml = (lang, src = "uvindexapi") =>
         `UV forecast from <a href="${UVINDEX_SITE}">uvindexapi.com</a>, shown while the EPA's hourly forecast is not available.`,
         `Pronóstico UV de <a href="${UVINDEX_SITE}">uvindexapi.com</a>, mostrado mientras el pronóstico por hora de la EPA no está disponible.`,
       );
+// The same credit for a page's Markdown form, the one the site offers agents.
+// uvindexapi.com's terms ask for a visible link wherever its numbers are shown,
+// and until 2026-12 the Markdown of /, /es, /weather and /es/weather printed
+// the fallback UV value with no source at all, every night while EPA's hourly
+// product is down (2026-12-15 audit, UI-11).
+export const uvAttributionMd = (lang, src = "uvindexapi") =>
+  src === "openuv"
+    ? T(
+        lang,
+        `UV forecast from [OpenUV.io](${OPENUV_SITE}), shown while the EPA's forecasts and uvindexapi.com are not available.`,
+        `Pronóstico UV de [OpenUV.io](${OPENUV_SITE}), mostrado mientras los pronósticos de la EPA y uvindexapi.com no están disponibles.`,
+      )
+    : T(
+        lang,
+        `UV forecast from [uvindexapi.com](${UVINDEX_SITE}), shown while the EPA's hourly forecast is not available.`,
+        `Pronóstico UV de [uvindexapi.com](${UVINDEX_SITE}), mostrado mientras el pronóstico por hora de la EPA no está disponible.`,
+      );
 
 // EPA's hourly product answers 404 every night from about local midnight until
 // the new forecast day posts, around 3:15 AM Central (seen Nov 13 and Nov 17,
-// 2026, and nightly through the week between). The daily peak still answers,
-// the site shows it, and UV is 0 at night anyway, so a 404 before 4 AM Central
-// is the product's schedule, not an outage.
+// 2026, and nightly through the week between). In those hours fetchUv() asks
+// uvindexapi.com first and shows its hourly rows whenever it answers (EPA's
+// daily peak only when it does not), and UV is 0 at night anyway, so a 404
+// before 4 AM Central is the product's schedule, not an outage.
 export function uvNightlyGap(degraded, ms = Date.now()) {
   if (!degraded || !/\b404\b/.test(String(degraded))) return false;
   const hour = Number(new Date(ms).toLocaleString("en-US", { timeZone: TZ, hour: "2-digit", hour12: false })) % 24;
@@ -399,15 +417,24 @@ export const OPENMETEO_AQI_FIELDS = {
 // the legacy one used "O3" — accept both).
 export const AIRNOW_PARAM = { OZONE: "ozone", O3: "ozone", "PM2.5": "pm25", PM10: "pm10", NO2: "no2", SO2: "so2", CO: "co" };
 
+// When AirNow fails, the modeled reading carries `degraded`: why AirNow did
+// not answer, with its HTTP status (the way `uv.degraded` works), so the cron
+// can report `air` as ok: false on /api/health. Until 2026-12 the row was
+// judged only on whether any AQI came back, and AirNow failed at least part of
+// every day from Dec 1 to Dec 15 with the row reading ok (2026-12-15 audit,
+// DATA-8). Workers Logs are off, so this is the only record of the status.
 export async function fetchAqi(env) {
+  let degraded = "AIRNOW_API_KEY is not set";
   if (env?.AIRNOW_API_KEY) {
     try {
       return await fetchAqiAirNow(env.AIRNOW_API_KEY);
     } catch (e) {
-      console.error("AirNow AQI failed, falling back to Open-Meteo:", e && e.message);
+      // /api/health is public: never let a key in a URL reach it.
+      degraded = String((e && e.message) || "AirNow request failed").replace(/API_KEY=[^&\s"']*/gi, "API_KEY=…").slice(0, 200);
+      console.error("AirNow AQI failed, falling back to Open-Meteo:", degraded);
     }
   }
-  return await fetchAqiOpenMeteo();
+  return { ...(await fetchAqiOpenMeteo()), degraded };
 }
 
 // AirNow current observations for the area covering Crosby, via the NowCast
@@ -426,7 +453,7 @@ export async function fetchAqi(env) {
 export async function fetchAqiAirNow(key) {
   const res = await fetch(
     `https://www.airnowapi.org/aq/observation/current/ziplatlong/?format=application/json&latitude=${LAT}&longitude=${LON}&distance=50&API_KEY=${key}`,
-    { headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
+    { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
   );
   if (!res.ok) throw new Error(`AirNow request failed: ${res.status}`);
   const rows = await res.json();
@@ -469,7 +496,7 @@ export async function fetchAqiOpenMeteo() {
   const fields = ["us_aqi", ...Object.keys(OPENMETEO_AQI_FIELDS), "pm2_5", "pm10", "ozone"].join(",");
   const res = await fetch(
     `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=${fields}&timezone=America%2FChicago`,
-    { headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
+    { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
   );
   if (!res.ok) throw new Error(`Open-Meteo AQI request failed: ${res.status}`);
   const j = await res.json();
@@ -523,7 +550,7 @@ export async function fetchNearbyOzone(env) {
     `https://www.airnowapi.org/aq/data/?startDate=${hourUTC(start)}&endDate=${hourUTC(end)}` +
       `&parameters=OZONE&BBOX=-95.25,29.68,-94.95,29.90&dataType=A&format=application/json` +
       `&verbose=1&monitorType=2&API_KEY=${env.AIRNOW_API_KEY}`,
-    { headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
+    { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
   );
   if (!res.ok) throw new Error(`AirNow site data failed: ${res.status}`);
   const rows = await res.json();
@@ -793,7 +820,7 @@ ${topbar("/air", lang)}
       <p class="aqi-sub">${aqi.dominant ? `${T(lang, "Main pollutant", "Contaminante principal")}: ${esc(aqiDominantLabel(aqi.dominant, lang))}, ` : ""}${esc(aqiSourceTag(aqi, lang))}${aqi.observed ? `, ${T(lang, "measured", "medido")} ${aqiObservedIso(aqi.observed) ? dateStamp(aqiObservedIso(aqi.observed), lang) : esc(aqi.observed)}` : ""}</p>
     </div>
   </div>
-  <p class="stamp">${aqiSourceNote(aqi, lang)}${weather.updated ? ` ${T(lang, "Checked", "Verificado")} ${dateStamp(weather.updated, lang)}.` : ""}</p>
+  <p class="stamp">${esc(aqiSourceNote(aqi, lang))}${weather.updated ? ` ${T(lang, "Checked", "Verificado")} ${dateStamp(weather.updated, lang)}.` : ""}</p>
   ${subCards ? `<div class="pgrid" data-nosnippet>\n${subCards}\n  </div>` : ""}
   ${nearbyOzoneCard(aqi.nearby, lang)}
   <section class="health">

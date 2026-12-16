@@ -18,7 +18,7 @@
 // older gauge datum are never compared at all.
 
 import { T, canonicalFor, hreflangTags, esPath } from "../i18n.js";
-import { esc, fmt, clockTime, timeTag, dateStamp } from "../lib/format.js";
+import { esc, fmt, clockTime, timeTag, dateStamp, jsonLdScript } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -365,7 +365,7 @@ ${d.daily
         : ""
     }`;
 
-  const breadcrumb = JSON.stringify({
+  const breadcrumb = jsonLdScript({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
@@ -388,7 +388,7 @@ ${sharedHead(lang)}
 <link rel="canonical" href="${canonicalFor(d.page, lang)}">
 ${hreflangTags(d.page)}
 ${JSONLD_SITE}
-<script type="application/ld+json">${breadcrumb}</script>
+${breadcrumb}
 <style>${BASE_CSS}
   .crumbs { font-size:0.85rem; color:var(--muted); margin:0; }
   .intro { color:var(--muted); margin:0.6rem 0 0; }

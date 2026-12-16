@@ -15,6 +15,9 @@
 export const SW_SCRIPT = `// crosbynews.com service worker - offline cache of storm-critical pages
 // plus severe-alert Web Push (empty wake-up + local composition).
 var CACHE = "crosby-v4";
+// The push opt-in on /alerts writes the subscriber's language here ("en" or
+// "es", key /push-lang). Kept apart from CACHE, and kept by activate.
+var PREFS = "crosby-push";
 var PRECACHE = ["/", "/alerts", "/es", "/es/alerts", "/manifest.json", "/favicon-32.png"];
 // Warning events that earn a push (life-threatening; warnings only, never
 // watches/advisories - avoids alert fatigue). Kept in sync with the Worker's
@@ -30,7 +33,7 @@ self.addEventListener("install", function (e) {
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys()
-      .then(function (keys) { return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); })
+      .then(function (keys) { return Promise.all(keys.filter(function (k) { return k !== CACHE && k !== PREFS; }).map(function (k) { return caches.delete(k); })); })
       .then(function () { return self.clients.claim(); })
   );
 });
@@ -108,9 +111,51 @@ self.addEventListener("fetch", function (e) {
 // wake-up /api/push/subscribe sends to confirm a new subscription, or a warning
 // that expired before this fetch) it says alerts are on and nothing is in
 // effect; when the fetch fails it says a warning may be active.
+// The subscriber's language, as the opt-in stored it; English when nothing
+// was stored (subscriptions made before 2026-12) or Cache Storage fails.
+function pushLang() {
+  try {
+    return caches.open(PREFS)
+      .then(function (c) { return c.match("/push-lang"); })
+      .then(function (r) { return r ? r.text() : "en"; })
+      .then(function (t) { return t === "es" ? "es" : "en"; })
+      .catch(function () { return "en"; });
+  } catch (err) {
+    return Promise.resolve("en");
+  }
+}
+// Hand-written Spanish names for PUSH_EVENTS (the record's ES_EVENT wording);
+// the NWS headline itself stays English, so the Spanish body does not quote it.
+var PUSH_EVENTS_ES = {
+  "Tornado Warning": "Aviso de tornado",
+  "Flash Flood Warning": "Aviso de inundaci\\u00f3n repentina",
+  "Hurricane Warning": "Aviso de hurac\\u00e1n",
+  "Hurricane Force Wind Warning": "Aviso de vientos con fuerza de hurac\\u00e1n",
+  "Extreme Wind Warning": "Aviso de vientos extremos",
+  "Tropical Storm Warning": "Aviso de tormenta tropical"
+};
+var PUSH_TEXT = {
+  en: {
+    lang: "en-US", url: "/alerts",
+    onTitle: "Crosby, TX weather alerts are on",
+    onBody: "No tornado, flash flood or hurricane warning is in effect for Crosby right now. This device will be notified when one is issued.",
+    failTitle: "Crosby, TX weather alert",
+    failBody: "A severe weather alert may be active. Tap for details."
+  },
+  es: {
+    lang: "es-MX", url: "/es/alerts",
+    onTitle: "Las alertas del clima de Crosby, TX est\\u00e1n activadas",
+    onBody: "No hay ning\\u00fan aviso de tornado, inundaci\\u00f3n repentina ni hurac\\u00e1n vigente para Crosby en este momento. Este dispositivo recibir\\u00e1 una notificaci\\u00f3n cuando se emita uno.",
+    failTitle: "Alerta del clima de Crosby, TX",
+    failBody: "Puede haber una alerta de clima severo vigente. Toca para ver los detalles.",
+    severeBody: "Vigente para Crosby. Toca para ver los detalles y qu\\u00e9 hacer."
+  }
+};
+
 self.addEventListener("push", function (e) {
-  e.waitUntil(
-    fetch("/api/weather", { cache: "no-store" })
+  e.waitUntil(pushLang().then(function (lang) {
+    var t = PUSH_TEXT[lang];
+    return fetch("/api/weather", { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         var alerts = (data && data.alerts) || [];
@@ -118,27 +163,29 @@ self.addEventListener("push", function (e) {
         // No severe warning in effect: the wake-up that confirms a new
         // subscription, or a warning that expired before this fetch.
         if (!severe.length) {
-          return self.registration.showNotification("Crosby, TX weather alerts are on", {
-            body: "No tornado, flash flood or hurricane warning is in effect for Crosby right now. This device will be notified when one is issued.",
-            icon: "/icon-192.png", badge: "/notification-badge.png", tag: "crosby-alert", data: { url: "/alerts" },
+          return self.registration.showNotification(t.onTitle, {
+            body: t.onBody, lang: t.lang,
+            icon: "/icon-192.png", badge: "/notification-badge.png", tag: "crosby-alert", data: { url: t.url },
           });
         }
         return Promise.all(severe.map(function (a) {
-          return self.registration.showNotification("\\u26A0\\uFE0F " + a.event + " - Crosby, TX", {
-            body: a.headline || (a.description ? String(a.description).split("\\n")[0] : "Take shelter and follow official guidance."),
+          var name = lang === "es" ? (PUSH_EVENTS_ES[a.event] || a.event) : a.event;
+          var body = lang === "es" ? t.severeBody : (a.headline || (a.description ? String(a.description).split("\\n")[0] : "Take shelter and follow official guidance."));
+          return self.registration.showNotification("\\u26A0\\uFE0F " + name + " - Crosby, TX", {
+            body: body, lang: t.lang,
             icon: "/icon-192.png", badge: "/notification-badge.png",
             tag: a.id || a.event, renotify: true, requireInteraction: true,
-            data: { url: "/alerts" },
+            data: { url: t.url },
           });
         }));
       })
       .catch(function () {
-        return self.registration.showNotification("Crosby, TX weather alert", {
-          body: "A severe weather alert may be active. Tap for details.",
-          icon: "/icon-192.png", badge: "/notification-badge.png", tag: "crosby-alert", data: { url: "/alerts" },
+        return self.registration.showNotification(t.failTitle, {
+          body: t.failBody, lang: t.lang,
+          icon: "/icon-192.png", badge: "/notification-badge.png", tag: "crosby-alert", data: { url: t.url },
         });
-      })
-  );
+      });
+  }));
 });
 
 self.addEventListener("notificationclick", function (e) {

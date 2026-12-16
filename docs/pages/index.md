@@ -22,7 +22,7 @@ nav restructure.
 | Tropics strip (`hubTropicsBanner`) — violet, self-hides when the basin is quiet | `tropics` KV |
 | Today (`todayGlance` → `{today, now}`) — day outlook (High, Low, Feels like, Rain chance, UV index, Wind, Gusts), then a "Right now" sub-heading over Humidity, Dew point, Air quality | `weather` KV, incl. the folded-in `uv` and `aqi` objects |
 | "What these numbers mean" (`glanceExplainers`) — one native `<details>` with a paragraph per number | static copy; the air-quality one says measured or modeled in one sentence. Display rules (when feels like appears) are on `/methods#weather` |
-| Glance date stamp (`glanceStamp`) and data-source footnote (`glanceSourceLine`) | `weather.updated` + `relTime()` |
+| Glance date stamp (`glanceStamp`) and data-source footnote (`glanceSourceLine`); when the UV value is uvindexapi.com's or OpenUV.io's, the HTML footer and the Markdown (under the glance, `uvAttributionMd()`, since 2026-12, UI-11) both credit the provider with a link. The Wind row's direction goes through `esc()` (SEC-7) | `weather.updated` + `relTime()` |
 | Forecast card — the next two periods, then links to hourly, radar and rain totals | `weather` KV |
 | Alerts status card — count or "None" | `weather` KV `alerts` |
 | Water card — badge + `Updated` stamp, and the detail line from `hubWaterSummary`: the worst gauge when one is at action stage or above, "No gauge near Crosby is at flood stage" when all are normal, or why it is unavailable | `water` KV |

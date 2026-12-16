@@ -42,6 +42,10 @@ jobs:
       # lockfile's wrangler, and every Action is pinned to a commit SHA.
       - name: Check CI pins
         run: node scripts/check-ci-pins.mjs
+      # Every upstream fetch() passes a timeout signal, so one hung upstream
+      # cannot hold the rest of a cron tick (2026-12-15 audit, LIVE-6).
+      - name: Check fetch timeouts
+        run: node scripts/check-fetch-timeouts.mjs
       # The static check above cannot see a name used inside a template nested
       # within a `${...}` substitution — that blind spot shipped /es/hourly as a
       # 502. This runs every renderer in BOTH languages, which is ground truth.

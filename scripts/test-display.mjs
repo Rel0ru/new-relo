@@ -291,6 +291,66 @@ for (const feed of ["news.xml", "alerts.xml"]) {
   has(xml, `<atom:link href="https://crosbynews.com/${feed}" rel="self" type="application/rss+xml"/>`, `/${feed}: self link`);
 }
 
+// Jack's Ditch measures temperature and oxygen at 1, 6, 12 and 14 ft, all
+// stamped the same moment. The first series in USGS's response won, so the page
+// could pair oxygen from 6 ft with temperature from 12 ft (2026-12-15 audit,
+// DATA-9). The real series ids, in an order that puts the 1 ft ones last.
+{
+  const { fetchFishing } = await import("../src/features/fishing.js");
+  const T0 = "2026-12-16T01:00:00+00:00";
+  const series = [
+    ["00010", "db64c060eaf642dea20c8c81dcb48aed", "15.2"], // 12 ft
+    ["00300", "6a40e319f5924c308b95d29d877c72b5", "9.5"], //  6 ft
+    ["00010", "dd36e7e45f454eacbaf93173e34dd25f", "15.3"], //  6 ft
+    ["00300", "cbea3bff664f494bb389334d54cd3d28", "9.1"], // 14 ft
+    ["00010", "ef930ee6ecde4de492de6a053eb73459", "16.0"], //  1 ft
+    ["00300", "0ffc5807bf764877906bf48f04f1ab29", "9.7"], //  1 ft
+  ];
+  const realFetch = globalThis.fetch;
+  const run = async (rows) => {
+    globalThis.fetch = async () => new Response(JSON.stringify({ features: rows.map(([code, ts, value, time = T0]) => ({ properties: { monitoring_location_id: "USGS-295554095093402", parameter_code: code, time_series_id: ts, value, time } })) }));
+    try { return (await fetchFishing({})).stations.find((s) => s.id === "295554095093402"); } finally { globalThis.fetch = realFetch; }
+  };
+  const jd = await run(series);
+  eq([jd.params.tempC.value, jd.params.do.value, !!jd.params.tempC.preferred], [16.0, 9.7, true], "Jack's Ditch: both readings come from the 1 ft sensors, whatever the response order");
+  const stalled = await run([...series.slice(0, 4), ["00010", "ef930ee6ecde4de492de6a053eb73459", "16.0", "2026-12-15T20:00:00+00:00"]]);
+  eq([stalled.params.tempC.value, !!stalled.params.tempC.preferred], [15.2, false], "a 1 ft sensor five hours behind gives way to the newest reading");
+
+  const fh = await createHarness({ mutate: (v) => { v.fishing.stations = v.fishing.stations.filter((s) => s.id !== "295554095093402").concat(jd); } });
+  const html = await (await fh.get("/fishing", { headers: { accept: "text/html" } })).text();
+  has(html, "Temperature and oxygen are from the sensor 1 ft below the surface.", "/fishing: Jack's Ditch names its sensor depth");
+  has(await (await fh.get("/es/fishing", { headers: { accept: "text/markdown" } })).text(), "La temperatura y el oxígeno son del sensor a 1 pie bajo la superficie.", "/es/fishing Markdown: so does the Spanish");
+  const sh = await createHarness({ mutate: (v) => { v.fishing.stations = v.fishing.stations.filter((s) => s.id !== "295554095093402").concat(stalled); } });
+  lacks(await (await sh.get("/fishing", { headers: { accept: "text/html" } })).text(), "1 ft below the surface", "/fishing: no depth claim when the readings are not from the 1 ft sensor");
+}
+
+// A third-party string can never end a JSON-LD block or place markup on a page
+// (2026-12-15 audit, SEC-7). JSON.stringify() leaves "<" alone, so a "</script>"
+// in a Crosby ISD event's title or venue closed /calendar's Event block early;
+// AirNow's agency, area and site names and the NWS wind direction printed raw.
+{
+  const BAD = "Pep rally</script><img src=x onerror=alert(1)>";
+  const xh = await createHarness({
+    mutate: (v) => {
+      for (const e of v.calendar.events) { e.summary = BAD; e.location = `Gym ${BAD}, Crosby`; }
+      v.weather.aqi.agency = BAD;
+      v.weather.aqi.reportingArea = BAD;
+      for (const k of Object.keys(v.weather.aqi.sites)) v.weather.aqi.sites[k] = BAD;
+      for (const hr of v.weather.hourly) hr.windDirection = BAD;
+    },
+  });
+  const page = async (path) => (await xh.get(path, { headers: { accept: "text/html" } })).text();
+  const cal = await page("/calendar");
+  const blocks = [...cal.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const ev = blocks.flatMap((b) => b["@graph"] ?? []).find((n) => n["@type"] === "Event");
+  eq(ev?.name, BAD, "/calendar: the event's JSON-LD name parses back to the feed's exact text");
+  eq(ev?.location?.address, `Gym ${BAD}, Crosby`, "/calendar: so does its venue");
+  lacks(cal, "<img src=x", "/calendar: the payload never becomes markup");
+  for (const path of ["/air", "/es/air", "/", "/es"]) lacks(await page(path), "<img src=x", `${path}: AirNow's names and the wind direction are escaped`);
+  has(await page("/air"), "Pep rally&lt;/script&gt;&lt;img", "/air: the AirNow name is shown, escaped");
+  has(await page("/"), "Pep rally&lt;/script&gt;&lt;img", "/: the wind direction is shown, escaped");
+}
+
 if (failures.length) {
   console.error(`Display checks failed (${failures.length}):\n  ${failures.join("\n  ")}`);
   process.exit(1);

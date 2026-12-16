@@ -123,7 +123,11 @@ export async function vapidAuth(endpoint, env) {
 }
 
 // Send one empty wake-up. 201/202 = accepted; 404/410 = subscription gone
-// (caller prunes). Returns the HTTP status (or 0 on network error).
+// (caller prunes). Returns the HTTP status (or 0 on network error or timeout).
+// Subscribers are woken one after another inside the cron, so a push service
+// that holds the connection open would delay everyone after it: each send gets
+// PUSH_SEND_TIMEOUT_MS (2026-12-15 audit, SEC-6).
+export const PUSH_SEND_TIMEOUT_MS = 10000;
 export async function sendPush(subscription, env) {
   try {
     const headers = await vapidAuth(subscription.endpoint, env);
@@ -131,6 +135,7 @@ export async function sendPush(subscription, env) {
     const res = await fetch(subscription.endpoint, {
       method: "POST",
       headers: { ...headers, TTL: "3600", "Content-Length": "0", Urgency: "high" },
+      signal: AbortSignal.timeout(PUSH_SEND_TIMEOUT_MS),
     });
     return res.status;
   } catch (e) {
@@ -168,21 +173,58 @@ export async function pushSevereAlerts(env, alerts) {
 
   // Every subscription, page by page: one list() returns at most 1,000 keys,
   // and the rest would never be woken.
+  //
+  // KV allows 1,000 operations per invocation, and this runs mid-tick with the
+  // feed writes after it. One get() per subscription spent up to 800 of them
+  // at the cap, so a dispatch that also pruned a few hundred dead entries
+  // could fail the writes that follow (2026-12-15 audit, SEC-6). A bulk get()
+  // of up to 100 keys counts as one operation, and prunes stop at
+  // PUSH_MAX_PRUNES a dispatch (the rest go next time): at 800 subscriptions
+  // the dispatch now costs at most 1 list + 8 gets + 100 deletes.
   let cursor;
+  let prunes = 0;
+  const prune = async (name) => {
+    if (prunes >= PUSH_MAX_PRUNES) return;
+    prunes++;
+    await env.WEATHER.delete(name);
+  };
   do {
     const page = await env.WEATHER.list({ prefix: PUSH_PREFIX, cursor });
-    for (const k of page.keys) {
-      let sub = null;
-      try {
-        sub = await env.WEATHER.get(k.name, "json");
-      } catch {}
-      if (!sub || !sub.endpoint || !pushEndpointAllowed(sub.endpoint)) {
-        await env.WEATHER.delete(k.name);
-        continue;
+    const names = page.keys.map((k) => k.name);
+    for (let i = 0; i < names.length; i += PUSH_BULK_GET) {
+      const subs = await getJsonBulk(env.WEATHER, names.slice(i, i + PUSH_BULK_GET));
+      for (const [name, sub] of subs) {
+        if (!sub || !sub.endpoint || !pushEndpointAllowed(sub.endpoint)) {
+          await prune(name);
+          continue;
+        }
+        const status = await sendPush(sub, env);
+        if (status === 404 || status === 410) await prune(name); // gone — prune
       }
-      const status = await sendPush(sub, env);
-      if (status === 404 || status === 410) await env.WEATHER.delete(k.name); // gone — prune
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
+}
+
+export const PUSH_BULK_GET = 100; // KV's limit for one bulk get()
+export const PUSH_MAX_PRUNES = 100;
+
+// Up to 100 keys in one KV read, as [name, value] pairs in the order asked.
+// A bulk read fails as a whole if one value is not JSON, so that batch falls
+// back to one read per key, where a bad value reads as null and is pruned.
+export async function getJsonBulk(kv, names) {
+  if (!names.length) return [];
+  try {
+    const map = await kv.get(names, "json");
+    if (map instanceof Map) return names.map((n) => [n, map.get(n) ?? null]);
+  } catch {}
+  const out = [];
+  for (const n of names) {
+    let v = null;
+    try {
+      v = await kv.get(n, "json");
+    } catch {}
+    out.push([n, v]);
+  }
+  return out;
 }

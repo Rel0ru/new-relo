@@ -10,6 +10,7 @@
 // Camera images are never embedded or proxied — TxDOT's terms forbid
 // hotlinking, so we link TranStar's own per-roadway camera pages.
 
+import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, inEnglish, canonicalFor, hreflangTags } from "../i18n.js";
 import { esc, fullTime, dateStamp } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
@@ -122,7 +123,7 @@ export function uniqueClosures(list) {
 export async function fetchTraffic() {
   const feed = async (file) => {
     const res = await fetch(`https://traffic.houstontranstar.org/data/rss/${file}`, {
-      headers: { "User-Agent": "crosbynews.com", Accept: "application/rss+xml, text/xml" },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/rss+xml, text/xml" },
     });
     if (!res.ok) throw new Error(`TranStar ${file}: ${res.status} ${res.statusText}`);
     return parseRssItems(await res.text());

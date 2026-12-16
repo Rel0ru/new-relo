@@ -83,9 +83,10 @@ export const BASE_CSS = `
   .link-row { display:flex; flex-wrap:wrap; gap:0.5rem; margin:1rem 0 0; }
   main a.link-btn { display:inline-flex; align-items:center; min-height:2.75rem; padding:0 1rem; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--link); font-weight:600; font-size:0.92rem; text-decoration:none; }
   /* weatherTabs() in chrome.js: the tab row across the weather pages. Each tab
-     is 44px tall for a thumb; the current page is underlined in --link. The
-     row scrolls sideways only when the six tabs do not fit. */
-  .tab-row { display:flex; overflow-x:auto; margin:0 0 0.75rem; border-bottom:1px solid var(--line); }
+     is 44px tall for a thumb; the current page is underlined in --link. When
+     the six tabs do not fit (below about 400px) the row wraps to a second line
+     rather than scrolling, so the current tab is always on screen. */
+  .tab-row { display:flex; flex-wrap:wrap; margin:0 0 0.75rem; border-bottom:1px solid var(--line); }
   main a.tab { flex:0 0 auto; display:inline-flex; align-items:center; min-height:2.75rem; padding:0 0.7rem; border-bottom:3px solid transparent; color:var(--link); font-weight:600; font-size:0.92rem; text-decoration:none; white-space:nowrap; }
   main a.tab[aria-current="page"] { color:var(--ink); border-bottom-color:var(--link); }
   main a.tab:hover, main a.tab:focus-visible { text-decoration:underline; }

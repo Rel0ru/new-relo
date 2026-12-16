@@ -15,3 +15,10 @@ export const TZ = "America/Chicago";
 // Canonical origin — used for robots.txt, sitemap, canonical link, and Link
 // headers so everything consolidates to the brand domain.
 export const SITE = "https://crosbynews.com";
+
+// Every upstream fetch() passes AbortSignal.timeout(UPSTREAM_TIMEOUT_MS). The
+// cron fetches feed after feed in one invocation, so one upstream that accepts
+// a connection and never answers would hold the rest of the tick behind it;
+// with a timeout it throws and the last good snapshot stays (2026-12-15 audit,
+// LIVE-6). scripts/check-fetch-timeouts.mjs fails a call without a signal.
+export const UPSTREAM_TIMEOUT_MS = 10000;

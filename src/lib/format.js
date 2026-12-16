@@ -4,6 +4,17 @@
 import { TZ } from "../config.js";
 import { T } from "../i18n.js";
 
+// A JSON-LD <script> block. JSON.stringify() leaves "<" alone, so a
+// third-party string holding "</script>" (a school event's title or venue)
+// closed the block early and the rest rendered as page markup (2026-12-15
+// audit, SEC-7). "<", ">", "&" and the two line separators JavaScript once
+// read as newlines are written as \u escapes, which JSON parsers read back as
+// the same characters. Every application/ld+json block goes through this.
+export function jsonLdScript(obj) {
+  const json = JSON.stringify(obj).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return `<script type="application/ld+json">${json}</script>`;
+}
+
 export function esc(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")

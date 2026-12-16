@@ -9,7 +9,7 @@
 // Run: node scripts/test-push.mjs
 
 import { createHarness } from "./lib/harness.mjs";
-import { pushEndpointAllowed, pushSevereAlerts, pushKeyFor, countPushSubscriptions, PUSH_PREFIX, PUSH_MAX_SUBSCRIPTIONS } from "../src/push.js";
+import { pushEndpointAllowed, pushSevereAlerts, pushKeyFor, countPushSubscriptions, PUSH_PREFIX, PUSH_MAX_SUBSCRIPTIONS, PUSH_MAX_PRUNES } from "../src/push.js";
 import { healthReport, cronRunRecorder, recordCronRun } from "../src/api/health.js";
 import { SW_SCRIPT } from "../src/assets/sw-script.js";
 import { PUSH_CLIENT_SCRIPT } from "../src/assets/client-scripts.js";
@@ -123,7 +123,10 @@ for (const [url, want] of [
   // A stored entry that names a host the guard now refuses is dropped, never posted to.
   store.set(`${PUSH_PREFIX}legacy`, JSON.stringify({ endpoint: "https://storage.googleapis.com/x", added: "2026-01-01T00:00:00.000Z" }));
   const WEATHER = {
-    async get(k, type) { const v = store.get(k); return v == null ? null : type === "json" ? JSON.parse(v) : v; },
+    async get(k, type) {
+      if (Array.isArray(k)) return new Map(k.map((n) => [n, store.get(n) == null ? null : JSON.parse(store.get(n))]));
+      const v = store.get(k); return v == null ? null : type === "json" ? JSON.parse(v) : v;
+    },
     async put(k, v) { store.set(k, String(v)); },
     async delete(k) { store.delete(k); },
     // Two keys a page, like a real namespace past 1,000.
@@ -141,6 +144,99 @@ for (const [url, want] of [
   await pushSevereAlerts(env, [{ id: "urn:test:1", event: "Tornado Warning" }]);
   eq(sent.sort(), [...endpoints].sort(), "every subscriber is woken once, across list pages");
   eq(store.has(`${PUSH_PREFIX}legacy`), false, "a stored entry on a refused host is dropped");
+}
+
+// --- the dispatch's KV budget at the cap (2026-12-15 audit, SEC-6) ---
+// KV allows 1,000 operations per invocation and the dispatch runs mid-tick.
+// One get() per subscription spent 800 of them; bulk reads of 100 make it 8,
+// and prunes stop at 100 a dispatch so a mass expiry cannot eat the budget.
+{
+  const store = new Map();
+  const ops = { list: 0, get: 0, bulkGet: 0, delete: 0, keysPerGet: [] };
+  for (let i = 0; i < PUSH_MAX_SUBSCRIPTIONS; i++) {
+    const e = `https://fcm.googleapis.com/fcm/send/s${i}`;
+    store.set(await pushKeyFor(e), JSON.stringify({ endpoint: e, added: "2026-11-30T00:00:00.000Z" }));
+  }
+  store.set(`${PUSH_PREFIX}broken`, "{not json");
+  const WEATHER = {
+    async get(k, type) {
+      if (Array.isArray(k)) {
+        ops.bulkGet++; ops.keysPerGet.push(k.length);
+        if (k.length > 100) throw new Error("more than 100 keys");
+        const vals = k.map((n) => store.get(n));
+        if (vals.some((v) => v != null && !/^\{"/.test(v))) throw new Error("KV bulk get: a value is not JSON");
+        return new Map(k.map((n, i) => [n, vals[i] == null ? null : JSON.parse(vals[i])]));
+      }
+      if (k.startsWith(PUSH_PREFIX)) ops.get++; // not the notified-set read
+      const v = store.get(k);
+      if (v == null) return null;
+      if (type !== "json") return v;
+      try { return JSON.parse(v); } catch { throw new SyntaxError("bad json"); }
+    },
+    async put(k, v) { store.set(k, String(v)); },
+    async delete(k) { ops.delete++; store.delete(k); },
+    async list({ prefix = "" } = {}) {
+      ops.list++;
+      return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true };
+    },
+  };
+  const env = { WEATHER, ...VAPID };
+  const signals = [];
+  globalThis.fetch = async (u, init) => { signals.push(init?.signal instanceof AbortSignal); sent.push(String(u)); return new Response(null, { status: 410 }); };
+  sent.length = 0;
+  await pushSevereAlerts(env, [{ id: "urn:test:cap", event: "Tornado Warning" }]);
+  eq(sent.length, PUSH_MAX_SUBSCRIPTIONS, "at the cap, every subscriber is still woken");
+  eq(Math.max(...ops.keysPerGet), 100, "subscriptions are read 100 to a bulk get");
+  eq(ops.get, 100, "only the one batch holding a non-JSON value falls back to single reads");
+  eq(ops.delete, PUSH_MAX_PRUNES, "prunes stop at PUSH_MAX_PRUNES a dispatch, though every push answered 410");
+  eq(ops.list + ops.bulkGet + ops.get + ops.delete <= 220, true, `the dispatch's KV operations stay far under 1,000 (${ops.list + ops.bulkGet + ops.get + ops.delete})`);
+  eq(signals.every(Boolean) && signals.length === PUSH_MAX_SUBSCRIPTIONS, true, "every push is sent with a timeout signal");
+}
+
+// Cache Storage, as the page and the service worker share it.
+function cacheStub(initial = {}) {
+  const m = new Map(Object.entries(initial));
+  return {
+    m,
+    open: async (name) => ({
+      put: async (k, r) => { m.set(`${name}${k}`, await r.text()); },
+      match: async (k) => (m.has(`${name}${k}`) ? new Response(m.get(`${name}${k}`)) : undefined),
+    }),
+    delete: async (name) => { for (const k of [...m.keys()]) if (k.startsWith(`${name}/`)) m.delete(k); return true; },
+    keys: async () => [...new Set([...m.keys()].map((k) => k.split("/")[0]))],
+  };
+}
+
+// --- Spanish notifications for a subscriber from /es/alerts (2026-12-15 audit, UI-13) ---
+{
+  const notify = async (weather, caches) => {
+    const listeners = {};
+    const shown = [];
+    const self = {
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      registration: { showNotification: async (title, opts) => { shown.push({ title, body: opts.body, url: opts.data.url, lang: opts.lang }); } },
+      clients: {}, skipWaiting: async () => {},
+    };
+    const swFetch = async () => (weather === "offline" ? Promise.reject(new TypeError("offline")) : new Response(JSON.stringify(weather)));
+    new Function("self", "fetch", "caches", SW_SCRIPT)(self, swFetch, caches);
+    let wait;
+    listeners.push({ waitUntil: (p) => { wait = p; } });
+    await wait;
+    return shown;
+  };
+  const es = () => cacheStub({ "crosby-push/push-lang": "es" });
+  eq(await notify({ alerts: [] }, es()), [{ title: "Las alertas del clima de Crosby, TX están activadas", body: "No hay ningún aviso de tornado, inundación repentina ni huracán vigente para Crosby en este momento. Este dispositivo recibirá una notificación cuando se emita uno.", url: "/es/alerts", lang: "es-MX" }], "es: the confirmation is Spanish and opens /es/alerts");
+  eq(await notify({ alerts: [{ id: "t", event: "Tornado Warning", headline: "Tornado Warning issued for Crosby" }] }, es()), [{ title: "⚠️ Aviso de tornado - Crosby, TX", body: "Vigente para Crosby. Toca para ver los detalles y qué hacer.", url: "/es/alerts", lang: "es-MX" }], "es: a tornado warning is named in Spanish, without the English headline");
+  eq((await notify({ alerts: [{ id: "f", event: "Flash Flood Warning" }] }, es()))[0].title, "⚠️ Aviso de inundación repentina - Crosby, TX", "es: a flash flood warning, with its accent intact");
+  eq(await notify("offline", es()), [{ title: "Alerta del clima de Crosby, TX", body: "Puede haber una alerta de clima severo vigente. Toca para ver los detalles.", url: "/es/alerts", lang: "es-MX" }], "es: the fetch fails, in Spanish");
+  eq((await notify({ alerts: [] }, cacheStub()))[0].url, "/alerts", "nothing stored (an older subscription): English, /alerts");
+  eq((await notify({ alerts: [{ id: "t", event: "Tornado Warning", headline: "H" }] }, cacheStub({ "crosby-push/push-lang": "en" })))[0], { title: "⚠️ Tornado Warning - Crosby, TX", body: "H", url: "/alerts", lang: "en-US" }, "en stored: English with the NWS headline");
+  // activate keeps the language: it clears every cache but the page cache and this one.
+  const all = cacheStub({ "crosby-push/push-lang": "es", "crosby-v3/x": "old", "crosby-v4/y": "page" });
+  const listeners = {};
+  new Function("self", "fetch", "caches", SW_SCRIPT)({ addEventListener: (t, fn) => { listeners[t] = fn; }, clients: { claim: async () => {} }, skipWaiting: async () => {} }, async () => new Response(""), all);
+  let wait; listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait;
+  eq([...all.m.keys()].sort(), ["crosby-push/push-lang", "crosby-v4/y"], "activate drops old page caches and keeps the stored language");
 }
 
 // --- the service worker's answer to a wake-up, run from the real /sw.js text ---
@@ -173,12 +269,13 @@ for (const [url, want] of [
 // When the site refuses a subscription, the browser's own copy is dropped too,
 // so a later visit cannot read it as alerts being on.
 {
-  const optIn = async (answer) => {
+  const optIn = async (answer, { lang = "en", caches, unsubscribeAfter = false } = {}) => {
     const node = () => ({ textContent: "", hidden: false, dataset: {}, setAttribute() {}, addEventListener(type, fn) { this.on = fn; } });
     const desc = node(), btn = node(), status = node();
     const el = { dataset: { on: "ON", off: "OFF", sub: "Turn on", unsub: "Turn off", error: "ERROR", blocked: "BLOCKED" }, hidden: true, querySelector: (q) => ({ ".push-desc": desc, ".push-btn": btn, ".push-status": status })[q] };
-    const document = { getElementById: (id) => (id === "push-optin" ? el : null) };
+    const document = { getElementById: (id) => (id === "push-optin" ? el : null), documentElement: { lang } };
     let unsubscribed = 0;
+    let langAtSubscribe;
     let stored = null;
     const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/x", unsubscribe: async () => { unsubscribed++; stored = null; return true; }, toJSON() { return { endpoint: this.endpoint }; } };
     const reg = { pushManager: { getSubscription: async () => stored, subscribe: async () => { stored = sub; return sub; } } };
@@ -187,18 +284,28 @@ for (const [url, want] of [
     const Notification = { requestPermission: async () => "granted" };
     const fetch = async (u) => {
       if (u === "/api/push/vapid-key") return new Response(JSON.stringify({ key: "AAAA" }));
+      if (u === "/api/push/subscribe" && caches) langAtSubscribe = caches.m.get("crosby-push/push-lang") ?? null;
       if (answer === "network") throw new TypeError("offline");
       return new Response(JSON.stringify({}), { status: answer });
     };
-    new Function("document", "navigator", "window", "Notification", "fetch", "atob", PUSH_CLIENT_SCRIPT)(document, navigator, window, Notification, fetch, atob);
+    new Function("document", "navigator", "window", "Notification", "fetch", "atob", "caches", PUSH_CLIENT_SCRIPT)(document, navigator, window, Notification, fetch, atob, caches);
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
     await btn.on();
-    return { unsubscribed, browserCopy: stored != null, desc: desc.textContent, status: status.textContent };
+    if (unsubscribeAfter) await btn.on();
+    const base = { unsubscribed, browserCopy: stored != null, desc: desc.textContent, status: status.textContent };
+    return caches ? { ...base, langAtSubscribe, langStored: caches.m.get("crosby-push/push-lang") ?? null } : base;
   };
   eq(await optIn(200), { unsubscribed: 0, browserCopy: true, desc: "ON", status: "" }, "stored: the button says alerts are on");
   for (const answer of [502, 503, 400, "network"]) {
     eq(await optIn(answer), { unsubscribed: 1, browserCopy: false, desc: "OFF", status: "ERROR" }, `refused (${answer}): the browser's subscription is dropped and the error shown`);
   }
+  // The subscriber's language reaches the service worker (2026-12-15 audit,
+  // UI-13), stored BEFORE the subscribe call, whose confirming wake-up is
+  // shown before the call returns.
+  eq(await optIn(200, { lang: "es-MX", caches: cacheStub() }), { unsubscribed: 0, browserCopy: true, desc: "ON", status: "", langAtSubscribe: "es", langStored: "es" }, "/es/alerts: Spanish is stored before the subscribe call");
+  eq((await optIn(200, { lang: "en", caches: cacheStub() })).langAtSubscribe, "en", "/alerts: English is stored");
+  eq((await optIn(503, { lang: "es-MX", caches: cacheStub() })).langStored, null, "refused: the stored language is dropped with the subscription");
+  eq((await optIn(200, { lang: "es-MX", caches: cacheStub(), unsubscribeAfter: true })).langStored, null, "turned off: the stored language is dropped");
 }
 
 if (failures.length) {

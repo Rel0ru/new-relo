@@ -7,7 +7,7 @@
 // features/air.js. The three non-NWS calls are failure-tolerant: each degrades
 // to null rather than blocking the NWS refresh.
 
-import { LAT, LON, KV_KEY, NWS_HEADERS, SITE } from "../config.js";
+import { LAT, LON, KV_KEY, NWS_HEADERS, SITE, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, esPath, canonicalFor, hreflangTags, translateConditions, translatePeriodName,
          translateWind, translateDir, ES_NWS_NOTE, inEnglish } from "../i18n.js";
 import { esc, iconUrl, fullTime, clockTime, clockStamp, hourLabel } from "../lib/format.js";
@@ -18,11 +18,11 @@ import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, weatherTabs, linkRow, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { fetchUv, uvCurrent, uvPeakToday, uvPeakOn, uvFocusDate, uvCategory, ctDateStr, fetchAqi, fetchNearbyOzone,
-         aqiCategory, aqiApiObject, uvAltSource, uvAttributionHtml, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
+         aqiCategory, aqiApiObject, uvAltSource, uvAttributionHtml, uvAttributionMd, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
 import { pollenCatLabel, pollenCatRank } from "./pollen.js";
 
 export async function getJson(url) {
-  const res = await fetch(url, { headers: NWS_HEADERS });
+  const res = await fetch(url, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: NWS_HEADERS });
   if (!res.ok) {
     throw new Error(`NWS request failed: ${res.status} ${res.statusText} (${url})`);
   }
@@ -440,6 +440,7 @@ export function renderMarkdown(data, lang, burnban, pollen) {
   if (rows.length) {
     out.push(T(lang, "## Sun, air and pollen", "## Sol, aire y polen"));
     for (const r of rows) out.push(`- ${r.href ? `[${r.label}](${SITE}${r.href})` : r.label}: ${r.value}${r.note ? ` (${r.note})` : ""}`);
+    if (uvAltSource(data)) out.push("", `_${uvAttributionMd(lang, uvAltSource(data))}_`);
     out.push("");
   }
 

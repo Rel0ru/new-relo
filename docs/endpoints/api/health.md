@@ -199,6 +199,16 @@ forecast only"), or OpenUV.io's forecast when EPA's daily peak is not for
 today ("… showing OpenUV.io's hourly forecast instead"). The pages have UV
 numbers in each state; the row says the primary product does not.
 
+`air` works the same way since 2026-12. It reports `ok: false` while AirNow is
+not answering and the headline is Open-Meteo's modeled index: "AirNow is
+unavailable (AirNow request failed: 401); showing Open-Meteo's modeled AQI
+instead", with AirNow's HTTP status, from `weather.aqi.degraded`
+(`fetchAqi()`; the verdict is `airVerdict()` in `src/cron.js`). Until then the
+row was judged only on whether any AQI came back, and AirNow failed at least
+part of every day from Dec 1 to Dec 15, 2026 with the row reading `ok`
+(2026-12-15 audit, DATA-8). The reason never carries the key: an `API_KEY=`
+value is scrubbed before it is stored.
+
 Except before 4 AM Central: EPA's hourly product answers 404 every night from
 about midnight until the new forecast day posts, around 3:15 AM (observed
 nightly from 2026-11-10 to 2026-11-17, issue #285). A 404 in that window is

@@ -6,12 +6,12 @@
 //
 // Cadences differ on purpose: weather/water/fishing/traffic every tick (they
 // move fast), tropics ~1h all year (NHC's off-season special outlooks and its
-// May 15 season start would sit unread under a daily throttle), pollen only on weekdays until that day's count
-// has posted and at most hourly (HHD publishes one count per weekday — polling
-// more often buys nothing, and on a day it publishes none the hourly floor is
-// the only thing that ends the retry), calendar ~24h (Crosby ISD's calendar
-// changes rarely), and
-// and burnban every tick (one small ArcGIS query; on 2026-11-16 the 4-hour
+// May 15 season start would sit unread under a daily throttle), pollen only on
+// weekdays until that day's count has posted and at most hourly (HHD publishes
+// one count per weekday — polling more often buys nothing, and on a day it
+// publishes none the hourly floor is the only thing that ends the retry),
+// calendar about every three hours (calendarDue(): the district adds and moves
+// events daily), and burnban every tick (one small ArcGIS query; on 2026-11-16 the 4-hour
 // gate it had added up to four hours to the map's own lag behind the
 // Fire Marshal's Office).
 //
@@ -42,6 +42,16 @@ import { mcpRollUp } from "./mcp/metrics.js";
 import { pruneHits } from "./metrics.js";
 import { recordAlerts, recordAqi, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples } from "./record.js";
 
+// The `air` row on /api/health, judged on the fresh fetch. A modeled reading
+// that stands in for AirNow is a failure of the measured source, not a success
+// (2026-12-15 audit, DATA-8): fetchAqi() marks it `degraded` with AirNow's
+// status, and the row says so.
+export function airVerdict(aqi) {
+  if (aqi == null) return { ok: false, error: "AQI fetch returned nothing (AirNow and Open-Meteo both failed; see Worker logs)" };
+  if (aqi.degraded) return { ok: false, error: `AirNow is unavailable (${aqi.degraded}); showing Open-Meteo's modeled AQI instead` };
+  return { ok: true };
+}
+
 export async function scheduled(event, env, ctx) {
     // Refresh the weather cache. News is NOT fetched here — it's written to the
     // KV "news" key out-of-band by scripts/fetch-news.mjs (a Claude routine),
@@ -58,14 +68,14 @@ export async function scheduled(event, env, ctx) {
       // AQI and UV ride inside the weather fetch and come back null when their
       // upstream fails, so they need their own health rows to be seen. Judged on
       // the fresh fetch, before the UV carry-over can fill in yesterday's rows.
-      const airOk = data.aqi != null;
       const uvOk = data.uv != null;
       data.uv = carryUvToday(data.uv, prev?.uv);
       await env.WEATHER.put(KV_KEY, JSON.stringify(data));
       seen.weather = data;
       run.ok("weather");
-      if (airOk) run.ok("air");
-      else run.failed("air", "AQI fetch returned nothing (AirNow and Open-Meteo both failed; see Worker logs)");
+      const air = airVerdict(data.aqi);
+      if (air.ok) run.ok("air");
+      else run.failed("air", air.error);
       if (uvOk && (!data.uv.degraded || uvNightlyGap(data.uv.degraded))) run.ok("uv");
       else if (uvOk) run.failed("uv", `EPA's hourly UV product is unavailable (${data.uv.degraded}); ${{ uvindexapi: "showing uvindexapi.com's hourly forecast instead", openuv: "showing OpenUV.io's hourly forecast instead (uvindexapi.com is down too)" }[data.uv.source] || "showing EPA's daily peak forecast only"}`);
       else run.failed("uv", "EPA UV fetch returned nothing (see Worker logs)");

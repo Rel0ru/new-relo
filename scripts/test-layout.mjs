@@ -7,6 +7,7 @@
 //   links were 4 px apart, a word space, so the bar read as one run of words.
 // - At 320 px (WCAG 1.4.10 Reflow's width) no page scrolls sideways, and
 //   every box that scrolls sideways takes focus and has a name (WCAG 2.1.1).
+// - At 320 and 375 px the weather tab row shows the current page's tab.
 //
 //   node scripts/test-layout.mjs
 //
@@ -78,6 +79,24 @@ for (const p of PAGES) {
         .map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]}`)
     );
     if (stuck.length) failures.push(`${where}: scrolls at 320 px but cannot take focus: ${[...new Set(stuck)].join(", ")}`);
+    }
+
+    // The weather tab row: the current page's tab is fully on screen at phone
+    // widths. When the row scrolled sideways, /alerts' tab sat past its right
+    // edge at 320, 360, 375 and 390 px (2026-12-15 audit, UI-12).
+    if (html.includes('class="tab-row"')) {
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.setContent(html.replace("</head>", "<style>*{font-family:'DejaVu Sans',sans-serif !important}</style></head>"), { waitUntil: "domcontentloaded" });
+        const tab = await page.evaluate(() => {
+          const row = document.querySelector("nav.tab-row");
+          const cur = row && row.querySelector('[aria-current="page"]');
+          if (!cur) return "no current tab";
+          const r = row.getBoundingClientRect(), c = cur.getBoundingClientRect();
+          return c.left >= r.left - 1 && c.right <= r.right + 1 && c.right <= window.innerWidth ? null : `current tab spans ${Math.round(c.left)}-${Math.round(c.right)} px in a row of ${Math.round(r.left)}-${Math.round(r.right)} px`;
+        });
+        if (tab) failures.push(`${path}: at ${width} px the weather tab row hides the current tab (${tab})`);
+      }
     }
   }
 }

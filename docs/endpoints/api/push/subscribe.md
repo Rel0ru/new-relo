@@ -82,8 +82,15 @@ The route shares the zone's one rate-limit rule with `/mcp`: 100 requests per
 10 s per IP (`docs/ops/cloudflare-zone.md`).
 
 `pushSevereAlerts()` pages through every `push:` key with `list()`'s cursor
-(one call returns at most 1,000), drops an entry whose endpoint the guard now
-refuses, and prunes one the push service answers 404 or 410.
+(one call returns at most 1,000), reads the subscriptions with bulk `get()`s of
+100 (`getJsonBulk()`; a batch holding a non-JSON value falls back to single
+reads), drops an entry whose endpoint the guard now refuses, and prunes one the
+push service answers 404 or 410, at most `PUSH_MAX_PRUNES` (100) a dispatch.
+Each `sendPush()` times out after 10 s. KV allows 1,000 operations per
+invocation and the dispatch runs mid-tick with the feed writes after it; one
+`get()` per subscription spent up to 800 of them at the cap, and now the
+dispatch costs at most 1 list, 8 bulk gets and 100 deletes (2026-12-15 audit,
+SEC-6).
 `scripts/test-push.mjs` pins the hosts, the stored shape, the paging, the
 wake-up check for each push-service answer, the cap and the health count.
 

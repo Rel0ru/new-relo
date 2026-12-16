@@ -1,6 +1,7 @@
 // Structured data and the head tags shared by every page.
 
 import { LAT, LON, SITE } from "./config.js";
+import { jsonLdScript } from "./lib/format.js";
 import { OG_IMAGE } from "./assets/icons.js";
 import { APPLE_TOUCH_ICON_DATA_URI } from "./assets/apple-touch-icon.js";
 
@@ -11,7 +12,7 @@ import { APPLE_TOUCH_ICON_DATA_URI } from "./assets/apple-touch-icon.js";
 // forecast (there's no truthful schema.org type for it) and no fake ratings/FAQ.
 export const ORG_ID = SITE + "/#org";
 export const WEBSITE_ID = SITE + "/#website";
-export const JSONLD_SITE = `<script type="application/ld+json">${JSON.stringify({
+export const JSONLD_SITE = jsonLdScript({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -38,14 +39,14 @@ export const JSONLD_SITE = `<script type="application/ld+json">${JSON.stringify(
       publisher: { "@id": ORG_ID },
     },
   ],
-})}</script>`;
+});
 
 // schema.org Dataset describing the public weather API — emitted on /developers
 // (both languages; the API itself is English-only and language-neutral) so
 // dataset search engines (e.g. Google Dataset Search) can discover it. Honest:
 // unlike forecast markup, a Dataset is a truthful schema type for what the API
 // actually is. Static, so built once at module load, like JSONLD_SITE.
-export const JSONLD_DATASET = `<script type="application/ld+json">${JSON.stringify({
+export const JSONLD_DATASET = jsonLdScript({
   "@context": "https://schema.org",
   "@type": "Dataset",
   "@id": SITE + "/#weather-dataset",
@@ -64,7 +65,7 @@ export const JSONLD_DATASET = `<script type="application/ld+json">${JSON.stringi
   distribution: [
     { "@type": "DataDownload", encodingFormat: "application/json", contentUrl: SITE + "/api/weather" },
   ],
-})}</script>`;
+});
 
 // The head tags every page shares: viewport, theme-color, the site-wide Open
 // Graph / Twitter tags, the icons and the manifest. Per-page tags (charset,

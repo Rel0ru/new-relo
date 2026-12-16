@@ -158,6 +158,40 @@ console.log("\n/api/health:\n");
 }
 
 {
+  // AirNow down, Open-Meteo answering (2026-12-15 audit, DATA-8). Until then the
+  // air row read ok whenever any AQI came back, so two weeks of AirNow failures
+  // left no trace. The modeled reading now carries AirNow's status, and the row
+  // fails on it.
+  const { fetchAqi } = await import("../src/features/air.js");
+  const { airVerdict } = await import("../src/cron.js");
+  const realFetch = globalThis.fetch;
+  const quiet = console.error;
+  const openMeteo = () => new Response(JSON.stringify({ current: { us_aqi: 42, us_aqi_pm2_5: 42, time: "2026-12-16T02:00" } }));
+  const withFetch = async (airnow, fn) => {
+    globalThis.fetch = async (u) => {
+      const url = String(u?.url ?? u);
+      const host = new URL(url).hostname;
+      if (host === "www.airnowapi.org") return airnow(url);
+      if (host === "air-quality-api.open-meteo.com") return openMeteo();
+      throw new Error(`unexpected ${url}`);
+    };
+    console.error = () => {};
+    try { return await fn(); } finally { globalThis.fetch = realFetch; console.error = quiet; }
+  };
+  const aqi = await withFetch(() => new Response("Invalid API key", { status: 401 }), () => fetchAqi({ AIRNOW_API_KEY: "SECRETKEY" }));
+  assert("AirNow 401 -> the modeled reading says why", { source: aqi.source, measured: aqi.measured, degraded: aqi.degraded }, { source: "openmeteo", measured: false, degraded: "AirNow request failed: 401" });
+  const noKey = await withFetch(() => { throw new Error("must not be called"); }, () => fetchAqi({}));
+  assert("no AirNow key -> says so", noKey.degraded, "AIRNOW_API_KEY is not set");
+  const leaky = await withFetch((url) => { throw new TypeError(`fetch failed: ${url}`); }, () => fetchAqi({ AIRNOW_API_KEY: "SECRETKEY" }));
+  assert("an error naming the URL never carries the key to /api/health", { leaks: /SECRETKEY/.test(leaky.degraded), scrubbed: /API_KEY=…/.test(leaky.degraded) }, { leaks: false, scrubbed: true });
+  const good = await withFetch(() => new Response(JSON.stringify([{ parameterName: "PM2.5", nowcastAQI: 40, siteName: "Baytown Garth C1017", reportingAreaName: "Houston-Galveston-Brazoria" }])), () => fetchAqi({ AIRNOW_API_KEY: "k" }));
+  assert("AirNow answering -> measured, not degraded", { measured: good.measured, degraded: good.degraded }, { measured: true, degraded: undefined });
+  assert("air verdict: degraded is a failure, with AirNow's status", airVerdict(aqi), { ok: false, error: "AirNow is unavailable (AirNow request failed: 401); showing Open-Meteo's modeled AQI instead" });
+  assert("air verdict: AirNow's own reading is ok", airVerdict(good), { ok: true });
+  assert("air verdict: nothing at all is a failure", airVerdict(null).ok, false);
+}
+
+{
   // Throttled feeds (calendar/tropics/pollen ~hourly to ~6h) fetch on only some
   // ticks. "Last time it tried" must survive the ticks where it did not try —
   // neither blanked nor silently bumped to now.

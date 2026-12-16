@@ -4,9 +4,9 @@
 // timeZone: "UTC" deliberately, so a floating time renders exactly as the
 // district published it rather than being shifted.
 
-import { TZ } from "../config.js";
+import { TZ, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
-import { esc, fullTime, dateStamp } from "../lib/format.js";
+import { esc, fullTime, dateStamp, jsonLdScript } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -109,7 +109,7 @@ export function unescapeIcs(v) {
 
 export async function fetchCalendar() {
   const res = await fetch(CISD_FEED_ALL_ICS, {
-    headers: { "User-Agent": "crosbynews.com", Accept: "text/calendar,*/*" },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "text/calendar,*/*" },
   });
   if (!res.ok) throw new Error(`CISD calendar fetch failed: ${res.status}`);
   const events = parseIcs(await res.text())
@@ -306,7 +306,7 @@ export function jsonldEvents(events, lang) {
       return node;
     });
   if (!nodes.length) return "";
-  return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": nodes })}</script>`;
+  return jsonLdScript({ "@context": "https://schema.org", "@graph": nodes });
 }
 
 export function calendarSubscribe(lang) {

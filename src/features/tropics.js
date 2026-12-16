@@ -8,7 +8,7 @@
 import { T, inEnglish, canonicalFor, hreflangTags, translateDir } from "../i18n.js";
 import { esc, fullTime, dateStamp } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
-import { TZ } from "../config.js";
+import { TZ, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { topbar, footer } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
 
@@ -291,7 +291,7 @@ export function twoTextFromRss(xml) {
 // nothing is brewing" apart from "we failed to read NHC" — collapsing those
 // two into an empty list is exactly how a page starts lying quietly.
 export async function fetchTwoDisturbances() {
-  const res = await fetch(TWO_URL, { headers: { "User-Agent": "crosbynews.com", Accept: "application/xml" } });
+  const res = await fetch(TWO_URL, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/xml" } });
   if (!res.ok) throw new Error(`NHC outlook request failed: ${res.status} ${res.statusText}`);
   const xml = await res.text();
   const text = twoTextFromRss(xml);
@@ -306,7 +306,7 @@ export async function fetchTwoDisturbances() {
 // An empty storms array is a normal, meaningful result — quiet basin.
 export async function fetchTropics() {
   const res = await fetch("https://www.nhc.noaa.gov/CurrentStorms.json", {
-    headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`NHC request failed: ${res.status} ${res.statusText}`);
   const json = await res.json();

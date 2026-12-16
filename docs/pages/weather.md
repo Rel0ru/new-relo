@@ -23,7 +23,7 @@ temperature is quotable).
 
 | Block | Source |
 |---|---|
-| Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Not in the Markdown version | static |
+| Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Below about 400 px it wraps to a second line rather than scrolling, so the current tab stays on screen (`test-layout` pins it at 320 and 375 px). Not in the Markdown version | static |
 | Active alerts, compact `alertsBanner()` linking to `/alerts` | `weather.alerts` |
 | Top panel (`renderHero`): the `<h1>`, "Updated" clock stamp (`clockStamp`, a `<time>`), icon, temperature, condition, "Feels like" (`feelsLikeRawF`, shown whenever it computes), next high and low (`highLow`) | `currentHourly(data)`, `weather.periods` |
 | NWS's own sentence for the first period | `periods[0].detailedForecast` |
@@ -53,6 +53,11 @@ one (`getEnvirofactsUVDAILY`, a single row: the forecast day's peak).
 `uvPeakOn()` uses hourly rows when a date has them and the daily peak
 otherwise. With neither, the UV row is left out. Added after EPA's hourly
 product answered 404 for every Texas ZIP for more than a day from 2026-11-10.
+When the numbers come from uvindexapi.com or OpenUV.io, the HTML footer credits
+it (`uvAttributionHtml()`) and so does the Markdown, under the Sun, air and
+pollen list (`uvAttributionMd()`, a link to the provider): the Markdown
+printed the value unnamed until 2026-12, every night while EPA's hourly
+product is down (2026-12-15 audit, UI-11). `test-uv-fallback` pins both forms.
 
 Derived in-Worker, not NWS fields: `feelsLikeRawF()` / `feelsLikeF()` (heat
 index / wind chill) and `sunTimesForCtDate()`.
