@@ -88,7 +88,7 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   Self-heals. Low risk.
   **A frozen `countDate` with a fresh `updated` is the failure to look for
   here** — it means selection is missing published counts, not that the fetch is
-  broken (four occurrences Aug-Sep 2026, all silent; see `docs/pages/pollen.md`).
+  broken (five occurrences Aug-Dec 2026, all silent at first; see `docs/pages/pollen.md`).
   `.github/workflows/pollen-watch.yml` now files a `pollen-watch` issue when
   HHD's index advertises a count newer than `/api/pollen` serves.
 - **`burnban`** — Harris County outdoor-burning ban status from the Texas A&M

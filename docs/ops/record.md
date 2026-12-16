@@ -41,7 +41,7 @@ be read — and the pages built on it do not change between a crawler's visits.
 | `water_samples` | TCEQ station × sampling activity × measure (`ecoli`, `oxygen`, `clarity`): value and unit as published, sample date, project (`migrations/0005_water_samples.sql`) | daily at 11:00 UTC, or at once when empty: the four stations' whole history (about 1 MB), replayed in one batch (one transaction, so a failed load files nothing and is retried next tick); a row is written only when new or revised | Water Quality Portal `waterqualitydata.us/data/Result/search`, profile `resultPhysChem`, no key (`fetchWaterSamples()`; throws unless the parsed row count equals the `Total-Result-Count` header). Rows that are not the measure (E. coli in hours, unitless oxygen counts) and a day's oxygen made ambiguous by a 24-hour deployment are not stored (`docs/pages/fishing.md`). A result TCEQ later withdraws is not deleted |
 | `gauge_peaks` | gauge × USGS annual-peak date: peak flow and gauge height with USGS's qualifiers (`migrations/0003_gauge_peaks.sql`) | daily (10:00 UTC), or at once when empty; replayed in full | `api.waterdata.usgs.gov` collection `peaks` (`fetchUsgsPeaks()`, `USGS_API_KEY`); a peak dated only to the month is skipped |
 | `gauge_daily` | gauge × Central day: max (and when), min, latest, highest flood category, distinct readings | every tick | the `water` snapshot |
-| `pollen_daily` | HHD count date | when a count is fetched, and hourly from the cache | the `pollen` snapshot |
+| `pollen_daily` | HHD count date | when a count is fetched, and hourly from the cache; backfill `scripts/backfill-pollen.mjs` for days the cron missed | the `pollen` snapshot; HHD's count pages for a backfill |
 | `aqi_daily` | Central day: highest index seen, its time and pollutant, measured vs modeled | every tick | the `weather` snapshot's `aqi` |
 | `burnban_periods` | burn ban: start day, end day, where each date came from | on each burn-ban refresh, and hourly from the cache | the `burnban` snapshot |
 
@@ -133,6 +133,17 @@ the Worker has since observed keeps `source = 'observed'`. It runs from a
 session, never from the Worker — nothing the live site serves depends on IEM
 being reachable. Credit on any page that shows this data: Iowa Environmental
 Mesonet, Iowa State University.
+
+```bash
+node scripts/backfill-pollen.mjs 2026-12-03 2026-12-15            # walk HHD's index, parse each day, write SQL, print each row
+node scripts/backfill-pollen.mjs 2026-12-03 2026-12-15 --apply    # …and run it against production D1
+```
+
+Fills `pollen_daily` for weekdays the cron missed, from the count pages HHD
+links (never a constructed URL), through the cron's own `pickPollenCount()` and
+`recordPollen()`; a slug date must match the page's `<title>` or the day is
+skipped. Safe to re-run: the row is the same upsert on `day`. Used once, for
+Dec 3–15, 2026 (`docs/pages/pollen.md`).
 
 Gauge crests need no backfill script: they arrive in the NWPS response the cron
 already fetches, and the cron seeds them on its first tick.
