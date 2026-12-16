@@ -53,7 +53,11 @@ paths:
   with an MPN. A day's oxygen is dropped when one activity holds several
   unlabeled values (a 24-hour deployment), so it is never set beside a single
   reading. Same-day results that differ show as a range. Cite no Texas
-  standard unless verified from a TCEQ primary source.
+  standard unless verified from a TCEQ primary source. Sites TCEQ no longer
+  samples (`WQ_RETIRED_STATIONS`) are loaded once by
+  `scripts/backfill-retired-samples.mjs`, shown only on their waterway's gauge
+  page under their own heading, and never fetched by the cron; their fecal
+  coliform is a measure of its own, never merged with E. coli.
 - River flood warnings are filed live from NWS's own flood products: the
   hydrologic VTEC line names the gauge's NWS LID, which the alert API does
   not carry. Before 2026-11-12 they come from the IEM archive.

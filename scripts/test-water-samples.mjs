@@ -137,7 +137,11 @@ has(lake, 'href="/methods#samples"', "the samples link to their methods section"
 has(await (await h.get("/methods")).text(), "that suggests a meter left in the water for a day", "the day-long meter readings are explained on /methods");
 has(lake, 'href="https://www.waterqualitydata.us/provider/STORET/TCEQMAIN/TCEQMAIN-11212/"', "the station links to the portal");
 lacks(lake, "Cedar Bayou at US 90", "Lake Houston's page shows only its own station");
-lacks(lake, "Luce Bayou at the Grand Parkway", "Luce Bayou has no gauge page");
+lacks(lake, "Luce Bayou at the Grand Parkway", "Lake Houston's page shows only its own station (2)");
+const luce = await (await h.get("/water/luce-bayou-huffman")).text();
+has(luce, ">Luce Bayou at the Grand Parkway (SH-99)</a></h3>", "the Grand Parkway station is on Luce Bayou's gauge page");
+has(luce, '<tr><td>2026</td><td class="num">1</td><td class="num">1</td><td class="num">3,100</td><td class="num">6.1</td></tr>', "...with its year table");
+lacks(luce, "Cedar Bayou at FM 1960", "...and only Luce Bayou's");
 has(lake, "Water samples from the <a href=\"https://www.tceq.texas.gov/\">Texas Commission on Environmental Quality</a>", "the footer credits TCEQ");
 
 const cedar = await (await h.get("/water/cedar-bayou-crosby")).text();

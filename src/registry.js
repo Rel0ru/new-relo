@@ -114,7 +114,7 @@ export const PAGES = [
     path: "/water/cedar-bayou-crosby", section: "weather", maxAge: 900, gauge: "HCDT2",
     name: { en: "Cedar Bayou near Crosby: flood history", es: "Cedar Bayou cerca de Crosby: historial de inundaciones" },
     desc: { en: "Every crest NOAA lists for Cedar Bayou, its flood stages and warnings, and the current level.", es: "Cada cresta que NOAA registra para Cedar Bayou, sus etapas de inundación, avisos y el nivel actual." },
-    llms: "Cedar Bayou near Crosby (NWS gauge HCDT2): every historic crest NOAA publishes, each measured against today's flood stages, river flood warnings for the gauge, the site's own daily readings, and the current level.",
+    llms: "Cedar Bayou near Crosby (NWS gauge HCDT2): every historic crest NOAA publishes, each measured against today's flood stages, river flood warnings for the gauge, the site's own daily readings, the current level, and TCEQ water samples, including two sites TCEQ sampled from 1988 to 1991.",
   },
   {
     path: "/water/san-jacinto-sheldon", section: "weather", maxAge: 900, gauge: "SHLT2",
@@ -138,7 +138,7 @@ export const PAGES = [
     path: "/water/luce-bayou-huffman", section: "weather", maxAge: 900, gauge: "HFFT2",
     name: { en: "Luce Bayou near Huffman: flood history", es: "Luce Bayou cerca de Huffman: historial de inundaciones" },
     desc: { en: "Luce Bayou's yearly flood peaks from a USGS gauge that no longer reports, plus its flood stages, warnings and current level.", es: "Los picos anuales de Luce Bayou de un medidor del USGS que ya no reporta, sus etapas, avisos y el nivel actual." },
-    llms: "Luce Bayou near Huffman (NWS gauge HFFT2): the highest flow of each year from 1985 to 2021 at a USGS gauge on the bayou that no longer reports (site 08071280, a different spot and datum, never compared with today's stages), river flood warnings for the gauge, the site's daily readings, and the current level.",
+    llms: "Luce Bayou near Huffman (NWS gauge HFFT2): the highest flow of each year from 1985 to 2021 at a USGS gauge on the bayou that no longer reports (site 08071280, a different spot and datum, never compared with today's stages), river flood warnings for the gauge, the site's daily readings, the current level, and TCEQ water samples, including two sites TCEQ sampled from 1984 to 2004.",
   },
   {
     path: "/fishing", section: "weather", maxAge: 300,

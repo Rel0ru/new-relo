@@ -5,6 +5,12 @@
 // recordWaterSamples() in src/record.js) and shown on /fishing and on the
 // gauge page of the waterway each station samples.
 //
+// Sites TCEQ no longer samples (WQ_RETIRED_STATIONS, issue #281) are loaded
+// once by scripts/backfill-retired-samples.mjs, with fecal coliform, the older
+// bacteria test, as a measure of its own. They show only on their waterway's
+// gauge page, under their own heading: never on /fishing, never fetched by
+// the cron.
+//
 // These are dated results published months after the sample, not live
 // readings: every value is shown with its sample date, never as "now".
 //
@@ -25,14 +31,28 @@ export const WQ_STATIONS = [
   { id: "TCEQMAIN-11212", en: "Lake Houston at FM 1960 East", es: "Lake Houston en FM 1960 Este", lid: "HSJT2" },
   { id: "TCEQMAIN-11123", en: "Cedar Bayou at FM 1960", es: "Cedar Bayou en FM 1960", lid: "HCDT2" },
   { id: "TCEQMAIN-11120", en: "Cedar Bayou at US 90", es: "Cedar Bayou en US 90", lid: "HCDT2" },
-  { id: "TCEQMAIN-22429", en: "Luce Bayou at the Grand Parkway (SH-99)", es: "Luce Bayou en el Grand Parkway (SH-99)", lid: null },
+  { id: "TCEQMAIN-22429", en: "Luce Bayou at the Grand Parkway (SH-99)", es: "Luce Bayou en el Grand Parkway (SH-99)", lid: "HFFT2" },
 ];
 export const WQ_STATION_IDS = WQ_STATIONS.map((s) => s.id);
+// Names from TCEQ's own ("CEDAR BAYOU AT CROSBY-EASTGATE"); coordinates as the
+// portal lists them. Newest first within a waterway.
+export const WQ_RETIRED_STATIONS = [
+  { id: "TCEQMAIN-11121", en: "Cedar Bayou at Crosby-Eastgate", es: "Cedar Bayou en Crosby-Eastgate", lid: "HCDT2", lat: 29.9967, lon: -95.0264 },
+  { id: "TCEQMAIN-11108", en: "Cedar Bayou above tidal, Ramsey Rd", es: "Cedar Bayou arriba de la zona de marea, Ramsey Rd", lid: "HCDT2", lat: 30.0081, lon: -95.0511 },
+  { id: "TCEQMAIN-18671", en: "Luce Bayou at FM 2100", es: "Luce Bayou en FM 2100", lid: "HFFT2", lat: 30.067, lon: -95.0983 },
+  { id: "TCEQMAIN-13610", en: "Luce Bayou near Huffman", es: "Luce Bayou cerca de Huffman", lid: "HFFT2", lat: 30.1094, lon: -95.0597 },
+];
+export const WQ_RETIRED_IDS = WQ_RETIRED_STATIONS.map((s) => s.id);
 export const wqStationUrl = (id) => `https://www.waterqualitydata.us/provider/STORET/TCEQMAIN/${id}/`;
 // The stations that sample a gauge's waterway.
 export const stationsForGauge = (lid) => WQ_STATIONS.filter((s) => s.lid === lid).map((s) => s.id);
+export const retiredStationsForGauge = (lid) => WQ_RETIRED_STATIONS.filter((s) => s.lid === lid).map((s) => s.id);
 
-const CHARACTERISTICS = { "Escherichia coli": "ecoli", Oxygen: "oxygen", "Depth, Secchi disk depth": "clarity" };
+const CHARACTERISTICS = { "Escherichia coli": "ecoli", Oxygen: "oxygen", "Depth, Secchi disk depth": "clarity", "Fecal Coliform": "fecal" };
+// What the cron fetches for the current stations. Fecal coliform is fetched
+// only for the retired sites, where it is the bacteria record before E. coli.
+export const CURRENT_MEASURES = ["ecoli", "oxygen", "clarity"];
+export const ALL_MEASURES = [...CURRENT_MEASURES, "fecal"];
 const COLUMNS = ["MonitoringLocationIdentifier", "ActivityIdentifier", "ActivityStartDate", "CharacteristicName", "ResultMeasureValue", "ResultMeasure/MeasureUnitCode", "ResultSampleFractionText", "ResultCommentText", "ProjectIdentifier"];
 
 // RFC 4180 CSV: quoted fields may hold commas, quotes ("") and newlines. A row
@@ -74,6 +94,10 @@ export function sampleFromRow(r) {
     if (unit !== "mg/L" || (r.ResultSampleFractionText && r.ResultSampleFractionText !== "Dissolved")) return null;
   } else if (measure === "clarity") {
     if (unit !== "m" && unit !== "in") return null;
+  } else if (measure === "fecal") {
+    // TCEQ's 1980s-90s results carry "None" with "TCEQ Unit: NS." (no unit
+    // named): left out, since a number with no unit cannot be labelled.
+    if (!/^#\/100mL$/i.test(unit)) return null;
   }
   return {
     station: r.MonitoringLocationIdentifier,
@@ -104,14 +128,14 @@ export function dropAmbiguous(samples) {
 
 const portalDate = (iso) => `${iso.slice(5, 7)}-${iso.slice(8, 10)}-${iso.slice(0, 4)}`;
 
-// Every sample of the three measures at the given stations since a date. The
+// Every sample of the given measures at the given stations since a date. The
 // portal states how many results it is sending (Total-Result-Count); a
 // response that parses to any other number throws rather than file a partial
 // set.
-export async function fetchWaterSamples(stationIds = WQ_STATION_IDS, sinceIso = "1960-01-01") {
+export async function fetchWaterSamples(stationIds = WQ_STATION_IDS, sinceIso = "1960-01-01", measures = CURRENT_MEASURES) {
   const p = new URLSearchParams();
   for (const id of stationIds) p.append("siteid", id);
-  for (const c of Object.keys(CHARACTERISTICS)) p.append("characteristicName", c);
+  for (const [c, m] of Object.entries(CHARACTERISTICS)) if (measures.includes(m)) p.append("characteristicName", c);
   p.set("startDateLo", portalDate(sinceIso));
   p.set("mimeType", "csv");
   p.set("dataProfile", "resultPhysChem");
@@ -124,7 +148,7 @@ export async function fetchWaterSamples(stationIds = WQ_STATION_IDS, sinceIso = 
   if (missing.length) throw new Error(`Water Quality Portal: missing columns ${missing.join(", ")}`);
   const stated = res.headers.get("total-result-count");
   if (stated != null && Number(stated) !== rows.length) throw new Error(`Water Quality Portal: ${rows.length} of ${stated} results parsed`);
-  return dropAmbiguous(rows.map(sampleFromRow).filter(Boolean));
+  return dropAmbiguous(rows.map(sampleFromRow).filter((x) => x && measures.includes(x.measure)));
 }
 
 // --- reading the record -----------------------------------------------------
@@ -140,9 +164,9 @@ export function summarizeStation(rows) {
   const days = new Map();
   const years = new Map();
   for (const r of rows) {
-    const d = days.get(r.day) || { day: r.day, ecoliMpn: [], ecoliCount: [], oxygen: [], clarityIn: [] };
+    const d = days.get(r.day) || { day: r.day, ecoliMpn: [], ecoliCount: [], oxygen: [], clarityIn: [], fecal: [] };
     days.set(r.day, d);
-    const y = years.get(r.day.slice(0, 4)) || { year: r.day.slice(0, 4), days: new Set(), ecoliDays: new Set(), ecoliMpnMax: null, ecoliCountMax: null, oxygenMin: null };
+    const y = years.get(r.day.slice(0, 4)) || { year: r.day.slice(0, 4), days: new Set(), ecoliDays: new Set(), ecoliMpnMax: null, ecoliCountMax: null, oxygenMin: null, fecalDays: new Set(), fecalMax: null };
     years.set(y.year, y);
     y.days.add(r.day);
     if (r.measure === "ecoli") {
@@ -153,14 +177,21 @@ export function summarizeStation(rows) {
       d.oxygen.push(r.value);
       y.oxygenMin = Math.min(y.oxygenMin ?? r.value, r.value);
     } else if (r.measure === "clarity") d.clarityIn.push(inches(r.value, r.unit));
+    else if (r.measure === "fecal") {
+      d.fecal.push(r.value);
+      y.fecalDays.add(r.day);
+      y.fecalMax = Math.max(y.fecalMax ?? r.value, r.value);
+    }
   }
   const sorted = [...days.keys()].sort();
   return {
     first: sorted[0] ?? null,
     last: sorted.at(-1) ?? null,
     visits: sorted.length,
+    // A fecal coliform column appears only for a station that has one.
+    fecal: rows.some((r) => r.measure === "fecal"),
     recent: sorted.slice(-RECENT).reverse().map((k) => days.get(k)),
-    years: [...years.values()].sort((a, b) => (a.year < b.year ? 1 : -1)).map((y) => ({ year: y.year, visits: y.days.size, ecoliDays: y.ecoliDays.size, ecoliMpnMax: y.ecoliMpnMax, ecoliCountMax: y.ecoliCountMax, oxygenMin: y.oxygenMin })),
+    years: [...years.values()].sort((a, b) => (a.year < b.year ? 1 : -1)).map((y) => ({ year: y.year, visits: y.days.size, ecoliDays: y.ecoliDays.size, ecoliMpnMax: y.ecoliMpnMax, ecoliCountMax: y.ecoliCountMax, oxygenMin: y.oxygenMin, fecalDays: y.fecalDays.size, fecalMax: y.fecalMax })),
   };
 }
 
@@ -170,7 +201,7 @@ export async function loadWaterSamples(env, stationIds = WQ_STATION_IDS) {
   if (!env.DB) throw new Error("the sample record is not available");
   return Promise.all(
     stationIds.map(async (id) => {
-      const st = WQ_STATIONS.find((s) => s.id === id);
+      const st = WQ_STATIONS.find((s) => s.id === id) || WQ_RETIRED_STATIONS.find((s) => s.id === id);
       const rows = (await env.DB.prepare("SELECT day, measure, value, unit FROM water_samples WHERE station = ?").bind(id).all()).results || [];
       return { ...st, ...summarizeStation(rows) };
     }),
@@ -193,12 +224,13 @@ const span = (vals, f) => {
 const dash = (s) => s || "—";
 const ecoliCell = (mpn, count, lang) => dash([span(mpn, n0(lang)), count.length ? `${span(count, n0(lang))} (#)` : ""].filter(Boolean).join(" · "));
 const ecoliMaxCell = (y, lang) => dash([y.ecoliMpnMax != null ? n0(lang)(y.ecoliMpnMax) : "", y.ecoliCountMax != null ? `${n0(lang)(y.ecoliCountMax)} (#)` : ""].filter(Boolean).join(" · "));
-const recentCells = (r, lang) => [ecoliCell(r.ecoliMpn, r.ecoliCount, lang), dash(span(r.oxygen, n1)), dash(span(r.clarityIn, n0(lang)))];
-const yearCells = (y, lang) => [String(y.visits), String(y.ecoliDays), ecoliMaxCell(y, lang), y.oxygenMin == null ? "—" : n1(y.oxygenMin)];
+// Fecal coliform sits in its own column after E. coli, never merged with it.
+const recentCells = (r, lang, fecal = false) => [ecoliCell(r.ecoliMpn, r.ecoliCount, lang), ...(fecal ? [dash(span(r.fecal, n0(lang)))] : []), dash(span(r.oxygen, n1)), dash(span(r.clarityIn, n0(lang)))];
+const yearCells = (y, lang, fecal = false) => [String(y.visits), String(y.ecoliDays), ecoliMaxCell(y, lang), ...(fecal ? [String(y.fecalDays), y.fecalMax == null ? "—" : n0(lang)(y.fecalMax)] : []), y.oxygenMin == null ? "—" : n1(y.oxygenMin)];
 
-const heads = (lang) => ({
-  recent: [T(lang, "Sampled", "Muestreo"), T(lang, "E. coli (MPN/100 mL)", "E. coli (NMP/100 mL)"), T(lang, "Oxygen (mg/L)", "Oxígeno (mg/L)"), T(lang, "Clarity (in)", "Claridad (pulg.)")],
-  years: [T(lang, "Year", "Año"), T(lang, "Sampling days", "Días de muestreo"), T(lang, "Days with E. coli", "Días con E. coli"), T(lang, "Highest E. coli", "E. coli más alto"), T(lang, "Lowest oxygen", "Oxígeno más bajo")],
+const heads = (lang, fecal = false) => ({
+  recent: [T(lang, "Sampled", "Muestreo"), T(lang, "E. coli (MPN/100 mL)", "E. coli (NMP/100 mL)"), ...(fecal ? [T(lang, "Fecal coliform (#/100 mL)", "Coliformes fecales (#/100 mL)")] : []), T(lang, "Oxygen (mg/L)", "Oxígeno (mg/L)"), T(lang, "Clarity (in)", "Claridad (pulg.)")],
+  years: [T(lang, "Year", "Año"), T(lang, "Sampling days", "Días de muestreo"), T(lang, "Days with E. coli", "Días con E. coli"), T(lang, "Highest E. coli", "E. coli más alto"), ...(fecal ? [T(lang, "Days with fecal coliform", "Días con coliformes fecales"), T(lang, "Highest fecal coliform", "Coliformes fecales más altos")] : []), T(lang, "Lowest oxygen", "Oxígeno más bajo")],
 });
 
 const intro = (lang) =>
@@ -221,14 +253,25 @@ export function waterSampleLimits(lang) {
 const methodsLine = (lang) => T(lang, "How same-day results and day-long meter readings are handled", "Cómo se manejan los resultados del mismo día y las lecturas de medidores de un día entero");
 
 const span1 = (s, lang) => T(lang, `${s.visits.toLocaleString("en-US")} sampling days from ${dayText(s.first, lang)} to ${dayText(s.last, lang)}.`, `${s.visits.toLocaleString("es-MX")} días de muestreo del ${dayText(s.first, lang)} al ${dayText(s.last, lang)}.`);
+// A retired site: its TCEQ number, where it is, and when it was sampled for
+// these measures (TCEQ may have sampled it for others after that).
+const coord = (v, pos, neg, lang) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
+const where = (s, lang) => `${coord(s.lat, "N", "S", lang)}, ${coord(s.lon, "E", T(lang, "W", "O"), lang)}`;
+const retiredSpan = (s, lang) =>
+  T(
+    lang,
+    `TCEQ station ${s.id.replace("TCEQMAIN-", "")}, at ${where(s, lang)}. Sampled for these measures on ${s.visits.toLocaleString("en-US")} ${s.visits === 1 ? "day" : "days"} from ${dayText(s.first, lang)} to ${dayText(s.last, lang)}.`,
+    `Estación ${s.id.replace("TCEQMAIN-", "")} de la TCEQ, en ${where(s, lang)}. Muestreada para estas medidas ${s.visits.toLocaleString("es-MX")} ${s.visits === 1 ? "día" : "días"} del ${dayText(s.first, lang)} al ${dayText(s.last, lang)}.`,
+  );
 const hasAny = (stations) => Array.isArray(stations) && stations.some((s) => s.visits);
 
 // One station's block. `years` adds the per-year summary (gauge pages);
-// `recent` caps the latest-days table.
-function stationHtml(s, lang, { years = false, recent = RECENT } = {}) {
+// `recent` caps the latest-days table; `retired` labels a site no longer
+// sampled, whose table holds its last samples rather than its latest.
+function stationHtml(s, lang, { years = false, recent = RECENT, retired = false } = {}) {
   const name = T(lang, s.en, s.es);
   if (!s.visits) return `<h3>${esc(name)}</h3>\n    <p class="note">${T(lang, "No samples in the record yet.", "Aún no hay muestras en el registro.")}</p>`;
-  const h = heads(lang);
+  const h = heads(lang, s.fecal);
   const yearTable =
     years && s.years.length
       ? `
@@ -236,16 +279,17 @@ function stationHtml(s, lang, { years = false, recent = RECENT } = {}) {
     ${scrollBox(T(lang, `${name}: every year on record`, `${name}: cada año del registro`))}<table class="tbl">
       <thead><tr>${h.years.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead>
       <tbody>
-${s.years.map((y) => `        <tr><td>${esc(y.year)}</td>${yearCells(y, lang).map((c) => `<td class="num">${esc(c)}</td>`).join("")}</tr>`).join("\n")}
+${s.years.map((y) => `        <tr><td>${esc(y.year)}</td>${yearCells(y, lang, s.fecal).map((c) => `<td class="num">${esc(c)}</td>`).join("")}</tr>`).join("\n")}
       </tbody>
     </table></div></details>`
       : "";
+  const label = retired ? T(lang, `${name}: last samples`, `${name}: últimas muestras`) : T(lang, `${name}: latest samples`, `${name}: muestras más recientes`);
   return `<h3><a href="${wqStationUrl(s.id)}">${esc(name)}</a></h3>
-    <p class="note">${esc(span1(s, lang))}</p>
-    ${scrollBox(T(lang, `${name}: latest samples`, `${name}: muestras más recientes`))}<table class="tbl">
+    <p class="note">${esc(retired ? retiredSpan(s, lang) : span1(s, lang))}</p>
+    ${scrollBox(label)}<table class="tbl">
       <thead><tr>${h.recent.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead>
       <tbody>
-${s.recent.slice(0, recent).map((r) => `        <tr><td><time datetime="${esc(r.day)}">${esc(dayText(r.day, lang))}</time></td>${recentCells(r, lang).map((c) => `<td class="num">${esc(c)}</td>`).join("")}</tr>`).join("\n")}
+${s.recent.slice(0, recent).map((r) => `        <tr><td><time datetime="${esc(r.day)}">${esc(dayText(r.day, lang))}</time></td>${recentCells(r, lang, s.fecal).map((c) => `<td class="num">${esc(c)}</td>`).join("")}</tr>`).join("\n")}
       </tbody>
     </table></div>${yearTable}`;
 }
@@ -283,24 +327,72 @@ ${waterSampleLimits(lang).map((n) => `      <li>${esc(n)}</li>`).join("\n")}
 
 const mdRow = (cells) => `| ${cells.join(" | ")} |`;
 
-export function waterSamplesMarkdown(stations, lang, opts = {}) {
-  if (!hasAny(stations)) return [];
-  const { years = false, recent = RECENT } = opts;
-  const h = heads(lang);
-  const out = [`## ${headingOf(lang, opts)}`, "", intro(lang), ""];
+function stationsMarkdown(stations, lang, { years = false, recent = RECENT, retired = false } = {}) {
+  const out = [];
   for (const s of stations) {
     out.push(`### ${T(lang, s.en, s.es)}`, "");
     if (!s.visits) { out.push(T(lang, "No samples in the record yet.", "Aún no hay muestras en el registro."), ""); continue; }
-    out.push(span1(s, lang), "", mdRow(h.recent), mdRow(h.recent.map(() => "---")));
-    for (const r of s.recent.slice(0, recent)) out.push(mdRow([dayText(r.day, lang), ...recentCells(r, lang)]));
+    const h = heads(lang, s.fecal);
+    out.push(retired ? retiredSpan(s, lang) : span1(s, lang), "", mdRow(h.recent), mdRow(h.recent.map(() => "---")));
+    for (const r of s.recent.slice(0, recent)) out.push(mdRow([dayText(r.day, lang), ...recentCells(r, lang, s.fecal)]));
     out.push("");
     if (years && s.years.length) {
       out.push(`${T(lang, "Every year on record", "Cada año del registro")}:`, "", mdRow(h.years), mdRow(h.years.map(() => "---")));
-      for (const y of s.years) out.push(mdRow([y.year, ...yearCells(y, lang)]));
+      for (const y of s.years) out.push(mdRow([y.year, ...yearCells(y, lang, s.fecal)]));
       out.push("");
     }
     out.push(`${T(lang, "Station", "Estación")}: ${wqStationUrl(s.id)}`, "");
   }
+  return out;
+}
+
+export function waterSamplesMarkdown(stations, lang, opts = {}) {
+  if (!hasAny(stations)) return [];
+  const out = [`## ${headingOf(lang, opts)}`, "", intro(lang), "", ...stationsMarkdown(stations, lang, opts)];
   out.push(`### ${T(lang, "About these samples", "Sobre estas muestras")}`, "", ...waterSampleLimits(lang).map((n) => `- ${n}`), "", `${methodsLine(lang)}: ${SITE}${lang === "es" ? "/es/methods" : "/methods"}#samples`, "");
   return out;
+}
+
+// --- sites TCEQ no longer samples (#281) -------------------------------------
+
+const retiredHeading = (lang) => T(lang, "Water samples at sites TCEQ no longer samples", "Muestras de agua en sitios que la TCEQ ya no muestrea");
+const retiredIntro = (lang) =>
+  T(
+    lang,
+    "The Texas Commission on Environmental Quality once sampled these sites on the same waterway and no longer does. Each is a different spot from the gauge and from TCEQ's current sites, and its results are from the dates shown, so they describe the water there and then, not now.",
+    "La Comisión de Calidad Ambiental de Texas muestreó antes estos sitios del mismo cuerpo de agua y ya no lo hace. Cada uno está en un lugar distinto del medidor y de los sitios actuales de la TCEQ, y sus resultados son de las fechas indicadas, así que describen el agua de ese lugar en ese momento, no la de ahora.",
+  );
+export function retiredSampleLimits(stations, lang) {
+  const [, bacteria, units] = waterSampleLimits(lang);
+  const out = [bacteria, units];
+  if (stations.some((s) => s.fecal))
+    out.push(T(lang, "Fecal coliform, an older bacteria test, counts a wider group of bacteria than E. coli, so its results are in a column of their own and are never compared with E. coli's. They are a count per 100 mL.", "Los coliformes fecales, una prueba de bacterias más antigua, cuentan un grupo de bacterias más amplio que el E. coli, así que sus resultados van en una columna aparte y nunca se comparan con los del E. coli. Son un conteo por 100 mL."));
+  return out;
+}
+
+// The section, or "" while none of the sites has a sample on record.
+export function retiredSamplesHtml(stations, lang) {
+  if (!hasAny(stations)) return "";
+  const shown = stations.filter((s) => s.visits);
+  return `<section class="wq">
+    <h2>${esc(retiredHeading(lang))}</h2>
+    <p class="note">${esc(retiredIntro(lang))}</p>
+    ${shown.map((s) => stationHtml(s, lang, { years: true, retired: true })).join("\n    ")}
+    <h3>${T(lang, "About these older samples", "Sobre estas muestras antiguas")}</h3>
+    <ul class="limits">
+${retiredSampleLimits(shown, lang).map((n) => `      <li>${esc(n)}</li>`).join("\n")}
+    </ul>
+    <p class="note"><a href="${lang === "es" ? "/es/methods" : "/methods"}#samples">${esc(methodsLine(lang))}</a></p>
+  </section>`;
+}
+
+export function retiredSamplesMarkdown(stations, lang) {
+  if (!hasAny(stations)) return [];
+  const shown = stations.filter((s) => s.visits);
+  return [
+    `## ${retiredHeading(lang)}`, "", retiredIntro(lang), "",
+    ...stationsMarkdown(shown, lang, { years: true, retired: true }),
+    `### ${T(lang, "About these older samples", "Sobre estas muestras antiguas")}`, "", ...retiredSampleLimits(shown, lang).map((n) => `- ${n}`), "",
+    `${methodsLine(lang)}: ${SITE}${lang === "es" ? "/es/methods" : "/methods"}#samples`, "",
+  ];
 }
