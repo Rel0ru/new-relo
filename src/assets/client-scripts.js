@@ -134,6 +134,19 @@ export const PUSH_CLIENT_SCRIPT = `
     for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
     return arr;
   }
+  // The service worker composes each notification itself and reads the
+  // subscriber's language from Cache Storage, so a subscription made on
+  // /es/alerts is notified in Spanish and opens /es/alerts (2026-12-15 audit,
+  // UI-13). Read from the page's own lang, so these bytes stay one hash.
+  function savePushLang() {
+    try {
+      var lang = (document.documentElement.lang || "").slice(0, 2) === "es" ? "es" : "en";
+      return caches.open("crosby-push").then(function (c) { return c.put("/push-lang", new Response(lang)); }).catch(function () {});
+    } catch (e) { return Promise.resolve(); }
+  }
+  function dropPushLang() {
+    try { return caches.delete("crosby-push").catch(function () {}); } catch (e) { return Promise.resolve(); }
+  }
   function setState(subbed) {
     descEl.textContent = subbed ? d.on : d.off;
     btn.textContent = subbed ? d.unsub : d.sub;
@@ -160,6 +173,7 @@ export const PUSH_CLIENT_SCRIPT = `
           try { await fetch("/api/push/unsubscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }); } catch (e) {}
           await sub.unsubscribe();
         }
+        await dropPushLang();
         setState(false);
       } else {
         // Permission FIRST: Safari only honors the prompt while the tap's
@@ -167,6 +181,9 @@ export const PUSH_CLIENT_SCRIPT = `
         var perm = await Notification.requestPermission();
         if (perm !== "granted") { statusEl.textContent = d.blocked; btn.disabled = false; return; }
         var newSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(vapidKey) });
+        // Before the subscribe call: its confirming wake-up reaches the
+        // service worker before the call returns.
+        await savePushLang();
         // The site stores a subscription only once its push service accepts a
         // wake-up, and not past a cap. When it refuses, drop the browser's copy
         // too, or the next visit would read it as alerts being on.
@@ -174,6 +191,7 @@ export const PUSH_CLIENT_SCRIPT = `
         try { r = await fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(newSub) }); } catch (e) {}
         if (!r || !r.ok) {
           try { await newSub.unsubscribe(); } catch (e) {}
+          await dropPushLang();
           throw new Error("subscribe failed");
         }
         setState(true);

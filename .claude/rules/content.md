@@ -23,7 +23,10 @@ paths:
   pins it.
 - Never render `hourly[0]` as "now": `currentHourly(data)` picks the period
   covering the clock.
-- JSON-LD stays honest: no forecast schema, no fake ratings or FAQ.
+- JSON-LD stays honest: no forecast schema, no fake ratings or FAQ. Every
+  `application/ld+json` block is built by `jsonLdScript()`
+  (`src/lib/format.js`), which escapes `<`, `>` and `&`, so a third-party
+  string cannot close it.
 
 ## Time and search signals
 

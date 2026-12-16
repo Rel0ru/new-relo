@@ -18,7 +18,7 @@ import { BASE_CSS } from "../assets/base-css.js";
 import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
-import { uvPeakOn, uvCategory, aqiCategory, uvAltSource, uvAttributionHtml } from "./air.js";
+import { uvPeakOn, uvCategory, aqiCategory, uvAltSource, uvAttributionHtml, uvAttributionMd } from "./air.js";
 import { waterCatLabel, waterCatClass, WATER_FLOOD_CATS, WATER_CAT_ORDER } from "./water.js";
 import { tropicsStormLine, tropicsDisturbanceLine, tropicsDisturbanceLineHtml, tropicsWatchPeak, tropicsWatchAreas } from "./tropics.js";
 import { alertsBanner, ALERT_BANNER_CSS, alertRank, alertSummaryLine } from "./alerts.js";
@@ -166,7 +166,7 @@ export function todayGlance(weather, lang) {
   if (speeds.length) {
     const mode = dirs.length ? [...dirs.reduce((m, d) => m.set(d, (m.get(d) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1])[0][0] : "";
     const lo = Math.min(...speeds), hi = Math.max(...speeds);
-    addDay(T(lang, "Wind", "Viento"), `${translateDir(mode, lang)} ${lo === hi ? lo : `${lo}–${hi}`} mph`);
+    addDay(T(lang, "Wind", "Viento"), `${esc(translateDir(mode, lang))} ${lo === hi ? lo : `${lo}–${hi}`} mph`);
   }
   const gusts = hours.flatMap((h) => String(h.windGust || "").match(/\d+/g) || []).map(Number);
   if (gusts.length) addDay(T(lang, "Gusts", "Rachas"), `${Math.max(...gusts)} mph`);
@@ -500,6 +500,7 @@ export function homeMarkdown(weather, water, news, cal, tropics, burnban, lang) 
     }
     const glanceSrc = glanceSourceLine(weather, lang);
     if (glanceSrc) out.push("", `_${glanceSrc}_`);
+    if (uvAltSource(weather)) out.push("", `_${uvAttributionMd(lang, uvAltSource(weather))}_`);
     out.push("");
   }
   const ws = hubWaterSummary(water, lang);

@@ -8,6 +8,7 @@
 // Counts publish weekday mornings only; weekends carry Friday's, labeled with
 // its own countDate and never presented as today's.
 
+import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, scrollBox } from "../chrome.js";
@@ -277,12 +278,12 @@ export async function pickPollenCount(candidates, getPage) {
 // cron aborts-without-writing and the last good count survives (water pattern).
 export async function fetchPollen() {
   const headers = { "User-Agent": "crosbynews.com" };
-  const idx = await fetch(POLLEN_ORIGIN + POLLEN_INDEX_PATH, { headers });
+  const idx = await fetch(POLLEN_ORIGIN + POLLEN_INDEX_PATH, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers });
   if (!idx.ok) throw new Error(`HHD pollen index failed: ${idx.status} ${idx.statusText}`);
   const candidates = pollenCandidatesFromIndex(await idx.text());
   if (!candidates.length) throw new Error("HHD pollen index listed no count pages");
   const picked = await pickPollenCount(candidates, async (path) => {
-    const page = await fetch(POLLEN_ORIGIN + path, { headers });
+    const page = await fetch(POLLEN_ORIGIN + path, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers });
     if (!page.ok) throw new Error(`HHD pollen count page failed: ${page.status} ${page.statusText}`);
     return page.text();
   });

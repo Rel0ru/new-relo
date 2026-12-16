@@ -82,7 +82,7 @@ hourly forecast (below), then EPA's daily peak for an earlier date.
 
 | Block | Snippet |
 |---|---|
-| Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Not in the Markdown version | static |
+| Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Below about 400 px it wraps to a second line rather than scrolling, so the current tab stays on screen (`test-layout` pins it at 320 and 375 px). Not in the Markdown version | static |
 | Panel: the peak, its category (`uvCategory`), "Peak today" or "Peak tomorrow" with the day, and "Right now" when the day is today and EPA has the current hour. Coloured by category with `/air`'s band fills (`.u-*`, checked by `test-contrast`) | `data-nosnippet` |
 | What to do: the EPA band text for the peak (`uvBand`) | `data-nosnippet` |
 | Above the panel, while the numbers are uvindexapi.com's: a line saying the EPA's hourly forecast is not available and linking uvindexapi.com | `data-nosnippet` |

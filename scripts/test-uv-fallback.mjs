@@ -127,6 +127,10 @@ const LINK = '<a href="https://uvindexapi.com">uvindexapi.com</a>';
 for (const path of ["/uv", "/es/uv", "/", "/es", "/weather", "/es/weather"]) {
   const html = await (await h.get(path, { headers: { accept: "text/html" } })).text();
   check(`${path}: links uvindexapi.com`, html.includes(LINK), true);
+  // The Markdown form too: it is what the site offers agents, and until
+  // 2026-12 four of these printed the value unnamed (2026-12-15 audit, UI-11).
+  const md = await (await h.get(path, { headers: { accept: "text/markdown" } })).text();
+  check(`${path} Markdown: links uvindexapi.com`, md.includes("[uvindexapi.com](https://uvindexapi.com)"), true);
 }
 const uvHtml = await (await h.get("/uv", { headers: { accept: "text/html" } })).text();
 check("/uv: footer no longer credits the EPA for the numbers", uvHtml.includes('UV forecast from the <a href="https://www.epa.gov/sunsafety">'), false);
@@ -140,6 +144,10 @@ const plain = await createHarness({ mutate: (v) => { v.weather.uv = { hourly: da
 const epaHtml = await (await plain.get("/uv", { headers: { accept: "text/html" } })).text();
 check("EPA data: /uv credits the EPA", epaHtml.includes('UV forecast from the <a href="https://www.epa.gov/sunsafety">'), true);
 check("EPA data: no uvindexapi.com link", /uvindexapi\.com/.test(epaHtml), false);
+for (const path of ["/", "/weather"]) {
+  const md = await (await plain.get(path, { headers: { accept: "text/markdown" } })).text();
+  check(`EPA data: ${path} Markdown names no fallback`, /uvindexapi\.com|OpenUV\.io/.test(md), false);
+}
 const epaApi = await (await plain.get("/api/weather")).json();
 check("EPA data: /api/weather source is the EPA, no licence field", { source: epaApi.uv?.source, license: epaApi.uv?.license }, { source: "U.S. EPA (Envirofacts UV, ZIP 77532)", license: undefined });
 
@@ -313,9 +321,11 @@ console.log("\nOpenUV.io's numbers: named on pages, never in /api/weather or MCP
 const ouDay = (date) => [...day(date), { date, hour: 22, value: 3 }];
 const ouH = await createHarness({ mutate: (v) => { v.weather.uv = { source: "openuv", degraded: "x", hourly: [...ouDay("2026-11-10"), ...day("2026-11-11")] }; } });
 const OU_LINK = '<a href="https://www.openuv.io">OpenUV.io</a>';
-for (const path of ["/uv", "/es/uv", "/", "/weather"]) {
+for (const path of ["/uv", "/es/uv", "/", "/es", "/weather", "/es/weather"]) {
   const html = await (await ouH.get(path, { headers: { accept: "text/html" } })).text();
   check(`${path}: links OpenUV.io`, html.includes(OU_LINK), true);
+  const md = await (await ouH.get(path, { headers: { accept: "text/markdown" } })).text();
+  check(`${path} Markdown: links OpenUV.io`, md.includes("[OpenUV.io](https://www.openuv.io)"), true);
 }
 const ouUv = await (await ouH.get("/uv", { headers: { accept: "text/html" } })).text();
 check("/uv, not adjusted: says the numbers are clear-sky", ouUv.includes("the cloud-cover forecast to adjust it is not available right now"), true);

@@ -17,7 +17,7 @@
 import { T } from "../i18n.js";
 import { esc } from "../lib/format.js";
 import { scrollBox } from "../chrome.js";
-import { SITE } from "../config.js";
+import { SITE, UPSTREAM_TIMEOUT_MS } from "../config.js";
 
 // `lid` is the river gauge whose page shows the station; null shows it on
 // /fishing only.
@@ -115,7 +115,7 @@ export async function fetchWaterSamples(stationIds = WQ_STATION_IDS, sinceIso = 
   p.set("startDateLo", portalDate(sinceIso));
   p.set("mimeType", "csv");
   p.set("dataProfile", "resultPhysChem");
-  const res = await fetch(`https://www.waterqualitydata.us/data/Result/search?${p}`, { headers: { "User-Agent": "crosbynews.com", Accept: "text/csv" } });
+  const res = await fetch(`https://www.waterqualitydata.us/data/Result/search?${p}`, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "text/csv" } });
   if (!res.ok) throw new Error(`Water Quality Portal: HTTP ${res.status}`);
   const text = await res.text();
   const rows = parseCsv(text);

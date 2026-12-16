@@ -5,7 +5,7 @@
 // stay a real mailbox — it is also a DMARC rua recipient.
 
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
-import { esc } from "../lib/format.js";
+import { esc, jsonLdScript } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer } from "../chrome.js";
 import { JSONLD_SITE, sharedHead, ORG_ID, WEBSITE_ID } from "../seo.js";
@@ -66,7 +66,7 @@ export const CONTACT_ES = {
 
 export function jsonldContact(lang) {
   const C = lang === "es" ? CONTACT_ES : CONTACT;
-  return `<script type="application/ld+json">${JSON.stringify({
+  return jsonLdScript({
     "@context": "https://schema.org",
     "@type": "ContactPage",
     "@id": canonicalFor("/contact", lang) + "#webpage",
@@ -76,7 +76,7 @@ export function jsonldContact(lang) {
     inLanguage: lang === "es" ? "es-MX" : "en-US",
     isPartOf: { "@id": WEBSITE_ID },
     about: { "@id": ORG_ID },
-  })}</script>`;
+  });
 }
 
 export function contactHtml(lang) {

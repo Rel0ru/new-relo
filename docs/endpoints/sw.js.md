@@ -71,7 +71,23 @@ Notification art is PNG: `icon: "/icon-192.png"`, `badge:
 draws a badge from its alpha channel only, in the status bar; a colour icon
 there renders as a solid blob.
 
-`notificationclick` focuses an existing `/alerts` window or opens one.
+**Spanish subscribers get Spanish notifications.** The opt-in on `/alerts`
+and `/es/alerts` stores the page's language in Cache Storage (cache
+`crosby-push`, key `/push-lang`, "en" or "es") before it calls
+`/api/push/subscribe`, whose confirming wake-up arrives before that call
+returns; turning alerts off, or a refused subscription, deletes it. The `push`
+handler reads it (`pushLang()`, English when nothing is stored, as for
+subscriptions made before 2026-12) and composes from `PUSH_TEXT`: the
+confirmation and the fetch-failure prompt in Spanish, a warning titled with its
+hand-written Spanish name (`PUSH_EVENTS_ES`, the record's wording, "Aviso de
+tornado") and a fixed Spanish body rather than NWS's English headline, the
+notification's `lang` set, and `data.url` `/es/alerts`. `activate` keeps
+`crosby-push` when it clears old caches. Until 2026-12 every notification was
+English and opened `/alerts` (2026-12-15 audit, UI-13). The Spanish strings
+are `\\uXXXX` escapes in the source, so the shipped script is ASCII.
+
+`notificationclick` focuses an existing window on the notification's page
+(`/alerts` or `/es/alerts`) or opens one.
 
 ## Escaping
 

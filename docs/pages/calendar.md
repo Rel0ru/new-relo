@@ -55,7 +55,11 @@ On throw: `renderError`, 502.
 - Per-language title and description built in `calendarHtml`
 - OG title/description/type/url
 - JSON-LD: `JSONLD_SITE` **plus `jsonldEvents(events, lang)`** — real
-  schema.org `Event` nodes, an honest type (unlike a forecast).
+  schema.org `Event` nodes, an honest type (unlike a forecast). Built with
+  `jsonLdScript()` (`src/lib/format.js`), which writes `<`, `>`, `&`, U+2028
+  and U+2029 as `\\u` escapes: a `</script>` in an event's title or venue
+  closed the block early and rendered the rest as page markup until 2026-12
+  (2026-12-15 audit, SEC-7). `test-display` pins it.
   **Only entries with a start time and a venue are Events.** schema.org
   defines an Event as happening "at a certain time and location"; grading
   periods, test windows, observances and dress-up themes are all-day entries

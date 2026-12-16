@@ -19,8 +19,8 @@ import { rainDay } from "../record.js";
 import { fetchUsgsOgc } from "./fishing.js";
 
 export const RAIN_STATION = "08072000";
-// The station's primary precipitation series ("Weather Station"); a second
-// series began 2026-07-13 and is not used.
+// The station's primary precipitation series ("Weather Station"); a second,
+// unflagged series began 2026-08-17 (USGS time-series metadata) and is not used.
 export const RAIN_SERIES = "c6f1f52bc09c4f81b4a3f99122eff49c";
 export const RAIN_STATION_URL = "https://waterdata.usgs.gov/monitoring-location/USGS-08072000/";
 const PATH = "/rain";

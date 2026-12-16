@@ -17,7 +17,7 @@
 // stale silently: CROSBY_WEATHER_SKILL, llmsTxt(), DEVELOPERS, DEVELOPERS_ES,
 // README.md. mcpTools() is the only generated list.
 
-import { SITE } from "../config.js";
+import { SITE, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags, inEnglish } from "../i18n.js";
 import { esc, fullTime, clockTime, hourLabel } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
@@ -1256,7 +1256,7 @@ async function runTool(name, args, env) {
     let res = null;
     try {
       res = await fetch("https://radar.weather.gov/ridge/standard/KHGX_0.gif", {
-        headers: { "User-Agent": "crosbynews.com", Accept: "image/gif,image/*" },
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "image/gif,image/*" },
         cf: { cacheTtl: 180, cacheEverything: true },
       });
     } catch {}
@@ -1405,7 +1405,7 @@ async function runTool(name, args, env) {
 
 const MCP_CAPABILITIES = { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false } };
 const MCP_INSTRUCTIONS =
-  "Live Crosby, Texas data: weather and active alerts from the U.S. National Weather Service, a measured air-quality index (EPA/AirNow), the daily pollen and mold count, the Atlantic tropical outlook, river/bayou flood levels, USGS water conditions for nearby fishing waters, road incidents and lane closures, the Harris County burn-ban status, a radar image, measured rain at the Lake Houston dam station, local news headlines, the Crosby ISD school calendar, and an emergency-contacts directory. Also the record: each nearby river gauge's highest flood crests and river flood warnings, and how many NWS warnings, watches and advisories have covered Crosby, by type and year.";
+  "Live Crosby, Texas data: weather and active alerts from the U.S. National Weather Service, an air-quality index (measured by EPA/AirNow monitors, or modeled when they are not reporting), the daily pollen and mold count, the Atlantic tropical outlook, river/bayou flood levels, USGS water conditions for nearby fishing waters, road incidents and lane closures, the Harris County burn-ban status, a radar image, measured rain at the Lake Houston dam station, local news headlines, the Crosby ISD school calendar, and an emergency-contacts directory. Also the record: each nearby river gauge's highest flood crests and river flood warnings, and how many NWS warnings, watches and advisories have covered Crosby, by type and year.";
 
 // --- modern era (2026-07-28) ---------------------------------------------------
 

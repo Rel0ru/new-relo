@@ -17,7 +17,7 @@
 //
 // Schema: migrations/0002_record.sql.
 
-import { TZ, NWS_HEADERS } from "./config.js";
+import { TZ, NWS_HEADERS, UPSTREAM_TIMEOUT_MS } from "./config.js";
 
 // The first day this site filed its own observations in the record.
 export const RECORD_OBSERVED_FROM = "2026-11-11";
@@ -171,7 +171,7 @@ export function parseRiverProduct(text) {
 
 const MAX_PRODUCT_TRIES = 3;
 const nwsJson = async (url) => {
-  const res = await fetch(url, { headers: { ...NWS_HEADERS, Accept: "application/ld+json" } });
+  const res = await fetch(url, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { ...NWS_HEADERS, Accept: "application/ld+json" } });
   if (!res.ok) throw Object.assign(new Error(`${url} -> HTTP ${res.status}`), { status: res.status });
   return res.json();
 };

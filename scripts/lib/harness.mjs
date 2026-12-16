@@ -45,9 +45,15 @@ export function kvStub(values) {
   return {
     store,
     async get(k, type) {
+      const json = type === "json" || type?.type === "json";
+      // Bulk form, as in Workers KV: up to 100 keys, a Map back.
+      if (Array.isArray(k)) {
+        if (k.length > 100) throw new Error("KV bulk get: more than 100 keys");
+        return new Map(k.map((n) => [n, store.get(n) == null ? null : json ? JSON.parse(store.get(n)) : store.get(n)]));
+      }
       const v = store.get(k);
       if (v == null) return null;
-      return type === "json" || type?.type === "json" ? JSON.parse(v) : v;
+      return json ? JSON.parse(v) : v;
     },
     async put(k, v) { store.set(k, String(v)); },
     async delete(k) { store.delete(k); },

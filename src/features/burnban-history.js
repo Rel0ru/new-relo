@@ -6,7 +6,7 @@
 // record with its rows missing.
 
 import { T, canonicalFor, hreflangTags, esPath } from "../i18n.js";
-import { esc } from "../lib/format.js";
+import { esc, jsonLdScript } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -62,7 +62,7 @@ export function burnbanHistoryHtml(periods, lang) {
   const rows = banHistoryRows(periods, lang)
     .map((r) => `        <tr><td>${esc(r.start)}</td><td>${esc(r.end)}</td><td>${esc(r.length || "—")}</td><td>${[link(r.startSrc), link(r.endSrc)].filter(Boolean).join("; ")}</td></tr>`)
     .join("\n");
-  const breadcrumb = JSON.stringify({
+  const breadcrumb = jsonLdScript({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
@@ -84,7 +84,7 @@ ${sharedHead(lang)}
 <link rel="canonical" href="${canonicalFor(BURNBAN_HISTORY_PATH, lang)}">
 ${hreflangTags(BURNBAN_HISTORY_PATH)}
 ${JSONLD_SITE}
-<script type="application/ld+json">${breadcrumb}</script>
+${breadcrumb}
 <style>${BASE_CSS}
   .crumbs { font-size:0.85rem; color:var(--muted); margin:0; }
   .lede { margin:0.7rem 0 0; font-size:1.02rem; }

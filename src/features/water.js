@@ -5,6 +5,7 @@
 // -9999 (undefined threshold) and -999 (no forecast) are NWPS sentinels,
 // filtered by waterNum() so they never render as numbers.
 
+import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags, esPath } from "../i18n.js";
 import { esc, fullTime, clockTime, dateStamp, timeTag } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
@@ -102,7 +103,7 @@ export async function fetchWaterFull() {
     WATER_GAUGES.map(async (g) => {
       try {
         const res = await fetch(`https://api.water.noaa.gov/nwps/v1/gauges/${g.lid}`, {
-          headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" },
         });
         if (!res.ok) return null;
         const d = await res.json();

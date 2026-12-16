@@ -15,7 +15,7 @@
 
 import { ICON_ASSET_PATHS, ICON_ALIASES, MANIFEST } from "./assets/icons.js";
 import { SW_SCRIPT } from "./assets/sw-script.js";
-import { SITE } from "./config.js";
+import { SITE, UPSTREAM_TIMEOUT_MS } from "./config.js";
 import { linkHeader } from "./lib/http.js";
 import { centralStamp } from "./lib/format.js";
 import { airHtml, airMarkdown, apiAir } from "./features/air.js";
@@ -499,7 +499,7 @@ export async function routeRequest(request, env, ctx) {
       let res;
       try {
         res = await fetch(upstream, {
-          headers: { "User-Agent": "crosbynews.com", Accept: "image/png,image/*" },
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "image/png,image/*" },
           cf: { cacheTtl: 604800, cacheEverything: true },
         });
       } catch {
@@ -539,7 +539,7 @@ export async function routeRequest(request, env, ctx) {
       let res;
       try {
         res = await fetch(`https://radar.weather.gov/ridge/standard/${still ? "KHGX_0.gif" : "KHGX_loop.gif"}`, {
-          headers: { "User-Agent": "crosbynews.com", Accept: "image/gif,image/*" },
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "image/gif,image/*" },
           cf: { cacheTtl: 180, cacheEverything: true },
         });
       } catch {

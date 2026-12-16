@@ -195,7 +195,7 @@ try {
         get_current_conditions: "weather and active alerts from the U.S. National Weather Service",
         get_forecast: "weather and active alerts from the U.S. National Weather Service",
         get_alerts: "weather and active alerts from the U.S. National Weather Service",
-        get_air_quality: "a measured air-quality index (EPA/AirNow)",
+        get_air_quality: "an air-quality index (measured by EPA/AirNow monitors, or modeled when they are not reporting)",
         get_pollen: "the daily pollen and mold count",
         get_tropical_outlook: "the Atlantic tropical outlook",
         get_river_levels: "river/bayou flood levels",

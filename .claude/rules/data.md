@@ -18,7 +18,10 @@ paths:
 
 - The 15-minute cron writes one key per feed. `load*()` cold-warms a missing
   or stale-shaped entry. A fetcher throws rather than store a partial
-  snapshot, so an outage keeps the last good data.
+  snapshot, so an outage keeps the last good data. Every upstream `fetch()`
+  passes `signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)` (10 s,
+  `src/config.js`), so a hung upstream throws too;
+  `scripts/check-fetch-timeouts.mjs` counts the calls.
 - `news` is written out-of-band by a routine, because Google News blocks
   Worker IPs (`docs/ops/news-pipeline.md`).
 - Keys, owners and cadence are in `.claude/skills/kv/SKILL.md`.

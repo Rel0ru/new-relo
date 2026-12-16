@@ -28,6 +28,7 @@
 // the never-burn material list) are the real requirements in 30 TAC 111.219,
 // not general advice. Check the rule before editing any of those numbers.
 
+import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, inEnglish, canonicalFor, hreflangTags, esPath, translateDir } from "../i18n.js";
 import { esc, fmt, fullTime, dateStamp } from "../lib/format.js";
 import { pop, currentHourly } from "../lib/derived.js";
@@ -353,7 +354,7 @@ export function burnbanResources(lang) {
 // that isn't "Yes"/"No" — so the cron aborts-without-writing and the last
 // good status survives (the tropics/water pattern).
 export async function fetchBurnBan() {
-  const res = await fetch(BURNBAN_QUERY_URL, { headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } });
+  const res = await fetch(BURNBAN_QUERY_URL, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } });
   if (!res.ok) throw new Error(`TFS burn ban request failed: ${res.status} ${res.statusText}`);
   const json = await res.json();
   if (json.error) throw new Error(`TFS burn ban query error: ${JSON.stringify(json.error)}`);
@@ -412,7 +413,7 @@ export function parseHcfmoLift(html) {
   return ban && ban > lift ? null : lift;
 }
 export async function fetchHcfmoLift() {
-  const res = await fetch(HCFMO_HOME_URL, { headers: { "User-Agent": "crosbynews.com", Accept: "text/html" } });
+  const res = await fetch(HCFMO_HOME_URL, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "text/html" } });
   if (!res.ok) throw new Error(`Fire Marshal homepage request failed: ${res.status}`);
   return parseHcfmoLift(await res.text());
 }

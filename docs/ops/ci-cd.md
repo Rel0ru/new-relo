@@ -140,7 +140,12 @@ see `docs/README.md`.
   publish time on the page, its Markdown and the MCP text.
 - **Check Web Push bounds** (`node scripts/test-push.mjs`) — in the required
   job. The only public route that writes to KV: push-service hosts only,
-  `{endpoint, added}` stored, every subscriber woken across `list()` pages.
+  `{endpoint, added}` stored, every subscriber woken across `list()` pages,
+  the dispatch's KV budget at the cap, and the Spanish notifications.
+- **Check fetch timeouts** (`node scripts/check-fetch-timeouts.mjs`) — in the
+  required job. Every upstream `fetch()` in `src/` outside `src/assets/` passes
+  a timeout signal, and the number of calls (24) is written out by hand, so a
+  new one fails until it is counted (2026-12-15 audit, LIVE-6).
 - **Check CI pins** (`node scripts/check-ci-pins.mjs`) — in the required job.
   Every `wranglerVersion` in `deploy.yml` equals `package-lock.json`'s
   wrangler, the deploy job runs `npm ci` first, and every Action in every

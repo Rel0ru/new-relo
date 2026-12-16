@@ -64,8 +64,10 @@ export function linkRow(lang, items, label) {
 // Weather.com and Weather Underground use, so a phone visitor moves between
 // them without opening the menu. It is the first thing in <main> on each of
 // these pages, and the page itself is marked aria-current. When the six do
-// not fit (narrower than about 390 px), the row scrolls sideways; its links
-// take focus, so a keyboard reaches the ones past the edge.
+// not fit (they need 379 px in English and 391 px in Spanish, so below about
+// 400 px), the row wraps to a second line. It scrolled sideways until 2026-12,
+// which left the current tab past the edge on /alerts at every phone width up
+// to 390 px (2026-12-15 audit, UI-12).
 export const WEATHER_TABS = [
   { path: "/weather", en: "Weather", es: "Clima" },
   { path: "/hourly", en: "Hourly", es: "Por hora" },
