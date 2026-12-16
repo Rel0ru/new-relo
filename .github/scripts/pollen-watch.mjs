@@ -88,11 +88,10 @@ export function advertisedDates(html) {
   //   /houston-pollen-mold-projected-count-thursday-september-17-2026
   // at the ROOT, outside the section entirely. Harmless in that instance (it
   // was a projection we correctly ignore), but it proves HHD does publish
-  // pollen pages off the section path — and the issue body this script writes
-  // lists "HHD moved count pages off /services/pollen-mold/" as a cause to
-  // look for, which a section-scoped check could never have detected. The
-  // selector stays deliberately narrow; the DETECTOR must not share its
-  // assumptions or it cannot falsify them.
+  // pollen pages off the section path, which a section-scoped check could
+  // never have detected. The DETECTOR must not share the selector's
+  // assumptions or it cannot falsify them. (In 2026-12 HHD did move every
+  // count off the section path, and the selector, not this, was fixed.)
   const anchors = html.matchAll(
     /<a\s[^>]*href="(\/[^"#?]*pollen-mold[^"#?]*)"[^>]*>([\s\S]*?)<\/a>/gi,
   );
@@ -186,30 +185,32 @@ Newest entry HHD links:
 - text: ${newest.text.slice(0, 200)}
 - href: \`${newest.href}\`
 
-This compares the date in HHD's human-readable link text against the date in the
-slug \`pollenNewestFromIndex()\` selects by, so it is **not** a staleness warning —
-weekends and City of Houston holidays cannot trigger it. It fires only when a
-count exists that we failed to take.
+This compares the date in HHD's human-readable link text against the date
+\`/api/pollen\` serves, so it is **not** a staleness warning — weekends and City
+of Houston holidays cannot trigger it. It fires only when a count exists that we
+failed to take.
 
 Most likely cause, in order:
 
-1. HHD changed the **date format** in the slug, so \`pollenSlugDate()\` returns
-   null for the new entries and selection falls back to an older page. This is
-   the known remaining hole — selection ignores slug *wording*, but not a
-   changed date format.
-2. HHD moved count pages off \`/services/pollen-mold/\`.
-3. The count page layout changed enough that \`parsePollenCount()\` throws, so the
-   last good entry is retained — check \`/api/health\` for \`pollen.ok: false\`.
+1. HHD changed the **date format** in the slug or the link text, so neither
+   \`pollenSlugDate()\` nor \`pollenTextDate()\` reads the new entries and
+   \`pollenCandidatesFromIndex()\` drops them.
+2. The newest count page's layout changed enough that \`parsePollenCount()\`
+   fails, so \`fetchPollen()\` throws and the last good entry is retained —
+   check \`/api/health\` for \`pollen.ok: false\`.
+3. HHD linked the count in a way the selector does not take as one: off-site,
+   with a query string, or with "pollen" in neither the URL nor the link text.
 
-\`docs/pages/pollen.md\` has the full history of this failure mode (four
-occurrences, Aug–Sep 2026, every one of them silent) and the shape of the
-previous fixes.
+\`docs/pages/pollen.md\` has the full history of this failure mode (five
+occurrences, Aug–Dec 2026, every one of them silent at first) and the shape of
+the previous fixes.
 
 @claude please investigate and fix this.
 
 Start by confirming the divergence is real rather than trusting this issue:
 fetch HHD's index and \`https://crosbynews.com/api/pollen\` yourself and compare.
-Then find why \`pollenNewestFromIndex()\` did not select the newer entry.
+Then find why \`pollenCandidatesFromIndex()\` and \`pickPollenCount()\` did not
+select the newer entry.
 
 Two rules specific to this bug, both learned the hard way:
 

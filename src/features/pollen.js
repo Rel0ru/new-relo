@@ -22,8 +22,9 @@ import { esc, capFirst, dayLabel, fmt } from "../lib/format.js";
 // count, plus a per-genus breakdown. That makes this the site's only measured
 // environmental number besides NWS itself (the AQI is modeled; UV is a
 // forecast). No API exists, so fetchPollen() scrapes the count page: the
-// index page lists per-date URLs (".../houston-pollen-mold-count-thursday-
-// july-16-2026"); we pick the newest by slug date. Worker reachability to
+// index page links one page per count ("/houston-pollen-mold-spore-count-
+// tuesday-december-152026", or a bare "/node/14021"); we pick the newest by
+// date (pollenCandidatesFromIndex below). Worker reachability to
 // www.houstonhealth.org was canary-verified from the deployed runtime
 // (200 + real body on index and count page) before this shipped.
 //
@@ -149,67 +150,149 @@ export function parsePollenCount(html) {
   return { groups, species };
 }
 
-// Index HTML → the newest count page as {path, date}, or null when none parse.
+// A date written out in words, as HHD's link text and page titles carry it:
+// "Tuesday, December 15,2026", "Thursday December 10,2026", "September 4,
+// 2026". The comma before the year and the space after it are both optional,
+// because HHD has served every combination. The month goes through
+// pollenMonth(), so an abbreviation resolves and an ambiguous word yields no
+// date. The first word-number-year run whose word is a month wins; null when
+// none is.
+export function pollenTextDate(text) {
+  for (const m of String(text).matchAll(/\b([A-Za-z]{3,})\.?\s+(\d{1,2})\s*,?\s*(\d{4})\b/g)) {
+    const mo = pollenMonth(m[1]);
+    const day = Number(m[2]);
+    if (!mo || day < 1 || day > 31) continue;
+    return `${m[3]}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  return null;
+}
+
+// A count page's own date, from its <title> (og:title as a fallback). This is
+// what dates a count whose URL carries none, such as "/node/14021".
+export function pollenTitleDate(html) {
+  const s = String(html);
+  const title = s.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? s.match(/<meta\s[^>]*property="og:title"[^>]*content="([^"]*)"/i)?.[1];
+  return title ? pollenTextDate(pollenStrip(title)) : null;
+}
+
+const POLLEN_SAME_SITE = /^https?:\/\/(?:www\.)?houstonhealth\.org(?=\/)/i;
+const POLLEN_PROJECTED = /projected/i;
+
+// Index HTML → every link that can be a measured count, as
+// {path, date, from}, in page order. `from` is "slug" when the URL carries the
+// date and "text" when only the link text does.
 //
-// Split out from fetchPollen() and kept free of network so the whole selection
-// — both matchers plus newest-wins — is testable offline. It is the exact unit
-// that failed on 2026-08-03: each half degraded quietly and the composition
-// still returned a real, older page. See scripts/test-pollen-parse.mjs.
+// Split out from fetchPollen() and kept free of network so the selection is
+// testable offline against the real index (scripts/test-pollen-parse.mjs and
+// scripts/fixtures/hhd/).
 //
-// The href match is case-insensitive because HHD serves the same section as
-// both "/services/..." and "/Services/...", mixing the two on one index page,
-// so a lowercase-only match silently drops whichever days happen to be
-// published under the capitalized path.
+// FIVE BREAKS, AND EVERY ONE WAS A FACT THIS FUNCTION ASSUMED. HHD changed the
+// day-year hyphen (2026-08-03), the path's casing (08-05), the month's spelling
+// (08-24) and the slug's stem (09-06), and each time the newest days went
+// invisible while an older page still parsed, so /pollen kept serving a real
+// but frozen count. After 09-06 the selector kept only two facts: the page
+// lives under /services/pollen-mold/, and its slug ends in a date. In December
+// HHD broke both. From Dec 3 the counts sit at the site root
+// ("/houston-pollen-mold-spore-count-tuesday-december-152026"), and Dec 3 itself
+// is listed twice as "/node/14021" and "/node/14046", with no date and no
+// "pollen" in the URL at all. /pollen served Dec 2's count until the fix
+// (2026-12-15 audit, DATA-7).
 //
-// SELECTION NO LONGER DEPENDS ON WHAT THE SLUG IS CALLED. The pattern was
-// `…/houston-pollen-mold-count-[^"#?]+` until 2026-09-06, when HHD dropped
-// "count" from the slug ("…/houston-pollen-mold-friday-september-4-2026") and
-// the two newest days went invisible: the older, still-matching entries parsed
-// fine, so /pollen served Wednesday's count into Sunday with the feed reporting
-// ok. That was the FOURTH break of this exact shape in five weeks — day-year
-// hyphen (08-03), path casing (08-05), month abbreviation (08-24), slug stem
-// (09-06) — and every one was a cosmetic rename that a name-based matcher
-// cannot survive.
+// So a candidate now is any same-site link (relative, or absolute on
+// houstonhealth.org) with no query or fragment (pagination and the archive
+// spreadsheets carry "?") outside /media/, whose URL OR link text mentions
+// pollen, and that yields a date: from the slug when pollenSlugDate() reads
+// one, else from the link text. A text date only orders the candidates;
+// pickPollenCount() stores the date the count page's own <title> gives.
 //
-// So the only structural facts asserted here are the two that have held across
-// all four: the page lives under the pollen section, and its slug ends in a
-// parseable date. pollenSlugDate() via the `.filter` below is what separates a
-// count page from anything else in the section — a link with no date (the
-// archive spreadsheets, pagination, "draft page") yields null and is dropped.
-// Pagination links are excluded by `[^"#?]` before that, since they carry `?`.
-//
-// Independently confirmed as an upstream change, not ours: hadley/houston-pollen
-// scrapes the same source daily and its data files 404 for exactly 2026-09-03
-// onward. Its approach — constructing candidate URLs from a list of known slug
-// formats — is the one CLAUDE.md warns against, and it enumerated two prefixes
-// and still missed this third one.
+// A projected count is a forecast, and /pollen is the site's measured number
+// (owner decision 2026-09-17), so a link whose URL or text says "projected" is
+// never a candidate. parsePollenCount() also refuses one (no grains/m³ number),
+// but that is a second guard, not the rule.
+export function pollenCandidatesFromIndex(idxHtml) {
+  const out = [];
+  const seen = new Set();
+  for (const m of String(idxHtml).matchAll(/<a\s[^>]*?\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const path = m[1].trim().replace(POLLEN_SAME_SITE, "");
+    if (!/^\/(?!\/)[^"#?\s]+$/.test(path) || /^\/media\//i.test(path)) continue;
+    const text = pollenStrip(m[2]);
+    if (!/pollen/i.test(path) && !/pollen/i.test(text)) continue;
+    if (POLLEN_PROJECTED.test(path) || POLLEN_PROJECTED.test(text)) continue;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    const slugDate = pollenSlugDate(path);
+    const date = slugDate ?? pollenTextDate(text);
+    if (date) out.push({ path, date, from: slugDate ? "slug" : "text" });
+  }
+  return out;
+}
+
+// The newest candidate as {path, date}, or null when the index lists none.
 export function pollenNewestFromIndex(idxHtml) {
-  const candidates = [...String(idxHtml).matchAll(/href="(\/services\/pollen-mold\/[^"#?]+)"/gi)]
-    .map((m) => ({ path: m[1], date: pollenSlugDate(m[1]) }))
-    .filter((c) => c.date);
+  const candidates = pollenCandidatesFromIndex(idxHtml);
   if (!candidates.length) return null;
-  return candidates.reduce((a, b) => (b.date > a.date ? b : a));
+  const { path, date } = candidates.reduce((a, b) => (b.date > a.date ? b : a));
+  return { path, date };
+}
+
+// How many count pages one refresh may fetch for the newest date.
+export const POLLEN_MAX_PAGES = 3;
+
+// Candidates → the count to serve, as {path, countDate, groups, species}, or
+// null when no page for the newest date parses. `getPage(path)` resolves to the
+// page's HTML or throws; fetchPollen() passes a real fetch, the test a fixture.
+//
+// Only the candidates that share the NEWEST date are tried. HHD can list one
+// day twice with only one real count (Dec 3: "/node/14046" is an empty page,
+// "/node/14021" the count), so the next link for that day is worth a try. An
+// OLDER day is never one: if the newest day's pages stop parsing, falling back
+// would re-store yesterday's count with the feed reporting ok, the silent
+// freeze this file has hit five times. Returning null makes fetchPollen()
+// throw, /api/health says ok: false, and the last good count stays.
+//
+// The stored date is the slug's when the URL carries one, else the count
+// page's own <title>, never the index's link text.
+export async function pickPollenCount(candidates, getPage) {
+  if (!candidates?.length) return null;
+  const newest = candidates.reduce((a, b) => (b.date > a.date ? b : a)).date;
+  const sameDay = candidates
+    .filter((c) => c.date === newest)
+    .sort((a, b) => (a.from === b.from ? 0 : a.from === "slug" ? -1 : 1))
+    .slice(0, POLLEN_MAX_PAGES);
+  for (const c of sameDay) {
+    const html = await getPage(c.path);
+    const titleMatch = String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (titleMatch && POLLEN_PROJECTED.test(titleMatch[1])) continue;
+    const countDate = c.from === "slug" ? c.date : pollenTitleDate(html);
+    if (!countDate) continue;
+    const { groups, species } = parsePollenCount(html);
+    if (Object.keys(groups).length < 2) continue;
+    return { path: c.path, countDate, groups, species };
+  }
+  return null;
 }
 
 // Fetch the newest published count. Throws on any failure — including a page
 // whose layout we no longer recognize (fewer than two groups parsed) — so the
 // cron aborts-without-writing and the last good count survives (water pattern).
 export async function fetchPollen() {
-  const idx = await fetch(POLLEN_ORIGIN + POLLEN_INDEX_PATH, { headers: { "User-Agent": "crosbynews.com" } });
+  const headers = { "User-Agent": "crosbynews.com" };
+  const idx = await fetch(POLLEN_ORIGIN + POLLEN_INDEX_PATH, { headers });
   if (!idx.ok) throw new Error(`HHD pollen index failed: ${idx.status} ${idx.statusText}`);
-  const idxHtml = await idx.text();
-  const newest = pollenNewestFromIndex(idxHtml);
-  if (!newest) throw new Error("HHD pollen index listed no count pages");
-  const page = await fetch(POLLEN_ORIGIN + newest.path, { headers: { "User-Agent": "crosbynews.com" } });
-  if (!page.ok) throw new Error(`HHD pollen count page failed: ${page.status} ${page.statusText}`);
-  const { groups, species } = parsePollenCount(await page.text());
-  if (Object.keys(groups).length < 2) throw new Error("HHD pollen count page did not parse (layout change?)");
+  const candidates = pollenCandidatesFromIndex(await idx.text());
+  if (!candidates.length) throw new Error("HHD pollen index listed no count pages");
+  const picked = await pickPollenCount(candidates, async (path) => {
+    const page = await fetch(POLLEN_ORIGIN + path, { headers });
+    if (!page.ok) throw new Error(`HHD pollen count page failed: ${page.status} ${page.statusText}`);
+    return page.text();
+  });
+  if (!picked) throw new Error("HHD pollen count page did not parse (layout change?)");
   return {
     updated: new Date().toISOString(),
-    countDate: newest.date,
-    url: POLLEN_ORIGIN + newest.path,
-    groups,
-    species,
+    countDate: picked.countDate,
+    url: POLLEN_ORIGIN + picked.path,
+    groups: picked.groups,
+    species: picked.species,
   };
 }
 
@@ -383,10 +466,10 @@ ${cards}
       : `<p class="stamp">${T(lang, "The count is not available right now. Try again in a few minutes, or read it on the", "El conteo no está disponible en este momento. Inténtalo de nuevo en unos minutos o consúltalo en la")} <a href="${esc(POLLEN_ORIGIN + POLLEN_INDEX_PATH)}">${T(lang, "Houston Health Department page", "página del Departamento de Salud de Houston")}</a>.</p>`
   }
   ${
-    speciesBlocks.length
+    hasCount && speciesBlocks.length
       ? `<section class="guide">
     <h2>${T(lang, "What's in the air", "Qué hay en el aire")}</h2>
-    <p>${T(lang, "Only types the lab actually counted today are listed (names as the lab reports them).", "Solo se listan los tipos que el laboratorio contó hoy (con los nombres tal como los reporta el laboratorio).")}</p>
+    <p>${T(lang, `Only types the lab counted on ${esc(dayLabel(`${data.countDate}T18:00:00Z`, lang))} are listed (names as the lab reports them).`, `Solo se listan los tipos que el laboratorio contó el ${esc(dayLabel(`${data.countDate}T18:00:00Z`, lang))} (con los nombres tal como los reporta el laboratorio).`)}</p>
     <div class="species">
 ${speciesBlocks.join("\n")}
     </div>
@@ -452,7 +535,8 @@ export function pollenMarkdown(data, lang) {
     for (const [key] of POLLEN_GROUPS) {
       const sp = data.species?.[key] ?? [];
       if (!sp.length) continue;
-      out.push("", `## ${pollenGroupLabel(key, lang)} — ${T(lang, "counted today", "contado hoy")}`, "");
+      const day = dayLabel(`${data.countDate}T18:00:00Z`, lang);
+      out.push("", `## ${T(lang, `${pollenGroupLabel(key, lang)} counted on ${day}`, `${pollenGroupLabel(key, lang)} en el conteo del ${day}`)}`, "");
       for (const s of sp) out.push(`- ${s.name}: ${s.count.toLocaleString("en-US")}`);
     }
   } else {

@@ -21,7 +21,11 @@
 //
 // Run: node scripts/test-pollen-parse.mjs
 
-import { pollenSlugDate, pollenNewestFromIndex, pollenMonth, parsePollenCount } from "../src/features/pollen.js";
+import { readFileSync } from "node:fs";
+import {
+  pollenSlugDate, pollenNewestFromIndex, pollenMonth, parsePollenCount,
+  pollenCandidatesFromIndex, pollenTextDate, pollenTitleDate, pickPollenCount, pollenHtml, pollenMarkdown,
+} from "../src/features/pollen.js";
 // The pollen watchdog parses the same upstream HTML but must never share code
 // with the selection it checks, so it lives outside src/ and is imported only
 // here, to pin its text extraction in the same required CI job.
@@ -202,7 +206,136 @@ check(
   null,
 );
 
-// parsePollenCount's species lists, against the markup HHD serves now. Drupal
+// The 2026-12 break (2026-12-15 audit, DATA-7). From Dec 3 HHD links its counts
+// at the site ROOT, not under /services/pollen-mold/, and lists Dec 3 itself as
+// two bare "/node/" links with no date and no "pollen" in the URL. The old
+// section-scoped selector returned null on this index, so fetchPollen() threw
+// and /pollen served Dec 2's count for 13 days. The fixtures are every <a> on
+// HHD's real index pages as served on 2026-12-16 (scripts/fixtures/hhd/), so
+// the test also proves no other link on the page (nav, pager, the archive
+// spreadsheets, the NAB link, the recorded-message tel: link) is picked.
+const FIX = new URL("./fixtures/hhd/", import.meta.url);
+const fixture = (name) => readFileSync(new URL(name, FIX), "utf8");
+const IDX_DEC15 = fixture("index-2026-12-15.html");
+const IDX_DEC15_P1 = fixture("index-page1-2026-12-15.html");
+const NODE_14021 = fixture("node-14021.html");
+const NODE_14046 = fixture("node-14046.html");
+
+console.log("\npollenNewestFromIndex — the real index, counts at the site root (2026-12-15):");
+const dec15 = pollenNewestFromIndex(IDX_DEC15);
+check("newest date", dec15?.date, "2026-12-15");
+check("newest path (root, no /services/)", dec15?.path, "/houston-pollen-mold-spore-count-tuesday-december-152026");
+check(
+  "every candidate on the page, in page order",
+  pollenCandidatesFromIndex(IDX_DEC15).map((c) => `${c.date}:${c.from}`).join(" "),
+  "2026-12-15:slug 2026-12-14:slug 2026-12-11:slug 2026-12-10:slug 2026-12-09:slug",
+);
+// The pre-fix pattern, inlined: proves the fixture discriminates.
+check("the OLD section-scoped pattern found nothing", [...IDX_DEC15.matchAll(/href="(\/services\/pollen-mold\/[^"#?]+)"/gi)].length, 0);
+
+console.log("\npollenCandidatesFromIndex — the second index page, Dec 3 as two /node/ links:");
+check(
+  "both undated /node/ links are candidates, dated by their link text",
+  pollenCandidatesFromIndex(IDX_DEC15_P1).map((c) => `${c.path}=${c.date}:${c.from}`).join(" "),
+  "/houston-pollen-mold-spore-count-tuesday-december-82026=2026-12-08:slug /houston-pollen-mold-spore-count-monday-december-72026=2026-12-07:slug /houston-pollen-mold-spore-count-friday-december-42026=2026-12-04:slug /node/14046=2026-12-03:text /node/14021=2026-12-03:text",
+);
+
+console.log("\npollenCandidatesFromIndex — what is not a count link:");
+const NOT_COUNTS = `
+  <a href="/services/pollen-mold">Pollen &amp; Mold</a>
+  <a href="/services/pollen-mold?page=1">Next page</a>
+  <a href="/media/15701/download">pollen-count-archive-202611.xlsx, November 30, 2026</a>
+  <a href="//evil.example/pollen-mold-count-monday-december-142026">x</a>
+  <a href="https://pollen.aaaai.org/nab/index.cfm">Pollen and Mold Reports, December 14, 2026</a>
+  <a href="tel:+1-713-247-5846">Pollen-mold recorded message</a>
+  <a href="/news/flu-shots-december-14-2026">Flu shots, December 14, 2026</a>
+  <a href="/houston-pollen-mold-projected-count-thursday-december-172026">Houston Pollen and Mold Projected Count</a>
+  <a href="/node/15000">Houston Pollen and Mold Projected Count-Friday, December 18,2026</a>`;
+check("none of them", pollenCandidatesFromIndex(NOT_COUNTS).length, 0);
+check(
+  "an absolute houstonhealth.org link is same-site",
+  pollenNewestFromIndex(`<a href="https://www.houstonhealth.org/houston-pollen-mold-spore-count-monday-december-142026">x</a>`)?.path,
+  "/houston-pollen-mold-spore-count-monday-december-142026",
+);
+
+console.log("\npollenTextDate / pollenTitleDate — every way HHD writes the date:");
+check("'Tuesday, December 15,2026'", pollenTextDate("Houston Pollen and Mold Spore count-Tuesday, December 15,2026"), "2026-12-15");
+check("'Thursday December 10,2026' (no weekday comma)", pollenTextDate("Spore Count-Thursday December 10,2026"), "2026-12-10");
+check("'Monday, November 23, 2026'", pollenTextDate("Count - Monday, November 23, 2026"), "2026-11-23");
+check("'Dec. 3 2026'", pollenTextDate("Count Dec. 3 2026"), "2026-12-03");
+check("a weekday is not a month", pollenTextDate("Thursday 3, 2026"), null);
+check("no date", pollenTextDate("Pollen-mold recorded message"), null);
+check("an impossible day", pollenTextDate("December 41, 2026"), null);
+check("node/14021's <title>", pollenTitleDate(NODE_14021), "2026-12-03");
+check("og:title when there is no <title>", pollenTitleDate(`<meta property="og:title" content="Houston Pollen and Mold Count-Friday, December 4,2026">`), "2026-12-04");
+
+// The composed selection with the page fetch stubbed by the real pages.
+const pages = {
+  "/node/14021": NODE_14021,
+  "/node/14046": NODE_14046,
+  "/houston-pollen-mold-spore-count-friday-december-42026": NODE_14021.replace(/December 3,2026/g, "December 4,2026"),
+};
+const fetched = [];
+const getPage = async (path) => {
+  fetched.push(path);
+  if (!(path in pages)) throw new Error(`no fixture for ${path}`);
+  return pages[path];
+};
+
+console.log("\npickPollenCount — two links for one day, only the second parses:");
+const dec3Only = pollenCandidatesFromIndex(IDX_DEC15_P1).filter((c) => c.date === "2026-12-03");
+const dec3 = await pickPollenCount(dec3Only, getPage);
+check("tries /node/14046 first (page order), then /node/14021", fetched.join(" "), "/node/14046 /node/14021");
+check("picks the page that parses", dec3?.path, "/node/14021");
+check("dated by the page's own <title>", dec3?.countDate, "2026-12-03");
+check("with its four groups", Object.keys(dec3?.groups ?? {}).join(","), "tree,weed,grass,mold");
+check("weed as measured", `${dec3?.groups.weed.category} ${dec3?.groups.weed.count}`, "Medium 10");
+
+console.log("\npickPollenCount — an older day is never a fallback:");
+fetched.length = 0;
+const brokenNewest = await pickPollenCount(
+  [
+    { path: "/node/14046", date: "2026-12-04", from: "text" },
+    { path: "/node/14021", date: "2026-12-03", from: "text" },
+  ],
+  getPage,
+);
+check("null when the newest day's only page does not parse", brokenNewest, null);
+check("...without fetching the older day", fetched.join(" "), "/node/14046");
+
+console.log("\npickPollenCount — a slug-dated day is stored by its slug, and fetched alone:");
+fetched.length = 0;
+const dec4 = await pickPollenCount(pollenCandidatesFromIndex(IDX_DEC15_P1).filter((c) => c.date <= "2026-12-04"), getPage);
+check("Dec 4 beats the two Dec 3 links", dec4?.path, "/houston-pollen-mold-spore-count-friday-december-42026");
+check("dated by its slug", dec4?.countDate, "2026-12-04");
+check("only the newest day was fetched", fetched.join(" "), "/houston-pollen-mold-spore-count-friday-december-42026");
+
+console.log("\npickPollenCount — a failed page fetch is an error, not a skip:");
+let threw = null;
+try {
+  await pickPollenCount(pollenCandidatesFromIndex(IDX_DEC15_P1), getPage);
+} catch (e) {
+  threw = e.message;
+}
+check("the error reaches the caller (Dec 8 has no fixture)", threw, "no fixture for /houston-pollen-mold-spore-count-tuesday-december-82026");
+
+// The species note named "today" whatever day the count was, so on Dec 15
+// /pollen said Dec 2's genera were "counted today" (DATA-7).
+console.log("\n/pollen — the species note names the count's own day:");
+const SERVED = {
+  countDate: "2026-12-15",
+  url: "https://www.houstonhealth.org/houston-pollen-mold-spore-count-tuesday-december-152026",
+  groups: { tree: { category: "None", count: 0 }, weed: { category: "Medium", count: 16 }, grass: { category: "None", count: 0 }, mold: { category: "Low", count: 4398 } },
+  species: { weed: [{ name: "Ambrosia (Ragweed)", count: 12 }] },
+};
+const htmlEn = pollenHtml(SERVED, "en");
+const htmlEs = pollenHtml(SERVED, "es");
+check("HTML, English", htmlEn.includes("Only types the lab counted on Tuesday, Dec 15 are listed"), true);
+check("HTML, Spanish", htmlEs.includes("Solo se listan los tipos que el laboratorio contó el martes 15 de dic"), true);
+check("Markdown heading, English", pollenMarkdown(SERVED, "en").includes("\n## Weed pollen counted on Tuesday, Dec 15\n"), true);
+check("Markdown heading, Spanish", pollenMarkdown(SERVED, "es").includes("\n## Polen de malezas en el conteo del martes 15 de dic\n"), true);
+check("no form says today", /today|hoy/.test([htmlEn, htmlEs, pollenMarkdown(SERVED, "en"), pollenMarkdown(SERVED, "es")].join("")), false);
+
 // started stamping `data-list-item-id` on <li> without notice; a bare `<li>`
 // match dropped every attributed entry, and because the section only renders
 // when a group HAS species, "What's in the air" vanished from /pollen entirely
@@ -241,8 +374,8 @@ console.log("\nparsePollenCount — zero counts are filtered, not the section:")
 check("an all-zero group yields an empty list", Array.isArray(parsed.species.tree), true);
 check("...with nothing in it", parsed.species.tree?.length, 0);
 
-// No cap on the list. /pollen says "Only types the lab actually counted today
-// are listed", and a top-8 cut made that false: on Oct 9 it hid seven counted
+// No cap on the list. /pollen says "Only types the lab counted on <day> are
+// listed", and a top-8 cut made that false: on Oct 9 it hid seven counted
 // molds, Alternaria among them. These are the real Oct 9 mold counts — 15
 // nonzero genera summing to that day's 11,426 total.
 const OCT9_MOLDS = [
@@ -287,7 +420,7 @@ check("...and the label is clean", dirty[0]?.text, "Houston Pollen and Mold - Fr
 // The watchdog's SCOPE, and the projection exclusion that scope requires.
 //
 // Until 2026-09-17 advertisedDates() matched only hrefs under
-// /services/pollen-mold/ — the same assumption pollenNewestFromIndex() makes,
+// /services/pollen-mold/ — the same assumption pollenNewestFromIndex() made then,
 // which meant the check could not falsify the very thing it exists to check.
 // HHD then published
 //   /houston-pollen-mold-projected-count-thursday-september-17-2026

@@ -18,7 +18,7 @@ measured, Crosby-area-relevant number, not a model.
 |---|---|
 | Four category-colored cards — tree, weed, grass pollen + mold spores, each with NAB category and grains/m³ | `pollen` KV `groups` |
 | Count-date label ("Count for Friday, Jul 10") | `pollen.countDate` via `pollenDateLabel` |
-| "What's in the air" species breakdown, per genus | `pollen` KV `species` |
+| "What's in the air" species breakdown, per genus, with the note "Only types the lab counted on Tuesday, Dec 15 are listed" naming the count's own day (it said "today" until 2026-12, which was false on every day the count was old) | `pollen` KV `species` |
 | NAB threshold table (thresholds differ per group) | static |
 | Evergreen Gulf Coast allergy-calendar guide | static |
 | Link to the HHD source page | `pollen.url` |
@@ -48,28 +48,44 @@ throwing upstream writes nothing and still retries each tick; that one is loud i
 There is **no API** — HHD's only structured output is a *monthly*
 `pollen-count-archive-YYYYMM.xlsx` linked from the index, which cannot serve
 daily freshness. `fetchPollen()` scrapes `houstonhealth.org`: the index page
-(`/services/pollen-mold`) lists per-date count pages with slug dates
-(`…/houston-pollen-mold-friday-september-4-2026`);
-`pollenNewestFromIndex()` picks the newest by slug date (via `pollenSlugDate`),
-and `parsePollenCount` reads the four groups plus the per-genus species lists
-(the first `<ul>` after each "Major … counted" heading, bounded at `</ul>`).
+(`/services/pollen-mold`) links one page per count, newest first, five to a
+page; `pollenCandidatesFromIndex()` lists the links that can be counts,
+`pickPollenCount()` picks the newest and fetches it, and `parsePollenCount`
+reads the four groups plus the per-genus species lists (the first `<ul>` after
+each "Major … counted" heading, bounded at `</ul>`).
 
-**`pollenNewestFromIndex()` asserts nothing about what the slug is called.** It
-matches any href under `/services/pollen-mold/` (case-insensitively — HHD mixes
-`/services/…` and `/Services/…` on one index page) and lets `pollenSlugDate()`
-decide what is a count page: a link whose slug ends in a parseable date is one, a
-link without one (the section home, pagination, the monthly archive
-spreadsheets) is discarded. `pollenSlugDate()` in turn accepts both `…-july-31-2026`
-and `…-august-52026` (day-year hyphen optional, greedy so a two-digit day still
-wins), and full or abbreviated month names via `pollenMonth()`, which resolves by
-**unique prefix** — three characters is the shortest unambiguous prefix across
-all twelve months, so `sept` and any other truncation resolve. An ambiguous or
-too-short prefix yields **no date** rather than a guessed month: a wrong date
-would present a stale count as current, which is worse than showing none.
+**A candidate is any same-site link whose URL or link text mentions pollen and
+that yields a date.** Same-site means a relative href (not `//…`) or an
+absolute one on `houstonhealth.org`; an href with `?` or `#` (pagination, the
+monthly archive spreadsheets' `?inline`) or under `/media/` is not one. The date
+comes from the slug when `pollenSlugDate()` reads one, else from the link text
+(`pollenTextDate()`). A link whose URL or text says "projected" is never a
+candidate (below). Nothing is asserted about the path or the slug's wording.
 
-This is deliberately looser than it needs to be for any one observed format,
-because **the slug's wording is the thing HHD keeps changing** — four times in
-five weeks, and every time silently:
+`pollenSlugDate()` accepts both `…-july-31-2026` and `…-august-52026` (day-year
+hyphen optional, greedy so a two-digit day still wins), and full or abbreviated
+month names via `pollenMonth()`, which resolves by **unique prefix** — three
+characters is the shortest unambiguous prefix across all twelve months, so
+`sept` and any other truncation resolve. An ambiguous or too-short prefix
+yields **no date** rather than a guessed month: a wrong date would present a
+stale count as current, which is worse than showing none. `pollenTextDate()`
+reads the words HHD puts in link text and titles, with the comma before the
+year and the space after it both optional ("Tuesday, December 15,2026",
+"Thursday December 10,2026", "Monday, November 23, 2026"), months through the
+same `pollenMonth()`.
+
+**`pickPollenCount()` tries only the candidates that share the newest date**,
+slug-dated first, then in page order, at most three. HHD can list one day
+twice with only one real count: Dec 3 was `/node/14046`, an empty page, and
+`/node/14021`, the count. An **older** day is never a fallback. If the newest
+day's pages stop parsing, falling back would re-store yesterday's count with
+the feed reporting `ok`, the silent freeze below; instead `fetchPollen()`
+throws, `/api/health` shows `ok: false`, and the last good count stays. The
+stored `countDate` is the slug's date, or for a link without one the count
+page's own `<title>` (`pollenTitleDate()`), never the index's link text. A
+failed page fetch throws rather than skipping to the next link.
+
+Every rule above replaced an assumption HHD broke, each time silently:
 
 | Date | What changed | Result |
 |---|---|---|
@@ -77,17 +93,19 @@ five weeks, and every time silently:
 | 2026-08-05 | some days moved to capitalized `/Services/` | same outage, second cause |
 | 2026-08-24 | month abbreviated (`…-mon-aug-242026`) | newest entry invisible; Friday's count served into Monday evening |
 | 2026-09-06 | stem lost "count" (`houston-pollen-mold-friday-…`) | Sep 3 + Sep 4 hidden; Wednesday's count served into Sunday |
+| 2026-12-03 | counts moved to the site root (`/houston-pollen-mold-spore-count-tuesday-december-152026`), and Dec 3 listed only as two `/node/` links with no date or "pollen" in the URL | the selector still required `/services/pollen-mold/`: Dec 2's count served for 13 days, six of them with the feed `ok` while the Dec 2 link was still on the index's first page (2026-12-15 audit, DATA-7) |
 
-Each of the first three was fixed by relaxing the one thing that had just
-changed, which is why a fourth happened. Selection now depends only on the two
-properties that held across all four — under the section path, ends in a date —
-so a rename is absorbed with no code change.
+The first four were fixed by relaxing the one thing that had just changed. After
+the fourth, selection kept the two facts that had held: under the section path,
+and a dated slug. The fifth broke both, which is why selection now rests on
+nothing about the URL but "same site" and reads the link text too.
 
-**None of this fails loudly.** The fetch succeeds, an older page parses, the KV
-entry is rewritten on schedule, and the page renders a real, correctly-labelled,
-**frozen** count with `/api/health` reporting the feed `ok`. Let
-`parsePollenCount` be the strict gate — it is the one that can distinguish a real
-layout change from a cosmetic URL change.
+**A frozen count is the failure this page is most exposed to, and it is quiet.**
+The fetch succeeds, an older page parses, the KV entry is rewritten on schedule,
+and the page renders a real, correctly-labelled, **frozen** count with
+`/api/health` reporting the feed `ok`. Let `parsePollenCount` be the strict
+gate — it is the one that can distinguish a real layout change from a cosmetic
+URL change.
 
 **The species markup is matched with attributes, never as a bare tag**
 (`<ul\b[^>]*>`, `<li\b[^>]*>`). HHD's Drupal began emitting
@@ -123,8 +141,9 @@ rename. **But text-vs-slug was not enough on its own.** Until 2026-09-17 the
 check also scoped to hrefs under `/services/pollen-mold/` — the selector's own
 assumption, which meant it could not falsify a move off that path, the exact
 cause the filed issue tells a reader to look for. It now matches **any**
-`pollen-mold` href anywhere on the index. The selector stays narrow on purpose;
-the detector must not share its assumptions.
+`pollen-mold` href anywhere on the index. Since 2026-12 the selector is the wider
+of the two: it also takes a link whose text, not URL, mentions pollen, such as
+`/node/14021`, which the watch does not see.
 
 **Projected counts are excluded, and that exclusion is what makes the wider
 scope safe.** HHD began publishing e.g.
@@ -154,12 +173,17 @@ watchdog for exactly this (its only import from outside `src/`); the script's
 CLI is behind an `import.meta.url` direct-execution guard so that import doesn't
 run it.
 
-`pollenNewestFromIndex()` is split out of `fetchPollen()` and takes no network,
-so the selection is pinned offline by **`scripts/test-pollen-parse.mjs`** in the
-required `Syntax check` job: both URL formats, both path casings, full and
-abbreviated month names, the greedy day/year split on the joined form,
-ambiguous prefixes yielding no date, and newest-wins regardless of page order.
-The composed `pollenNewestFromIndex` assertions are the load-bearing ones —
+`pollenCandidatesFromIndex()` and `pickPollenCount()` are split out of
+`fetchPollen()` (the page fetch is passed in), so the selection is pinned
+offline by **`scripts/test-pollen-parse.mjs`** in the required `Syntax check`
+job: both URL formats, both path casings, full and abbreviated month names, the
+greedy day/year split on the joined form, ambiguous prefixes yielding no date,
+newest-wins regardless of page order, every date form HHD writes in text and
+titles, and, from `scripts/fixtures/hhd/`, every `<a>` on HHD's real index pages
+of 2026-12-16 plus the two Dec 3 `/node/` pages: the newest is the root-level
+Dec 15 page, both `/node/` links are candidates, 14046 is skipped and 14021
+picked and dated by its `<title>`, and an older day is never fetched when the
+newest fails. The composed assertions are the load-bearing ones —
 fixing `pollenSlugDate` alone still looks correct, because the entries that do
 parse yield a real, correctly-labelled count that is merely days old.
 Fixing only one of the two matchers still yields a wrong-but-plausible answer
@@ -189,6 +213,13 @@ sitting still while `lastAttempt` keeps advancing.
 
 **Weekends serve Friday's count**, labeled honestly with the count's own date.
 It is never presented as today's.
+
+**The record (`pollen_daily` in D1) gets only the count the cron fetched**, so
+a day it missed stays missing. `scripts/backfill-pollen.mjs <from> <to>` walks
+HHD's index pages, runs each day through `pickPollenCount()`, requires the slug
+date to match the page's `<title>`, and builds each row with `recordPollen()`
+itself; it prints the SQL and applies it only with `--apply`. Dec 3–15, 2026
+were filled this way after the fifth break.
 
 Worker reachability was canary-verified from the deployed runtime on 2026-07-17 —
 200 with a real body, for both the index and a count page.
