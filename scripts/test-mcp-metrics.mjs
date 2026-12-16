@@ -637,12 +637,14 @@ console.log("\nlatency and client mix:\n");
 // past a 10-minute boundary first flushes the previous block's leftovers into
 // its own fresh KV, under the old bucket's key. Reading "the first mcpm: key"
 // then read those leftovers: CI run 46219077477 failed the 700-client cap with
-// 1 client (#334). These blocks run at one held instant in the NEXT bucket,
-// which forces that roll every time, and read back the shard and the day of
-// that instant.
+// 1 client (#334). Each block runs at one held instant in a bucket after any
+// used so far, which forces that roll every time, and reads back the shard and
+// the day of that instant.
+let lastHeld = 0;
 async function inNextBucket(fn) {
   const realNow = Date.now;
-  const t = (Math.floor(realNow() / BUCKET_MS) + 1) * BUCKET_MS + 5 * 60 * 1000;
+  const t = (Math.floor(Math.max(realNow(), lastHeld) / BUCKET_MS) + 1) * BUCKET_MS + 5 * 60 * 1000;
+  lastHeld = t;
   Date.now = () => t;
   try {
     await fn();
