@@ -20,6 +20,7 @@ import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { fetchUv, uvCurrent, uvPeakToday, uvPeakOn, uvFocusDate, uvCategory, ctDateStr, fetchAqi, fetchNearbyOzone,
          aqiCategory, aqiApiObject, uvAltSource, uvAttributionHtml, uvAttributionMd, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
 import { pollenCatLabel, pollenCatRank } from "./pollen.js";
+import { climateHtml, climateMarkdown } from "./climate.js";
 
 export async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: NWS_HEADERS });
@@ -279,7 +280,7 @@ const WEATHER_DESC = [
   "El clima de Crosby, Texas, del Servicio Meteorológico Nacional: la temperatura ahora, cuándo se espera lluvia, las próximas 12 horas y los siete días.",
 ];
 
-export function renderHtml(data, lang, burnban, pollen) {
+export function renderHtml(data, lang, burnban, pollen, climate = null) {
   const title = T(lang, ...WEATHER_TITLE);
   const desc = T(lang, ...WEATHER_DESC);
   const href = (p) => (lang === "es" ? esPath(p) : p);
@@ -353,6 +354,9 @@ ${JSONLD_SITE}
   .period .meta { margin:0.2rem 0; font-size:0.82rem; color:var(--muted); }
   .period .detail { margin:0.5rem 0 0; font-size:0.9rem; }
 
+  .climate-list { margin:0.3rem 0 0; padding-left:1.1rem; }
+  .climate-list li { margin:0.2rem 0; }
+  .climate .note { margin:0.6rem 0 0; font-size:0.85rem; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -370,6 +374,7 @@ ${topbar("/weather", lang)}
   ${renderOutdoors(data, pollen, lang)}
   ${renderDaily(data.periods ?? [], lang)}
   </div>
+  ${climateHtml(climate, lang)}
   ${linkRow(lang, [{ path: "/radar", label: "Radar" }, { path: "/rain", label: T(lang, "Rain totals", "Totales de lluvia") }, { path: "/water", label: T(lang, "Water levels", "Niveles de agua") }, { path: "/methods", hash: "#weather", label: T(lang, "How these numbers are made", "Cómo se obtienen estas cifras") }])}
   ${burnban?.status === "Yes" ? `<p class="lead"><span aria-hidden="true">&#128293;</span> ${T(lang, "A burn ban is in effect for Harris County.", "Hay una prohibición de quemas vigente en el condado de Harris.")} <a href="${href("/burn-ban")}">${T(lang, "What the ban covers", "Qué abarca la prohibición")}</a></p>` : ""}
 </main>
@@ -381,7 +386,7 @@ ${footer({ page: "/weather", lang, source: T(lang, `Data from the U.S. National 
 
 // Markdown rendering of the same data, served when an agent sends
 // `Accept: text/markdown` (or ?format=md).
-export function renderMarkdown(data, lang, burnban, pollen) {
+export function renderMarkdown(data, lang, burnban, pollen, climate = null) {
   const cell = (s) => String(s ?? "").replace(/\|/g, "/").replace(/\s*\n\s*/g, " ");
   const now = currentHourly(data);
   const lead = data.periods?.[0];
@@ -444,6 +449,7 @@ export function renderMarkdown(data, lang, burnban, pollen) {
     out.push("");
   }
 
+  out.push(...climateMarkdown(climate, lang));
   out.push(T(lang, "## Seven-day forecast", "## Pronóstico de siete días"));
   for (const p of periods) {
     out.push(`### ${translatePeriodName(p.name, lang)}`);

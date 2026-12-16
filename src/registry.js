@@ -57,7 +57,7 @@ export const PAGES = [
     nav: { en: "Weather", es: "Clima", desktop: true },
     desc: { en: "The temperature now, when rain is expected, the next 12 hours, UV, air quality and pollen, and the 7-day forecast.", es: "La temperatura ahora, cuándo se espera lluvia, las próximas 12 horas, UV, calidad del aire y polen, y el pronóstico a 7 días." },
     llms: "The Crosby, TX forecast from the National Weather Service: the temperature now with feels-like and the next high and low, every forecast period NWS words as rain, the next 12 hours, the day's UV peak, air quality and the pollen and mold count, and the 7-day forecast.",
-    feeds: ["weather", "pollen"],
+    feeds: ["weather", "pollen", "climate"],
   },
   {
     path: "/hourly", section: "weather", maxAge: 300,

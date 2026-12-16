@@ -33,6 +33,7 @@ import { hourlyHtml, hourlyMarkdown } from "./features/hourly.js";
 import { alertsHtml, alertsMarkdown, alertsRss } from "./features/alerts.js";
 import { loadSevere } from "./features/severe.js";
 import { loadTides } from "./features/tides.js";
+import { loadClimate } from "./features/climate.js";
 import { loadNews, isAdmin, newsHtml, newsMarkdown, newsRss, apiNews, NEWS_BLOCKLIST_KV_KEY } from "./features/news.js";
 import { loadCalendar, calendarHtml, calendarMarkdown, apiCalendar } from "./features/calendar.js";
 import { loadWater, waterHtml, waterMarkdown, apiWater } from "./features/water.js";
@@ -627,12 +628,13 @@ const PAGE_HANDLERS = {
   "/weather": {
     source: "the National Weather Service",
     load: async ({ env }) => {
-      // The pollen row is optional: a pollen failure drops it, never the page.
-      const [{ data, cache }, burnban, pollen] = await Promise.all([loadWeather(env), loadBurnBan(env).catch(NO_BAN), loadPollen(env).catch(() => null)]);
-      return { data, cache, burnban, pollen };
+      // The pollen row and Houston's record are optional: a failure drops
+      // them, never the page.
+      const [{ data, cache }, burnban, pollen, climate] = await Promise.all([loadWeather(env), loadBurnBan(env).catch(NO_BAN), loadPollen(env).catch(() => null), loadClimate(env).catch(() => null)]);
+      return { data, cache, burnban, pollen, climate };
     },
-    html: (d, lang) => renderHtml(d.data, lang, d.burnban, d.pollen),
-    md: (d, lang) => renderMarkdown(d.data, lang, d.burnban, d.pollen),
+    html: (d, lang) => renderHtml(d.data, lang, d.burnban, d.pollen, d.climate),
+    md: (d, lang) => renderMarkdown(d.data, lang, d.burnban, d.pollen, d.climate),
     headers: hubHeaders("/weather"),
   },
   "/hourly": { source: "the National Weather Service", load: weatherData, html: hourlyHtml, md: hourlyMarkdown },

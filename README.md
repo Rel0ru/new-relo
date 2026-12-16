@@ -9,7 +9,8 @@ with no framework and no runtime dependencies.
 ## What it does
 
 - **[Weather](https://crosbynews.com/weather)** — current conditions, a 12-hour
-  strip, a 7-day forecast, and any active alerts for Crosby, TX (northeast
+  strip, a 7-day forecast, today's normals and records in Houston's weather
+  record (NOAA's Regional Climate Centers), and any active alerts for Crosby, TX (northeast
   Harris County), refreshed every 15 minutes from the U.S. National Weather
   Service (`api.weather.gov`). The [homepage](https://crosbynews.com) is a hub
   with the highlights of everything below.

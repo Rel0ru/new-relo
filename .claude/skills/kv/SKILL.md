@@ -1,6 +1,6 @@
 ---
 name: kv
-description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the eleven content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `pollen` + `traffic` + `burnban` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
+description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the twelve content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
 argument-hint: "[list | get <key> | put <key> <json> | delete <key>]  (key = weather | calendar | water | fishing | tropics | pollen | traffic | burnban | news | mcp_metrics)"
 allowed-tools: Bash(npx wrangler kv key list *), Bash(npx wrangler kv key get *)
 ---
@@ -31,7 +31,7 @@ genuinely cold local cache, delete the state:
 rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
 ```
 
-## The eleven content keys (different owners, different risk)
+## The twelve content keys (different owners, different risk)
 - **`weather`** — NWS forecast + active alerts, shape
   `{ updated, place, periods, hourly, alerts, uv, aqi }`. `uv` is
   `{ hourly: [{date, hour, value}], daily?, degraded?, source? }`; `source:
@@ -81,6 +81,12 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   `extremes` is an array; `observed` is null when the station's level is down).
   Written by the same cron about every 30 minutes (`tidesDue()`); cold-warms on
   read. Self-heals. Low risk.
+- **`climate`** — today's normals and records in NOAA's threaded Houston
+  record (ACIS station `IAHthr`) for /weather, shape `{ updated, date, station,
+  normal: { high, low }, recordHigh: { f, years }, recordLow: { f, years },
+  yearsOfRecord, firstYear }`. Written by the same cron once per Central date
+  (`climateDue()`); cold-warms on read; /weather shows it only on `date`.
+  Self-heals. Low risk.
 - **`severe`** — the Storm Prediction Center's categorical outlook at Crosby's
   point for days 1-3, shape `{ updated, days: [{ day, category, valid, expires,
   issued }] }` (`category` is SPC's LABEL, `TSTM` to `HIGH`, or null when no
@@ -221,7 +227,7 @@ until the routine reruns.
 npx wrangler kv key put    <key> '<json>' --binding WEATHER --remote
 npx wrangler kv key delete <key>          --binding WEATHER --remote
 ```
-- Deleting `weather`, `calendar`, `water`, `fishing`, `tides`, `tropics`, `severe`, `pollen`,
+- Deleting `weather`, `calendar`, `water`, `fishing`, `tides`, `tropics`, `severe`, `climate`, `pollen`,
   `traffic`, or `burnban` is recoverable (next request/cron re-warms it).
 - To repopulate `news` properly, re-run the pipeline instead of hand-writing it:
   `CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/fetch-news.mjs`.

@@ -160,9 +160,9 @@ export function severeOutlookHtml(data, lang) {
     <h2 id="outlook-h">${T(lang, "Severe storm outlook", "Pronóstico de tormentas severas")}</h2>
     ${
       days.length
-        ? `<ul class="ol-days" data-nosnippet>
+        ? `<div data-nosnippet><ul class="ol-days">
 ${rows}
-    </ul>
+    </ul></div>
     <p class="ol-note">${T(lang, `The <a href="${SPC_OUTLOOK_PAGE}">Storm Prediction Center</a>'s risk of severe thunderstorms at Crosby for the next three days, on its five-level scale. It is a forecast of what may develop, not a warning; warnings appear at the top of this page.`, `El riesgo de tormentas eléctricas severas en Crosby para los próximos tres días según el <a href="${SPC_OUTLOOK_PAGE}">Storm Prediction Center</a>, en su escala de cinco niveles. Es un pronóstico de lo que podría desarrollarse, no un aviso; los avisos aparecen al principio de esta página.`)}</p>`
         : `<p class="ol-note">${T(lang, `The Storm Prediction Center's outlook is not available right now. Read it on <a href="${SPC_OUTLOOK_PAGE}">spc.noaa.gov</a>.`, `El pronóstico del Storm Prediction Center no está disponible en este momento. Consúltalo en <a href="${SPC_OUTLOOK_PAGE}">spc.noaa.gov</a>.`)}</p>`
     }
