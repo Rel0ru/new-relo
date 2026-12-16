@@ -284,50 +284,46 @@ enumerated allowlist becomes the thing in the way.
 
 Three things worth knowing before changing it:
 
-- **Who can fire it: anyone with write access, plus one narrowly-scoped
-  bot path.** **`allowed_bots` is `"github-actions[bot]"`** — one entry,
-  added 2026-09-09 so `pollen-watch.yml`'s issue can escalate itself. It
-  is NOT there for Claude's own surfaces. Measured on issue #185
+- **Who can fire it: anyone with write access, and no bot.** There is no
+  `allowed_bots` entry. One bot path existed from 2026-09-09 to 2026-12:
+  `pollen-watch.yml` filed its issue under `GITHUB_TOKEN` as
+  `github-actions[bot]`, and the job `if:` and `allowed_bots` admitted that
+  one event shape. It never ran once: GitHub starts no workflow run from an
+  event `GITHUB_TOKEN` makes, so #348 (2026-12-04) sat 11 days unanswered
+  (2026-12-15 audit, CI-7). `pollen-watch.yml` now files the issue with the
+  owner's token (the `GH_TOKEN` Actions secret), so it arrives as an ordinary
+  issue from `reloru`, and the bot clause and `allowed_bots` were removed
+  together. Cloud sessions were never a bot path. Measured on issue #185
   (2026-08-15), a comment from a Claude Code **cloud session** reports as:
 
   | field | value |
   |---|---|
   | `user.login` | `reloru` |
   | `user.type` | `User` |
-  | `author_association` | `OWNER` |
+  | `author_association` | `OWNER` then; `MEMBER` since the repo moved to the organization `Rel0ru` |
   | `performed_via_github_app` | `claude` |
 
   The GitHub **UI** renders `performed_via_github_app` as an app badge, so
   these comments *look* bot-authored — but the **actor** the action's
   permission check evaluates is `reloru`, a User with write access. Cloud
   sessions therefore trigger through the ordinary human path. Do not add a
-  bot entry "so Claude can trigger it"; that is already handled, and the
-  UI badge is what makes it look otherwise.
-- **The loop guard is the SHAPE of the allowed path, not the absence of an
-  entry.** The action ships no documented self-trigger prevention, and
-  `GITHUB_TOKEN` recursion prevention is **not** a backstop: the action
-  resolves its token as
+  bot entry "so Claude can trigger it".
+- **The loop guard is the type check.** The action ships no documented
+  self-trigger prevention, and `GITHUB_TOKEN` recursion prevention is
+  **not** a backstop: the action resolves its token as
   `steps.run.outputs.github_token || inputs.github_token || github.token`,
   and the first of those is the Claude App token, which is not
-  `GITHUB_TOKEN` and so *does* create new runs. **Identity alone is
-  therefore not enough** — that last fallback also posts as
-  `github-actions[bot]`, so allowing that login on the *comment* path would
-  let a Claude-authored comment re-fire the workflow.
-
-  The job `if:` closes that by requiring `issues` **+** `opened` **+** the
-  `pollen-watch` label. Claude answers by **commenting**, never by opening
-  a labelled issue, and every bot comment still fails the type check. The
-  truth table that was verified before shipping:
+  `GITHUB_TOKEN` and so *does* create new runs. Every event whose sender is a
+  bot fails the job `if:`, so Claude's replies (as `claude[bot]`, or as
+  `github-actions[bot]` under the `github.token` fallback) cannot re-fire it.
 
   | Event | Runs? |
   |---|---|
   | owner (or cloud session, as `reloru`) comments | yes |
   | `claude[bot]` replies | no |
-  | **`github-actions[bot]` comments `@claude`** | **no — the loop case** |
-  | **`github-actions[bot]` opens `pollen-watch`-labelled issue** | **yes — the only bot path** |
-  | `github-actions[bot]` opens an unlabelled issue | no |
-  | `github-actions[bot]` *labels* an existing issue | no (`action != opened`) |
-  | another bot opens a `pollen-watch` issue | no (login mismatch) |
+  | `github-actions[bot]` comments `@claude` | no |
+  | pollen-watch issue filed by `reloru` (the `GH_TOKEN` secret) | yes |
+  | pollen-watch issue filed by `github-actions[bot]` (the fallback when the secret is missing) | no; the owner can `@claude` on it |
 - **Never set `allowed_bots: "*"` — the repo is public.** The action's
   `docs/security.md` is explicit: *"A bot that matches an entry does not
   need to be installed on your repository or have write access."* So `"*"`
@@ -348,16 +344,11 @@ Three things worth knowing before changing it:
   indistinguishable from a broken workflow. Phrase matching therefore stays
   with the action, which does it case-insensitively. Do not "optimize" it
   back into the workflow without handling case.
-- **There IS an `if:` guard on the ACTOR**, and since 2026-09-09 it carries
-  the single bot exception. Since 2026-12-12 it also requires a **trusted
-  thread** (next bullet):
+- **There IS an `if:` guard on the ACTOR**, and since 2026-12-12 it also
+  requires a **trusted thread** (next bullet):
 
   ```
-  (github.event.sender.type != 'Bot'
-   || (github.event_name == 'issues'
-       && github.event.action == 'opened'
-       && github.event.sender.login == 'github-actions[bot]'
-       && contains(github.event.issue.labels.*.name, 'pollen-watch')))
+  github.event.sender.type != 'Bot'
   && (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
                github.event.issue.author_association || github.event.pull_request.author_association)
       || contains(fromJSON('["github-actions[bot]","dependabot[bot]"]'),
@@ -371,14 +362,6 @@ Three things worth knowing before changing it:
   that immediately exited. Verified identities: `reloru` → `type: User`
   (owner *and* Claude Code cloud sessions), `claude[bot]` → `type: Bot`
   (this workflow's replies).
-  **`if:` and `allowed_bots` are a pair — change both together.** The action
-  runs its own actor check, so the `if:` alone cannot admit a bot, and
-  `allowed_bots` alone cannot get past the `if:`. Dropping either kills the
-  pollen-watch escalation silently.
-  **The label is load-bearing.** The guard reads
-  `github.event.issue.labels` on the `opened` event, so `pollen-watch.yml`
-  must pass `--label` in the `gh issue create` call. A label applied
-  afterwards arrives as `labeled`, which the guard deliberately excludes.
 
 - **Trusted threads only (2026-12-12): whose text Claude reads, not just
   who starts it.** The actor guard and the action's write-access check
@@ -397,7 +380,7 @@ Three things worth knowing before changing it:
 
   - the job `if:` above requires the issue or PR to be opened by an
     `OWNER`/`MEMBER`/`COLLABORATOR`, or by `github-actions[bot]`
-    (pollen-watch) or `dependabot[bot]` (its PR bodies quote upstream
+    (a pollen-watch issue filed by the fallback token) or `dependabot[bot]` (its PR bodies quote upstream
     release notes; accepted risk, they come from the repo's own
     dependencies);
   - `include_comments_by_actor` limits the comments, reviews and review
@@ -411,14 +394,15 @@ Three things worth knowing before changing it:
   | owner `@claude`s on an owner-opened issue or PR | yes |
   | owner `@claude`s, labels or assigns a stranger's issue or PR | no |
   | owner `@claude`s on a Dependabot PR | yes |
-  | pollen-watch issue opened by `github-actions[bot]` | yes |
+  | pollen-watch issue opened by `reloru` | yes |
+  | owner `@claude`s on a pollen-watch issue opened by `github-actions[bot]` | yes |
   | stranger comments on an owner thread, owner then `@claude`s | yes, stranger's comment filtered out |
 
 `permissions:` is `contents: write`, `pull-requests: write`,
 `issues: write`, `actions: read`, `id-token: write`. `contents: write` is
 what lets Claude push a branch; it still **cannot** push to `main`, which
-`new-relo-main-ruleset` protects (PR mandatory, linear history, both
-required checks). That ruleset — not this token's scope — is the backstop
+`new-relo-main-ruleset` and classic protection guard (PR mandatory, linear
+history, five required checks; "Branch protection" below). That ruleset — not this token's scope — is the backstop
 on production. `actions: read` pairs with `additional_permissions:
 actions: read`: one grants the token scope, the other enables the CI-reading
 tools (`get_ci_status`, `get_workflow_run_details`, `download_job_log`).
@@ -447,49 +431,45 @@ resuming a stale branch untouched — always reconcile first.
 
 The repo is **public** and **MIT licensed** (`LICENSE`, added 2026-08-09;
 `package.json`'s `license` field matches). `main` is protected by **two
-systems at once** — classic branch protection AND a repository ruleset
-(`new-relo-main-ruleset`, created 2026-08-05). They do not override each
-other: **GitHub evaluates both and applies the union, most-restrictive
-wins.** So the effective rules are the superset, and "why did this merge
-get blocked" has two places to look. GitHub's own direction is to migrate
-classic → rulesets rather than run both; consolidating is the tidy end
-state, but **compare them side by side before deleting either**, since a
-session cannot read the classic settings (`branches/main/protection` →
-403, needs `Administration`) and so cannot prove they are equivalent.
+systems at once**, classic branch protection AND a repository ruleset
+(`new-relo-main-ruleset`). GitHub evaluates both and applies the union, so
+"why did this merge get blocked" has two places to look. Both are readable
+from a session (`GET repos/Rel0ru/new-relo/rulesets/20437066` and
+`GET …/branches/main/protection`); writing either is a dashboard step for the
+owner. This section is the live state read on 2026-12-16, after the
+repository moved to the organization `Rel0ru` (the ruleset was re-saved at
+2026-12-16 01:13 UTC); until then it described settings that were no longer
+live (2026-12-15 audit, DOC-4).
 
-The ruleset (readable, and verified 2026-08-09) enforces: `deletion` +
-`non_fast_forward` (no force-push, no branch deletion), `pull_request` with
-`required_approving_review_count: 0` (a PR is **mandatory** — no direct
-pushes to `main` — but needs no approval, which is what makes solo
-squash-merges work), `required_linear_history`, and
-`required_status_checks` listing **both** `Syntax check` and
-`Build check (dry-run)` with **`strict_required_status_checks_policy:
-true`** — so a PR **must** be up to date with `main` before merging. (This
-entry previously said classic-only, `Syntax check`-only, and `strict` off.
-The `strict` one bites in practice: if `main` moves while your PR is open,
-update the branch before merging.)
+**The ruleset** (`new-relo-main-ruleset`, active, no bypass actors):
+`deletion` and `non_fast_forward` (no branch deletion, no force-push),
+`pull_request` with `required_approving_review_count: 0` and squash as the
+only merge method (a PR is mandatory, no approval needed, which is what makes
+solo squash-merges work), `required_linear_history`, and
+`required_status_checks` listing **four** checks, `Build check (dry-run)`,
+`Syntax check`, `Analyze (actions)` and `Analyze (javascript-typescript)`
+(the last two are the CodeQL workflow's jobs), with
+`strict_required_status_checks_policy: false`. It has **no** `code_scanning`
+rule.
 
-**Also a `code_scanning` rule** (added 2026-08-09, once CodeQL reached a
-zero-alert baseline — see `docs/ops/github-security.md`):
-`{tool: "CodeQL", alerts_threshold: "errors", security_alerts_threshold:
-"high_or_higher"}` — mirrors the "Check runs failure threshold" values
-(Standard: Only errors, Security: High or higher) exactly, so there is one
-threshold decision, not two. **Deliberately not** the `CodeQL` check run
-added as a `required_status_check` — this ruleset-native rule is the
-correct mechanism instead: it evaluates alerts directly rather than
-trusting the check run's conclusion (which reported `neutral`, not
-`success`, on PR #164), and it also blocks a merge if the tool is
-unconfigured or still scanning, which a status check would not catch. Do
-not add both — that recreates the "two places to look" problem above.
+**Classic protection**: required status checks `Syntax check`,
+`Build check (dry-run)` and `CodeQL` (the code-scanning check run, from the
+`github-advanced-security` app) with **`strict: true`**, linear history, no
+required approvals, no force-push or deletion, and **`enforce_admins: false`**.
 
-**`Analyze (javascript-typescript)` / `Analyze (actions)` are NOT required
-anywhere** — those check runs report only that a scan completed, not its
-findings, so requiring them gates nothing. Same for `Dependabot` (only
-appears on Dependabot's own PRs) and `Deploy to Cloudflare Workers`
-(`if: push to main` — never runs on a PR): requiring either would deadlock
-every PR forever, with no session-side fix (ruleset writes are
-proxy-blocked, same as the endpoints described in
-`docs/ops/github-security.md`).
+**Effective rule: five required checks**, `Syntax check`,
+`Build check (dry-run)`, `Analyze (actions)`, `Analyze (javascript-typescript)`
+and `CodeQL`, all of them Actions jobs or Actions-run scans. `CodeQL`
+**fails on new high-severity alerts**: it failed on #357 for two
+`js/incomplete-url-substring-sanitization` alerts in a test stub, and passed
+once the stub matched on the parsed hostname. Classic protection asks for the
+branch to be up to date with `main`, but it does not bind admins: #355 merged
+on 2026-12-16 one commit behind `main` (#352 had landed). Update the branch
+when `main` has moved anyway, so CI has tested what lands.
+
+`Dependabot` (only on Dependabot's own PRs) and `Deploy to Cloudflare Workers`
+(`if: push to main`, never on a PR) are not required and must not be: either
+would block every PR, with no session-side fix.
 
 **`Require code quality results` and `Restrict code coverage` are
 available in the ruleset UI but must stay OFF** — this repo has neither

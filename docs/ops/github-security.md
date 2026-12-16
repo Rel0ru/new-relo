@@ -75,15 +75,18 @@ temporary pin: remove it once wrangler pulls in the patched version itself
 - *Dependabot rules* — the fine-grained alternative to "security updates",
   which is already on wholesale. One direct dependency doesn't justify the
   config surface.
-- *Check-run failure thresholds* (both left at None) — **the important
-  one.** A threshold makes code-scanning failures fail the check run, and
-  the merge-autonomy policy (CLAUDE.md, "Workflow") has exactly TWO
-  gates (`Syntax check` and `Build check (dry-run)`). Adding a CodeQL severity gate before
-  the baseline alert volume is known risks blocking the self-merge
-  workflow on advisory findings. If you ever want one, `High or higher`
-  (security) + `Errors` (standard) — but look at real alerts first.
-- CodeQL's workflow is **advisory only** — do NOT add it to branch
-  protection as a required check.
+
+**CodeQL gates merges (live state, 2026-12-16; 2026-12-15 audit, DOC-4).**
+This file used to say the check-run failure thresholds were left at None and
+that CodeQL was advisory only. Neither is true now: classic branch protection
+requires the `CodeQL` check run and the ruleset requires the CodeQL
+workflow's `Analyze (actions)` and `Analyze (javascript-typescript)` jobs
+(`docs/ops/ci-cd.md`, "Branch protection"), and the `CodeQL` check run fails
+on a new high-severity alert: it failed #357 for two
+`js/incomplete-url-substring-sanitization` alerts in a test stub. So a PR
+must leave no new high alert, test files included. The threshold setting
+itself is not readable from a session; the failure on #357 is what shows it
+is in force.
 
 ## Everything below is about the Claude Code *session* proxy — not `claude.yml`
 

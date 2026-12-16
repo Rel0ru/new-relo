@@ -35,9 +35,16 @@ const QUERIES = [
 ];
 
 // A headline counts as core-Crosby if it has one of these strong tokens...
+//
+// "crosby high" is NOT one: Crosby High School in Waterbury, Connecticut plays
+// football too, and NFHS Network's recaps ("Game Recap: Varsity Football Crosby
+// High School vs. Derby High School") name neither town, so GEO_REJECT's
+// "waterbury" never fires. One ran on /news as Crosby news (2026-12-15 audit,
+// DATA-10). A "Crosby High" headline with Texas context is still core through
+// CONTEXT; without it, it is "maybeCore" and must clear the model's rescue bar.
 const REQUIRE = [
   "crosby, texas", "crosby, tx", "crosby isd", "crosby-area", "crosby area",
-  "crosby high", "crosby cougars", "crosby, harris county", "near crosby", "in crosby", "77532",
+  "crosby cougars", "crosby, harris county", "near crosby", "in crosby", "77532",
 ];
 // ...or a bare "crosby" plus Texas/Houston-area context.
 const CONTEXT = ["texas", " tx", "harris county", "houston", "77532", "newport", "barrett station"];

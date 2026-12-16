@@ -66,8 +66,13 @@ The script holds all the filtering logic (plus the Workers AI layer below):
   "truck"/"Duke") for other-place Crosbys that otherwise rank straight in
   — Crosby in Merseyside/Liverpool/Sefton, England (UK); the Crosby
   district of Scunthorpe, Lincolnshire (UK); Crosby High
-  School in **Waterbury, CT** (matches the `crosby high` relevance token);
-  and **Crosbyton, TX**
+  School in **Waterbury, CT** when a headline names Waterbury; and
+  **Crosbyton, TX**
+- "crosby high" alone is not a core token (since 2026-12): NFHS Network's
+  recaps of the Waterbury school name neither town, and one ran on `/news` as
+  Crosby news (2026-12-15 audit, DATA-10). Without Texas context such a
+  headline is `maybeCore` and must clear the model's rescue bar
+  (`news-ai.mjs`, which is told it is not Crosby, Connecticut)
 - real-estate + obituary drops
 - `BLOTTER_RE` drops police-blotter / report-index boilerplate ("For
   Reports Between <date> & <date>" digests, "police blotter" roundups —

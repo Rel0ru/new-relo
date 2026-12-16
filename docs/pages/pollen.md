@@ -121,15 +121,22 @@ to a later bare one and parse an unrelated block.
 **Every one of these was found by a human noticing a date, not by a check** —
 which is what `.github/workflows/pollen-watch.yml` now exists to end. It runs
 weekdays, scheduled for 17:23 UTC, and in practice runs some time after
-that, often the next morning: GitHub starts scheduled runs late under load,
-the last ten at 17:00 started 5 to 10 hours late, and the first at 17:23
-(Monday 2026-11-30's) started 14 h 25 min late (2026-12-01 audit, CI-6). So
-a missed weekday count is caught that evening or the next morning, not by
-early afternoon. A check inside the Worker cron would report sooner on
+that, often the next day: GitHub starts scheduled runs late under load, and
+the ten runs from Dec 1 to Dec 11, 2026 started 1.5 to 21.1 hours late, five
+of them more than 14 hours, with the Dec 2 slot never run at all (2026-12-15
+audit, DOC-3). So a missed weekday count is caught that evening or the next
+day, and a dropped run costs a day more. A check inside the Worker cron would report sooner on
 `/api/health`, but the issue that starts the fix would still come from this
 late workflow, so it was not moved. The watch compares the date in HHD's human-readable **link text**
 against the `countDate` in `/api/pollen`, opening a labelled `pollen-watch` issue
-when HHD is ahead. It keys on nothing time-based, so weekends and City of Houston
+when HHD is ahead. The issue is filed with the owner's token (the `GH_TOKEN`
+Actions secret), so it arrives as an ordinary issue from a `MEMBER` and starts
+`claude.yml`. Until 2026-12 it was filed with `GITHUB_TOKEN`, and GitHub
+starts no workflow run from an event that token makes: #348 (Dec 4) sat 11
+days with no `@claude` run (2026-12-15 audit, CI-7). Every run of the watch
+ends by checking that token acts as a user with push access, and fails if it
+does not; if the secret is ever missing, the issue is still filed, under
+`GITHUB_TOKEN`. It keys on nothing time-based, so weekends and City of Houston
 holidays cannot trigger it. `.github/scripts/pollen-watch.mjs` deliberately does
 **not** import from `src/`: reusing the selection code would inherit the bug it
 exists to catch.
@@ -141,9 +148,10 @@ rename. **But text-vs-slug was not enough on its own.** Until 2026-09-17 the
 check also scoped to hrefs under `/services/pollen-mold/` — the selector's own
 assumption, which meant it could not falsify a move off that path, the exact
 cause the filed issue tells a reader to look for. It now matches **any**
-`pollen-mold` href anywhere on the index. Since 2026-12 the selector is the wider
-of the two: it also takes a link whose text, not URL, mentions pollen, such as
-`/node/14021`, which the watch does not see.
+`pollen-mold` href anywhere on the index, and since 2026-12 any anchor whose
+text says pollen, such as `/node/14021`, still dated from that text; the
+selector takes the same links but dates them from the slug or the count page's
+own `<title>`.
 
 **Projected counts are excluded, and that exclusion is what makes the wider
 scope safe.** HHD began publishing e.g.

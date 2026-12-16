@@ -36,15 +36,10 @@ on:
 # resolves its token as
 #   steps.run.outputs.github_token || inputs.github_token || github.token
 # and the first of those is the Claude App token, which is NOT GITHUB_TOKEN
-# and therefore DOES create new workflow runs. So a workflow-authored comment
-# echoing the trigger phrase can re-fire this workflow.
-#
-# What bounds it is the SHAPE of the one bot path allowed, not the identity:
-# the job-level `if:` admits a bot only on `issues`/`opened` carrying the
-# `pollen-watch` label. Claude answers by commenting, so its replies — under
-# claude[bot] OR under the github.token fallback's github-actions[bot] — can
-# never satisfy that condition. A loop would require this workflow to OPEN a
-# labelled issue, which it does not do.
+# and therefore DOES create new workflow runs. What bounds it is the job-level
+# `if:` below: no event whose sender is a bot starts a run, so Claude's own
+# replies (claude[bot], or github-actions[bot] under the github.token
+# fallback) can never re-fire this workflow.
 #
 # If a loop ever does start, narrow that `if:` further or add
 # exclude_comments_by_actor. Never rely on the platform recursion rule.
@@ -54,40 +49,16 @@ jobs:
     name: Claude
     runs-on: ubuntu-latest
 
-    # Skip bot-authored events, with ONE deliberately narrow exception.
-    #
-    # Measured on #184: one @claude interaction spawned TWO extra no-op runs
-    # (31919355089, 31919520557), both from claude[bot]'s own reply comments
-    # starting a runner that immediately exited. The type check removes those.
-    #
-    # Safe because it filters on actor type, NOT on the trigger phrase — so
-    # it cannot reintroduce the "@Claude" case-sensitivity failure that the
-    # phrase-guard note above exists to prevent. Verified identities:
+    # No bot starts a run. Until 2026-12 one bot path was admitted:
+    # pollen-watch.yml's issue, filed under GITHUB_TOKEN as
+    # github-actions[bot] on `issues`/`opened` with the `pollen-watch` label.
+    # It never worked: GitHub starts no workflow run from an event GITHUB_TOKEN
+    # makes, so #348 (2026-12-04) sat 11 days unanswered (2026-12-15 audit,
+    # CI-7). pollen-watch.yml now files that issue with the owner's token, so
+    # it arrives through the ordinary human path below, and the bot clause
+    # and `allowed_bots` were removed together. Verified identities:
     #   reloru       -> type User  (owner, and Claude Code cloud sessions)
     #   claude[bot]  -> type Bot   (this workflow's own replies)
-    #
-    # THE EXCEPTION (2026-09-09): pollen-watch.yml files an issue when HHD
-    # publishes a pollen count /pollen failed to pick up — the site's most
-    # repetitive failure, four occurrences in five weeks. It posts under
-    # GITHUB_TOKEN, so it lands as github-actions[bot] and the type check
-    # alone would drop it, leaving the issue to sit until a human noticed.
-    #
-    # It is scoped to a single event shape rather than to the identity,
-    # because identity alone is NOT enough to bound the loop. The action
-    # resolves its token as
-    #   steps.run.outputs.github_token || inputs.github_token || github.token
-    # and that last fallback posts as github-actions[bot] too — so allowing
-    # that login on the COMMENT path would let a Claude-authored comment
-    # containing the trigger phrase re-fire this workflow.
-    #
-    # Requiring `issues` + `opened` + the `pollen-watch` label makes the loop
-    # structurally impossible instead of merely unlikely: Claude answers by
-    # COMMENTING, never by opening a labelled issue, and every bot comment
-    # (its own included) still fails the type check. `labeled` and `assigned`
-    # from a bot are excluded too — only the creation event qualifies.
-    #
-    # Keep this in sync with `allowed_bots` below: the action performs its own
-    # actor check, so BOTH must name github-actions[bot] or the path is dead.
     #
     # TRUSTED THREADS ONLY (2026-12-12). The actor check above decides who
     # can START a run; it says nothing about whose text Claude then reads.
@@ -99,16 +70,14 @@ jobs:
     # already strips HTML comments and invisible characters and refuses
     # actors without write access, but visible text is still read as-is.
     # So the run also requires the thread itself to be opened by the owner
-    # or a collaborator, or by one of two bots whose text comes from this
-    # repo or its dependency manifests: github-actions[bot] (pollen-watch)
-    # and dependabot[bot]. `include_comments_by_actor` below does the same
-    # for the comments inside a trusted thread.
+    # or a collaborator (the repo is the organization Rel0ru's, where the
+    # owner's user reloru is a MEMBER), or by one of two bots whose text comes
+    # from this repo or its dependency manifests: github-actions[bot] (a
+    # pollen-watch issue filed by the GITHUB_TOKEN fallback) and
+    # dependabot[bot]. `include_comments_by_actor` below does the same for the
+    # comments inside a trusted thread.
     if: >-
-      (github.event.sender.type != 'Bot'
-       || (github.event_name == 'issues'
-           && github.event.action == 'opened'
-           && github.event.sender.login == 'github-actions[bot]'
-           && contains(github.event.issue.labels.*.name, 'pollen-watch')))
+      github.event.sender.type != 'Bot'
       && (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
                    github.event.issue.author_association || github.event.pull_request.author_association)
           || contains(fromJSON('["github-actions[bot]","dependabot[bot]"]'),
@@ -116,9 +85,9 @@ jobs:
 
     # Wide by design — Claude opens branches and PRs, comments, and reads CI.
     # `contents: write` is what lets it push a branch; it still cannot push to
-    # `main`, which is protected by new-relo-main-ruleset (PR mandatory,
-    # linear history, both required checks) — see docs/ops/ci-cd.md. That
-    # ruleset, not this token, is the backstop on production.
+    # `main`, which new-relo-main-ruleset and classic protection guard (PR
+    # mandatory, linear history, five required checks) — see
+    # docs/ops/ci-cd.md. Those, not this token, are the backstop on production.
     permissions:
       contents: write
       pull-requests: write
@@ -137,41 +106,20 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
-          # ONE bot login, never `"*"`. See the job-level `if:` above — the
-          # two are a pair and must be changed together.
+          # No `allowed_bots`: no bot starts a run (see the job-level `if:`).
+          # Never set it to `"*"`: the repo is PUBLIC and the action's
+          # docs/security.md states "A bot that matches an entry does not need
+          # to be installed on your repository or have write access", so `"*"`
+          # hands bare Bash + contents: write to any bot account that can
+          # comment.
           #
-          # This does NOT exist so "Claude can trigger it". Measured on issue
-          # #185 (2026-08-15), a comment posted from a Claude Code CLOUD
-          # session reports as:
+          # A comment posted from a Claude Code CLOUD session reports as
           #     user.login               : reloru
           #     user.type                : User
-          #     author_association       : OWNER
           #     performed_via_github_app : claude
-          # The GitHub UI renders that `performed_via_github_app` as an app
-          # badge, which reads as "a bot commented" — but the ACTOR the
-          # action's permission check evaluates is `reloru`, a User with
-          # write access. Cloud-session comments have always triggered
-          # through the ordinary human path and still need no bot entry.
-          #
-          # It exists for exactly one thing: pollen-watch.yml's issue, filed
-          # under GITHUB_TOKEN as github-actions[bot]. The action runs its own
-          # actor check, so the job-level `if:` alone cannot let that through.
-          #
-          # The loop risk this used to guard against is now handled by SHAPE,
-          # not by absence. The action ships no self-trigger prevention and
-          # GITHUB_TOKEN recursion prevention is not a backstop here (the
-          # Claude App token is not GITHUB_TOKEN and does create runs), so the
-          # `if:` above admits only `issues`/`opened` carrying the
-          # `pollen-watch` label. A comment from this login — including the
-          # action's own github.token fallback — never reaches the runner.
-          #
-          # `"*"` remains actively unsafe and must never be used: the repo is
-          # PUBLIC and the action's docs/security.md states "A bot that
-          # matches an entry does not need to be installed on your repository
-          # or have write access", so `"*"` hands bare Bash + contents: write
-          # to any bot account that can comment. An earlier revision used
-          # `"*"` and claimed otherwise; that was wrong.
-          allowed_bots: "github-actions[bot]"
+          # (measured on #185, 2026-08-15). The GitHub UI renders that as an
+          # app badge, but the actor the action checks is `reloru`, a User with
+          # write access, so cloud-session comments take the ordinary path.
 
           # Only these authors' comments, reviews and review comments reach
           # Claude's context. A stranger's reply on one of the owner's own
