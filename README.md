@@ -31,6 +31,9 @@ with no framework and no runtime dependencies.
   every NOAA crest against today's flood stages, river flood warnings, the
   site's own daily readings, and, at Lake Houston and Cedar Bayou, TCEQ's
   water samples year by year.
+- **[Groundwater](https://crosbynews.com/water/groundwater)** — how far below
+  the ground the water stands in eleven wells USGS measures by hand beside the
+  Lake Houston dam and near Huffman, some since 1954, decade by decade.
 - **[Rain Totals](https://crosbynews.com/rain)** — how much rain has fallen,
   measured every 15 minutes at the USGS weather station on the Lake Houston dam
   since October 2024: the last 24 hours, the last 7 days, the month and year so

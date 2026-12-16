@@ -316,7 +316,7 @@ ${topbar("/water", lang)}
 ${cards}
   </div>
   <p class="safety">${T(lang, "In a flood emergency, call 911. Never drive or walk into floodwater. Each gauge's name links to its official page, and flood warnings are on the <a href=\"/alerts\">alerts page</a>.", "En una emergencia por inundación, llama al 911. Nunca manejes ni camines hacia el agua de una inundación. El nombre de cada medidor enlaza a su página oficial, y los avisos de inundación están en la <a href=\"/es/alerts\">página de alertas</a>.")}</p>
-  ${linkRow(lang, [{ path: "/rain", label: T(lang, "Rain totals", "Totales de lluvia") }, { path: "/radar", label: "Radar" }, { path: "/weather", label: T(lang, "Forecast", "Pronóstico") }])}
+  ${linkRow(lang, [{ path: "/rain", label: T(lang, "Rain totals", "Totales de lluvia") }, { path: "/radar", label: "Radar" }, { path: "/weather", label: T(lang, "Forecast", "Pronóstico") }, { path: "/water/groundwater", label: T(lang, "Groundwater", "Agua subterránea") }])}
 </main>
 ${footer({ page: "/water", lang, source: T(lang, `Water data from the NOAA/NWS <a href="https://water.noaa.gov">National Water Prediction Service</a>.`, `Datos de agua del <a href="https://water.noaa.gov">Servicio Nacional de Predicción de Agua</a> de NOAA/NWS.`) })}
 </body>
@@ -351,6 +351,8 @@ export function waterMarkdown(data, lang) {
     out.push(T(lang, "Water level data is not available right now.", "Los datos de nivel de agua no están disponibles en este momento."));
   }
   out.push(
+    `${T(lang, "Groundwater near Lake Houston", "Agua subterránea cerca de Lake Houston")}: ${canonicalFor("/water/groundwater", lang)}`,
+    "",
     "---",
     `${T(lang, "In a flood emergency call 911. Never drive into floodwater.", "En una emergencia por inundación llama al 911. Nunca conduzcas hacia el agua de inundación.")} ${T(lang, "Data from the NOAA/NWS National Water Prediction Service.", "Datos del Servicio Nacional de Predicción de Agua de NOAA/NWS.")} · [crosbynews.com](${canonicalFor("/", lang)})`
   );

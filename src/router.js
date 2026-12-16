@@ -39,6 +39,7 @@ import { loadCalendar, calendarHtml, calendarMarkdown, apiCalendar } from "./fea
 import { loadWater, waterHtml, waterMarkdown, apiWater } from "./features/water.js";
 import { loadGaugePage, gaugeHtml, gaugeMarkdown, gaugeLastmod } from "./features/gauge.js";
 import { loadHistory, historyHtml, historyMarkdown, historyLastmod } from "./features/history.js";
+import { loadGroundwater, groundwaterHtml, groundwaterMarkdown, groundwaterLastmod } from "./features/groundwater.js";
 import { loadRain, rainHtml, rainMarkdown, rainLastmod } from "./features/rain.js";
 import { loadFishing, fishingHtml, fishingMarkdown, apiFishing } from "./features/fishing.js";
 import { loadWaterSamples } from "./features/waterquality.js";
@@ -711,6 +712,15 @@ const PAGE_HANDLERS = {
     },
     html: (periods, lang) => burnbanHistoryHtml(periods, lang),
     md: (periods, lang) => burnbanHistoryMarkdown(periods, lang),
+  },
+  // Groundwater levels, from D1: a read failure is a 502, never wells shown
+  // with their record missing.
+  "/water/groundwater": {
+    source: "this site's groundwater record",
+    load: ({ env }) => loadGroundwater(env),
+    html: groundwaterHtml,
+    md: groundwaterMarkdown,
+    lastmod: groundwaterLastmod,
   },
   "/news": {
     source: "our news source",
