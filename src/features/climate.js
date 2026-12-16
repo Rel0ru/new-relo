@@ -1,5 +1,7 @@
 // Today in Houston's weather record: the normal high and low for today's date
-// and the record high and low with their years (issue #96, slice 1).
+// and the record high and low with their years (issue #96, slice 1), and this
+// month's rain at Houston Intercontinental against its own 1991-2020 normal for
+// the same days, shown on /rain beside the site's own gauge (slice 2).
 //
 // Source: ACIS, the Applied Climate Information System of NOAA's Regional
 // Climate Centers (data.rcc-acis.org), keyless. Station "IAHthr", NOAA's
@@ -66,6 +68,22 @@ export function parseClimate(date, normals, history) {
   };
 }
 
+// ACIS's daily rain and daily normal at the station from the 1st of the month
+// → { from, through, observed, normal, days }, over the days ACIS has data for
+// ("M" is missing; "T", a trace, counts as 0). Null when no day has data yet
+// (the 1st, or ACIS a day or two behind).
+export function parseMonthRain(date, answer) {
+  const month = date.slice(0, 7);
+  const rows = (answer?.data ?? []).filter((r) => String(r[0]).startsWith(month) && String(r[0]) < date);
+  const have = rows.filter((r) => r[1] === "T" || num(r[1]) != null);
+  if (!have.length) return null;
+  const through = have[have.length - 1][0];
+  const span = rows.filter((r) => r[0] <= through);
+  if (span.some((r) => !(r[1] === "T" || num(r[1]) != null) || num(r[2]) == null)) return null; // a gap inside the span: no honest total
+  const sum = (i) => Math.round(span.reduce((a, r) => a + (r[i] === "T" ? 0 : num(r[i])), 0) * 100) / 100;
+  return { from: `${month}-01`, through, observed: sum(1), normal: sum(2), days: span.length };
+}
+
 export async function fetchClimate(now = Date.now()) {
   const date = ctDateStr(now);
   const [y, md] = [Number(date.slice(0, 4)), date.slice(5)];
@@ -84,7 +102,18 @@ export async function fetchClimate(now = Date.now()) {
   const normals = await post({ sid: CLIMATE_STATION.sid, sdate: date, edate: date, elems: [{ name: "maxt", normal: "1" }, { name: "mint", normal: "1" }] });
   const step = leap ? [4, 0, 0] : [1, 0, 0];
   const history = await post({ sid: CLIMATE_STATION.sid, sdate: `1888-${md}`, edate: `${leap ? y - 4 : y - 1}-${md}`, elems: [{ name: "maxt", interval: step }, { name: "mint", interval: step }] });
-  return parseClimate(date, normals, history);
+  const climate = parseClimate(date, normals, history);
+  // Optional: a failure here leaves the month's rain out, not the record.
+  climate.monthRain = null;
+  if (md.slice(3) !== "01") {
+    try {
+      const rain = await post({ sid: CLIMATE_STATION.sid, sdate: `${date.slice(0, 8)}01`, edate: date, elems: [{ name: "pcpn" }, { name: "pcpn", normal: "1" }] });
+      climate.monthRain = parseMonthRain(date, rain);
+    } catch (e) {
+      console.error("ACIS month rain failed:", e && e.message);
+    }
+  }
+  return climate;
 }
 
 export async function loadClimate(env) {
@@ -153,4 +182,85 @@ export function climateMarkdown(data, lang) {
   if (!c) return [];
   const l = climateLines(c, lang);
   return [`## ${l.heading}`, "", `- ${l.normal}`, `- ${l.high}`, `- ${l.low}`, "", `_${l.note} ${T(lang, "Data: NOAA's Regional Climate Centers (ACIS).", "Datos: Centros Climáticos Regionales de NOAA (ACIS).")} ${ACIS_SITE}_`, ""];
+}
+
+// --- this month against normal, on /rain ------------------------------------
+
+// The month's rain is shown only in the month it describes.
+export const monthRainForNow = (data, now = Date.now()) => {
+  const m = data?.monthRain;
+  return m && m.from.slice(0, 7) === ctDateStr(now).slice(0, 7) ? m : null;
+};
+
+// The site's own gauge over the same days, from /rain's daily rows
+// ({ day, total, incomplete }). Null unless every day is recorded and complete:
+// a short total would read as a dry spell.
+export function crosbySameDays(m, daily) {
+  const byDay = new Map((daily ?? []).map((r) => [r.day, r]));
+  let total = 0;
+  for (let t = Date.parse(`${m.from}T12:00:00Z`); t <= Date.parse(`${m.through}T12:00:00Z`); t += 86400e3) {
+    const r = byDay.get(new Date(t).toISOString().slice(0, 10));
+    if (!r || r.incomplete) return null;
+    total += r.total;
+  }
+  return Math.round(total * 100) / 100;
+}
+
+const inches = (x) => `${x.toFixed(2)} in`;
+const monthName = (day, lang) => new Date(`${day}T18:00:00Z`).toLocaleDateString(lang === "es" ? "es-MX" : "en-US", { month: "long", timeZone: "America/Chicago" });
+
+export function monthRainLines(m, crosby, lang) {
+  const pct = m.normal > 0 ? Math.round((m.observed / m.normal) * 100) : null;
+  // Both ends fall in the same month: "from November 1 to 9", "del 1 al 9 de noviembre".
+  const [d1, d2] = [Number(m.from.slice(8)), Number(m.through.slice(8))];
+  const one = d1 === d2;
+  const span = one
+    ? T(lang, `on ${monthName(m.from, "en")} ${d1}`, `el ${d1} de ${monthName(m.from, "es")}`)
+    : T(lang, `from ${monthName(m.from, "en")} ${d1} to ${d2}`, `del ${d1} al ${d2} de ${monthName(m.from, "es")}`);
+  return {
+    heading: T(lang, "This month against Houston's normal", "Este mes frente a la normal de Houston"),
+    houston: T(
+      lang,
+      `Houston Intercontinental Airport measured ${inches(m.observed)} ${span}, against a 1991–2020 normal of ${inches(m.normal)} for ${one ? "that day" : "those days"}${pct != null ? ` (${pct}% of normal)` : ""}.`,
+      `El Aeropuerto Intercontinental de Houston midió ${inches(m.observed)} ${span}, frente a una normal de 1991–2020 de ${inches(m.normal)} para ${one ? "ese día" : "esos días"}${pct != null ? ` (${pct}% de lo normal)` : ""}.`,
+    ),
+    crosby:
+      crosby != null
+        ? T(lang, `This site's gauge at the Lake Houston dam measured ${inches(crosby)} over the same ${one ? "day" : "days"}.`, `El medidor de este sitio en la presa de Lake Houston midió ${inches(crosby)} ${one ? "ese mismo día" : "en los mismos días"}.`)
+        : T(lang, `This site's gauge at the Lake Houston dam is missing readings for ${one ? "that day" : "some of those days"}, so no total is given for it.`, `Al medidor de este sitio en la presa de Lake Houston le faltan lecturas de ${one ? "ese día" : "algunos de esos días"}, así que no se da su total.`),
+    note: T(
+      lang,
+      `Two stations: Houston's airport, ${CLIMATE_STATION.miles} miles from Crosby, and the Lake Houston dam, about 5 miles away. Rain can differ a lot over that distance; there is no 30-year normal for the dam gauge. NOAA's airport data runs a day or two behind.`,
+      `Dos estaciones: el aeropuerto de Houston, a ${CLIMATE_STATION.miles} millas de Crosby, y la presa de Lake Houston, a unas 5 millas. La lluvia puede variar mucho en esa distancia; el medidor de la presa no tiene una normal de 30 años. Los datos del aeropuerto de NOAA llegan con uno o dos días de retraso.`,
+    ),
+  };
+}
+
+export function monthRainHtml(data, daily, lang) {
+  const m = monthRainForNow(data);
+  if (!m) return "";
+  const l = monthRainLines(m, crosbySameDays(m, daily), lang);
+  return `<section class="card climate" aria-labelledby="month-normal-h">
+    <h2 id="month-normal-h">${esc(l.heading)}</h2>
+    <div data-nosnippet><p>${esc(l.houston)}</p>
+    <p>${esc(l.crosby)}</p></div>
+    <p class="note">${esc(l.note)} ${T(lang, `Data: NOAA's Regional Climate Centers (<a href="${ACIS_SITE}">ACIS</a>).`, `Datos: Centros Climáticos Regionales de NOAA (<a href="${ACIS_SITE}">ACIS</a>).`)}</p>
+  </section>`;
+}
+
+export function monthRainMarkdown(data, daily, lang) {
+  const m = monthRainForNow(data);
+  if (!m) return [];
+  const l = monthRainLines(m, crosbySameDays(m, daily), lang);
+  return [`## ${l.heading}`, "", l.houston, "", l.crosby, "", `_${l.note} ${ACIS_SITE}_`, ""];
+}
+
+// For MCP: today's normals and records, and the month against normal.
+export function climateApi(data, now = Date.now()) {
+  const c = climateForToday(data, now);
+  const m = monthRainForNow(data, now);
+  return {
+    houstonRecord: c ? { date: c.date, normalHighF: c.normal.high, normalLowF: c.normal.low, recordHighF: c.recordHigh.f, recordHighYears: c.recordHigh.years, recordLowF: c.recordLow.f, recordLowYears: c.recordLow.years, yearsOfRecord: c.yearsOfRecord, firstYear: c.firstYear, station: "NOAA threaded record for Houston (ACIS IAHthr): downtown from 1888, Intercontinental Airport since 1969, 18.6 miles from Crosby" } : null,
+    houstonMonthRain: m ? { from: m.from, through: m.through, inches: m.observed, normalInches: m.normal, station: "Houston Intercontinental Airport (ACIS IAHthr), 1991-2020 normals" } : null,
+  };
 }

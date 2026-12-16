@@ -17,6 +17,7 @@ import { SITE, TZ } from "../config.js";
 import { pageFor } from "../registry.js";
 import { rainDay } from "../record.js";
 import { fetchUsgsOgc } from "./fishing.js";
+import { monthRainHtml, monthRainMarkdown } from "./climate.js";
 
 export const RAIN_STATION = "08072000";
 // The station's primary precipitation series ("Weather Station"); a second,
@@ -277,6 +278,10 @@ ${JSONLD_SITE}
   .inc { color:var(--muted); font-size:0.8rem; }
   .notes { font-size:0.88rem; padding-left:1.2rem; }
   .notes li { margin:0.3rem 0; }
+  .climate { margin-top:1rem; background:var(--card); border-radius:12px; padding:0.8rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); }
+  .climate h2 { margin:0 0 0.4rem; }
+  .climate p { margin:0.3rem 0; }
+  .climate .note { font-size:0.85rem; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -297,6 +302,7 @@ ${tiles(d, lang).map((x) => `      <div><dt>${esc(x.label)}</dt><dd>${esc(x.valu
         : `<p class="none">${T(lang, "No readings recorded yet.", "Aún no hay lecturas registradas.")}</p>`
     }
   </section>
+  ${monthRainHtml(d.climate, d.daily, lang)}
 
   ${
     week.length
@@ -380,6 +386,7 @@ export function rainMarkdown(d, lang) {
     for (const r of d.totals.week.days) out.push(`- ${shortDay(r.day, lang)}: ${dayValue(r)}${dayFlag(r, lang) ? ` ${dayFlag(r, lang)}` : ""}`);
     out.push("");
   } else out.push(T(lang, "No readings recorded yet.", "Aún no hay lecturas registradas."), "");
+  out.push(...monthRainMarkdown(d.climate, d.daily, lang));
   const inc = (r) => (dayFlag(r, lang) ? ` ${dayFlag(r, lang)}` : "");
   if (d.years.length) {
     out.push(`## ${T(lang, "Rain by year", "Lluvia por año")}`, "", `| ${T(lang, "Year", "Año")} | ${T(lang, "Total", "Total")} | ${T(lang, "Rain days", "Días de lluvia")} | ${T(lang, "Days recorded", "Días registrados")} |`, "|---|---|---|---|");

@@ -658,7 +658,17 @@ const PAGE_HANDLERS = {
   // Computed from the record at request time; a D1 failure is a 502.
   "/history": { source: "the site's record", load: ({ env }) => loadHistory(env), html: historyHtml, md: historyMarkdown, lastmod: historyLastmod },
   // Measured rain, summed from D1 at request time; a D1 failure is a 502.
-  "/rain": { source: "the site's rain record", load: ({ env }) => loadRain(env), html: rainHtml, md: rainMarkdown, lastmod: rainLastmod },
+  "/rain": {
+    source: "the site's rain record",
+    // Houston's month against normal is optional: a failure drops its section.
+    load: async ({ env }) => {
+      const [d, climate] = await Promise.all([loadRain(env), loadClimate(env).catch(() => null)]);
+      return { ...d, climate };
+    },
+    html: rainHtml,
+    md: rainMarkdown,
+    lastmod: rainLastmod,
+  },
   "/water": { source: "NOAA's river gauges", load: ({ env }) => loadWater(env), html: waterHtml, md: waterMarkdown },
   // Live conditions first: TCEQ's water samples come from D1 and are read
   // failure-tolerant, so a D1 error drops only that section (like /burn-ban).

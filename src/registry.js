@@ -56,7 +56,7 @@ export const PAGES = [
     name: { en: "Weather", es: "Clima" },
     nav: { en: "Weather", es: "Clima", desktop: true },
     desc: { en: "The temperature now, when rain is expected, the next 12 hours, UV, air quality and pollen, and the 7-day forecast.", es: "La temperatura ahora, cuándo se espera lluvia, las próximas 12 horas, UV, calidad del aire y polen, y el pronóstico a 7 días." },
-    llms: "The Crosby, TX forecast from the National Weather Service: the temperature now with feels-like and the next high and low, every forecast period NWS words as rain, the next 12 hours, the day's UV peak, air quality and the pollen and mold count, and the 7-day forecast.",
+    llms: "The Crosby, TX forecast from the National Weather Service: the temperature now with feels-like and the next high and low, every forecast period NWS words as rain, the next 12 hours, the day's UV peak, air quality and the pollen and mold count, the 7-day forecast, and today's normals and records in Houston's weather record (NOAA, since 1888).",
     feeds: ["weather", "pollen", "climate"],
   },
   {
@@ -94,7 +94,7 @@ export const PAGES = [
     name: { en: "Rain Totals", es: "Totales de lluvia" },
     nav: { en: "Rain", es: "Lluvia", desktop: false },
     desc: { en: "How much rain has fallen near Crosby, TX: the last 24 hours, the last 7 days, this month and year, and totals by month since 2024.", es: "Cuánta lluvia ha caído cerca de Crosby, TX: las últimas 24 horas, los últimos 7 días, este mes y año, y totales por mes desde 2024." },
-    llms: "How much rain has fallen near Crosby, TX, measured every 15 minutes by the USGS weather station at the Lake Houston dam, about 5 miles west of town: the last 24 hours, the last 7 days day by day, the month and year so far, totals by year and month with rain days, and the wettest days since October 2024, with incomplete days marked.",
+    llms: "How much rain has fallen near Crosby, TX, measured every 15 minutes by the USGS weather station at the Lake Houston dam, about 5 miles west of town: the last 24 hours, the last 7 days day by day, the month and year so far, totals by year and month with rain days, and the wettest days since October 2024, with incomplete days marked; plus this month at Houston Intercontinental Airport against its 1991-2020 normal (NOAA), labelled as a different station.",
   },
   {
     path: "/water", section: "weather", maxAge: 300,

@@ -2,9 +2,30 @@
   "updated": "2026-11-10T06:00:10.000Z",
   "date": "2026-11-10",
   "station": "IAHthr",
-  "normal": { "high": 74.5, "low": 55.1 },
-  "recordHigh": { "f": 88, "years": [1986, 2005] },
-  "recordLow": { "f": 31, "years": [1957] },
+  "normal": {
+    "high": 74.5,
+    "low": 55.1
+  },
+  "recordHigh": {
+    "f": 88,
+    "years": [
+      1986,
+      2005
+    ]
+  },
+  "recordLow": {
+    "f": 31,
+    "years": [
+      1957
+    ]
+  },
   "yearsOfRecord": 134,
-  "firstYear": 1889
+  "firstYear": 1889,
+  "monthRain": {
+    "from": "2026-11-01",
+    "through": "2026-11-09",
+    "observed": 1.23,
+    "normal": 2.1,
+    "days": 9
+  }
 }

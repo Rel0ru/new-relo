@@ -5,6 +5,7 @@
 
 import { SITE } from "../config.js";
 import { loadRain, expectedReadings, RAIN_STATION, RAIN_STATION_URL } from "../features/rain.js";
+import { loadClimate, climateApi } from "../features/climate.js";
 
 const RECENT_DAYS = 7;
 const round2 = (x) => Math.round(x * 100) / 100;
@@ -33,7 +34,7 @@ export const RAIN_TOOLS = (annotations) => [
     name: "get_rainfall",
     title: "Measured rainfall",
     description:
-      "Rain measured by the USGS weather station at the Lake Houston dam, about 5 miles west of Crosby, TX, in 15-minute amounts: the last hour, the last 24 hours, the day so far, and the last 7 days. Each window ends at the latest reading (latestReading), not at the current time, so check latestReading before reading a window as recent. A window or day short of its readings is marked incomplete and its total may be low; a missing reading is not a dry spell. Amounts are inches. Readings are provisional USGS data. This is one station, and rain can differ a lot over a few miles. For the forecast use get_forecast; for flooding use get_river_levels.",
+      "Rain measured by the USGS weather station at the Lake Houston dam, about 5 miles west of Crosby, TX, in 15-minute amounts: the last hour, the last 24 hours, the day so far, and the last 7 days. Each window ends at the latest reading (latestReading), not at the current time, so check latestReading before reading a window as recent. A window or day short of its readings is marked incomplete and its total may be low; a missing reading is not a dry spell. Amounts are inches. Readings are provisional USGS data. This is one station, and rain can differ a lot over a few miles. Also returns `houstonMonthRain`: this month's rain at Houston Intercontinental Airport, 18.6 miles away, against its 1991-2020 normal for the same days (NOAA's Regional Climate Centers, a day or two behind); a different station, never merged with the dam's. For the forecast use get_forecast; for flooding use get_river_levels.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     outputSchema: {
       type: "object",
@@ -81,6 +82,11 @@ export const RAIN_TOOLS = (annotations) => [
         },
         notes: { type: "array", items: { type: "string" } },
         updated: { type: ["string", "null"] },
+        houstonMonthRain: {
+          type: ["object", "null"],
+          description: "This month at Houston Intercontinental Airport against its 1991-2020 normal for the same days. Null on the 1st, or when NOAA's data has a gap.",
+          properties: { from: { type: "string" }, through: { type: "string" }, inches: { type: "number" }, normalInches: { type: "number" }, station: { type: "string" } },
+        },
       },
       required: ["source", "station", "recentDays", "notes"],
     },
@@ -89,7 +95,8 @@ export const RAIN_TOOLS = (annotations) => [
 ];
 
 export async function runRainTool(env) {
-  const d = await loadRain(env);
+  const [d, climate] = await Promise.all([loadRain(env), loadClimate(env).catch(() => null)]);
+  const { houstonMonthRain } = climateApi(climate);
   const w = d.window;
   const windows = d.last
     ? {
@@ -120,7 +127,11 @@ export async function runRainTool(env) {
       "A rain day is a day with at least 0.01 in.",
     ],
     updated: d.last ? new Date(d.last).toISOString() : null,
+    houstonMonthRain,
   };
+  const houstonText = houstonMonthRain
+    ? `Houston Intercontinental Airport (a different station, 18.6 miles away): ${houstonMonthRain.inches.toFixed(2)} in from ${houstonMonthRain.from} to ${houstonMonthRain.through}, against a 1991-2020 normal of ${houstonMonthRain.normalInches.toFixed(2)} in for those days.`
+    : "";
   const text = d.last
     ? [
         `Rain at the Lake Houston dam (USGS station ${RAIN_STATION}), through the reading of ${ctStamp(d.last)}:`,
@@ -129,7 +140,8 @@ export async function runRainTool(env) {
         `${windows.todaySoFar.day} so far: ${windows.todaySoFar.inches === null ? "no readings" : `${windows.todaySoFar.inches.toFixed(2)} in`} (${windows.todaySoFar.readings} of ${windows.todaySoFar.expectedReadings} readings for the day).`,
         `Recent days, newest first: ${recentDays.map((r) => `${r.day} ${r.inches.toFixed(2)} in${r.complete ? "" : " (incomplete)"}`).join("; ") || "none"}.`,
         "Provisional USGS data. Full record: " + payload.page,
-      ].join("\n")
-    : "No rain readings have been recorded yet. Full record: " + payload.page;
+        houstonText,
+      ].filter(Boolean).join("\n")
+    : ["No rain readings have been recorded yet. Full record: " + payload.page, houstonText].filter(Boolean).join("\n");
   return { content: [{ type: "text", text }], structuredContent: payload };
 }

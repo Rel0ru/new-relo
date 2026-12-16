@@ -23,6 +23,7 @@ data, one station 5 miles off, incomplete marks).
 | Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Below about 400 px it wraps to a second line rather than scrolling, so the current tab stays on screen (`test-layout` pins it at 320 and 375 px). Not in the Markdown version | static |
 | Rain totals: last 24 hours, last 7 days, the month so far, the year so far, each marked "(incomplete)" when short of readings; under them the last hour and the latest reading's time | `data-nosnippet` |
 | The last 7 days: today and the six days before, one bar each, today "(so far)", a day with no readings "—" and "(no readings)" | `data-nosnippet` |
+| **This month against Houston's normal** (`monthRainHtml()` / `monthRainMarkdown()`, `src/features/climate.js`, #96): Houston Intercontinental Airport's rain from the 1st through the last day ACIS has, against its 1991–2020 normal for those days with the percent, then this site's dam gauge over the same days, or a line saying it is missing readings for some of them. A note names both stations and their distances, says the dam has no 30-year normal and that NOAA's airport data runs a day or two behind. Shown only in the month it describes; not shown on the 1st; a `climate` load failure drops only the section | the two figures `data-nosnippet` (a `div`), heading and note quotable |
 | Rain by year: total, rain days, days recorded / days in the year so far, incomplete days | quotable |
 | Rain by month: total, rain days (≥ 0.01 in), wettest day, days recorded / days in month, incomplete days | quotable |
 | Wettest days on record (top 10), with the heaviest 15 minutes | quotable |
@@ -82,6 +83,16 @@ data, one station 5 miles off, incomplete marks).
   loaded the record from 2024-10-30, one request per calendar quarter, using
   the same fetcher and `rainDay()` as the cron.
 
+- **Houston's month against normal** is not from D1: `loadClimate()` reads
+  the `climate` KV snapshot (`docs/pages/weather.md`), whose `monthRain` is a
+  third ACIS request once per Central date, `pcpn` and its 1991–2020 normal
+  from the 1st to the date at `IAHthr`. `parseMonthRain()` sums the days before
+  the date through the last day ACIS has, a trace ("T") as 0, and gives no
+  total when a day inside that span is missing ("M"). The dam's figure beside
+  it (`crosbySameDays()`) comes from the page's own 31 daily rows and is left
+  out unless every one of those days is recorded and complete. The two are
+  never summed or averaged.
+
 D1 failure → 502 naming "the site's rain record".
 
 ## MCP
@@ -91,7 +102,10 @@ returns the last hour, the last 24 hours, the day so far and the most recent
 seven days with readings, each with its reading count against the expected
 count, a `complete` flag and a provisional-reading count, plus
 `latestReading`. It reads `loadRain`'s `window` (unchanged by the page
-redesign) and computes its own `complete` flags.
+redesign) and computes its own `complete` flags. Since 1.12.0 it also returns
+`houstonMonthRain` (`{ from, through, inches, normalInches, station }` or
+null), the same comparison as the page, with a text line that names it a
+different station.
 
 ## Dates
 
@@ -116,4 +130,8 @@ wettest and 31-day rows; the day in progress counted complete when on track
 and incomplete when a reading is missing; both languages, Markdown, sitemap
 date, the links from `/weather` and `/water`; 502 on a D1 failure; the
 `get_rainfall` tool over the same readings. `test-record` covers the cron
-step.
+step. `scripts/test-climate.mjs` covers the Houston section: `parseMonthRain()`
+against ACIS's real December 1–16 answer (2.55 in against 1.86 through Dec 14,
+a trace counted as 0, a missing day giving no total), the dam's total over the
+same seeded days (0.75 in), no dam total when one reading is short, last
+month's numbers hidden, both languages, Markdown and `houstonMonthRain`.

@@ -126,14 +126,17 @@ or no response at all if it had no `id`.
 ## Tools
 
 Seventeen: `get_current_conditions`, `get_forecast` (optional `hours` 1–48, the
-full KV hourly supply, counted from the hour covering the clock), `get_alerts` (since 1.11.0 also
+full KV hourly supply, counted from the hour covering the clock; since 1.12.0
+also `houstonRecord`, today's normals and records in Houston's record, #96; its
+line closes the daily text and stays out of the hourly text), `get_alerts` (since 1.11.0 also
 the Storm Prediction Center's day 1-3 severe outlook at Crosby, `outlook`; #94), `get_tropical_outlook`, `get_pollen`,
 `get_burn_ban`, `get_air_quality`, `get_crosby_news`, `get_school_events`,
 `get_river_levels`, `get_traffic`, `get_fishing`, `get_emergency_contacts`,
 `get_radar`, and three that read the D1 record instead of KV:
 `get_flood_history` (`src/mcp/history-tools.js`, built on `loadGaugePage`),
 `get_warning_history` (built on `loadHistory`), and `get_rainfall`
-(`src/mcp/rain-tools.js`, built on `loadRain`), so each agrees with its page by
+(`src/mcp/rain-tools.js`, built on `loadRain`; since 1.12.0 also
+`houstonMonthRain` from the `climate` KV snapshot), so each agrees with its page by
 construction. `scripts/test-mcp-server.mjs` fails if any tool name is missing
 from llms.txt, the agent skill, `/developers` (both languages) or README.
 
