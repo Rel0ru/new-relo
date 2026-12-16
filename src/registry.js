@@ -145,8 +145,8 @@ export const PAGES = [
     name: { en: "Fishing Conditions", es: "Condiciones de pesca" },
     nav: { en: "Fishing", es: "Pesca", desktop: false },
     desc: { en: "Live water conditions for the waters people fish near Crosby.", es: "Condiciones del agua para las aguas donde se pesca cerca de Crosby." },
-    llms: "Live USGS water conditions (temperature, dissolved oxygen, pH, and turbidity) for the waters people fish near Crosby: Lake Houston, the San Jacinto River forks, the Trinity River, and nearby bayous.",
-    feeds: ["fishing"],
+    llms: "Live USGS water conditions (temperature, dissolved oxygen, pH, and turbidity) for the waters people fish near Crosby: Lake Houston, the San Jacinto River forks, the Trinity River, and nearby bayous; plus Galveston Bay's tide at Morgans Point (NOAA), the next highs and lows and the level now against the prediction.",
+    feeds: ["fishing", "tides"],
   },
   {
     path: "/tropics", section: "weather", maxAge: 900,
