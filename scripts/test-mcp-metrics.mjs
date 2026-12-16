@@ -640,6 +640,10 @@ console.log("\nlatency and client mix:\n");
 // 1 client (#334). Each block runs at one held instant in a bucket after any
 // used so far, which forces that roll every time, and reads back the shard and
 // the day of that instant.
+//
+// Keep these held blocks AFTER every block that records in real time: they
+// leave the module's lastWriteMs up to 15 minutes ahead of the real clock, and
+// a later real-time recording block would sleep that long in debouncedFlush().
 let lastHeld = 0;
 async function inNextBucket(fn) {
   const realNow = Date.now;
