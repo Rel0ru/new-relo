@@ -63,7 +63,11 @@ console.log("\nOpen outage, AirNow with no observations:");
   check("/air: the note is marked as live status", en.text.includes('<p class="outage" data-nosnippet>'), true);
   check("/es/air: the note in Spanish", es.text.includes(LIVE_ES), true);
   check("/air Markdown: the note", md.text.includes("Since Wednesday, Dec 2, 2026, TCEQ, the state agency that runs the Houston-area monitors"), true);
-  check("/air Markdown: the outage page's address", md.text.includes("https://www.tceq.texas.gov/agency/it-outage"), true);
+  check(
+    "/air Markdown: the whole note, with the outage page's address",
+    md.text.split("\n").find((l) => l.startsWith("Since ")),
+    "Since Wednesday, Dec 2, 2026, TCEQ, the state agency that runs the Houston-area monitors, has had an IT outage that it calls a cyber incident. TCEQ says the monitors are still collecting, but their readings are not reaching AirNow, so the number above is a model's estimate. TCEQ's page on the outage: https://www.tceq.texas.gov/agency/it-outage",
+  );
   check("/es/air Markdown: the note in Spanish", esMd.text.includes("Desde el miércoles, 2 de dic de 2026, la TCEQ"), true);
   check("/air: no past-outage list while it lasts", en.text.includes("Monitor outages"), false);
   check("/air: the description no longer claims monitors measured it", en.text.includes("measured by EPA/AirNow monitors"), false);
