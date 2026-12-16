@@ -261,7 +261,7 @@ export function waterHtml(data, lang) {
         </div>
         <div data-nosnippet>
         <p class="gauge-stage">${g.stage != null ? `${esc(g.stage)}<span class="u"> ft</span>` : "&ndash;"}${cfs != null ? ` <span class="gauge-flow">&middot; ${esc(cfs.toLocaleString(lang === "es" ? "es-MX" : "en-US"))} ${T(lang, "cfs", "pie³/s")}</span>` : ""}</p>
-        <p class="gauge-meta">${ctx ? `${esc(ctx)} &middot; ` : ""}${g.validTime ? `${T(lang, "as of", "a las")} ${timeTag(g.validTime, `${clockTime(g.validTime, lang)} CT`)}` : ""}</p>
+        <p class="gauge-meta">${[ctx ? esc(ctx) : "", g.validTime ? `${T(lang, "as of", "a las")} ${timeTag(g.validTime, `${clockTime(g.validTime, lang)} CT`)}` : ""].filter(Boolean).join(" &middot; ")}</p>
         </div>
         ${th ? `<p class="gauge-th">${th}</p>` : st.cls === "w-monitored" ? `<p class="gauge-th">${noStagesNote(lang)}</p>` : ""}
         ${page ? `<p class="gauge-more"><a href="${lang === "es" ? esPath(page) : page}">${T(lang, "Past floods at this gauge", "Inundaciones pasadas en este medidor")}</a></p>` : ""}
