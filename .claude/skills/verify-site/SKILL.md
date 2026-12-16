@@ -134,10 +134,20 @@ curl -s "$BASE$p" | wc -c    # content pages are >2KB; a bare error page is far 
 
 And confirm the edge adds nothing the Worker did not send. Since 2026-11-30
 the zone has Network Error Logging, Speed Brain and the three HTML rewriters
-off (`docs/ops/cloudflare-zone.md`), so these must print nothing:
+off, and since 2026-12-16 Page Shield (`docs/ops/cloudflare-zone.md`), so
+these must print nothing:
 
 ```bash
-curl -s -A "$UA" -D - -o /dev/null "$BASE/" | tr -d '\r' | grep -i -E '^(nel|report-to|speculation-rules):'
+curl -s -A "$UA" -D - -o /dev/null "$BASE/" | tr -d '\r' | grep -i -E '^(nel|report-to|speculation-rules|content-security-policy-report-only):'
+```
+
+Page Shield's header is sampled and Cloudflare may withhold it from
+automated traffic, so the grep above can miss it. Its setting is the check
+that counts (needs `CLOUDFLARE_ZONE_API_TOKEN`; expect `{"enabled":false}`):
+
+```bash
+curl -s -H "Authorization: Bearer $CLOUDFLARE_ZONE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/page_shield" | python3 -c "import sys,json; print({'enabled': json.load(sys.stdin)['result']['enabled']})"
 ```
 
 After any zone change, also compare one page's bytes for a browser and for

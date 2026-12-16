@@ -190,6 +190,31 @@ curl -s -A "$UA" -D - -o /dev/null https://crosbynews.com/ | grep -i -E '^(nel|r
 Turning any of them back on changes what a browser receives, so `/privacy`
 and this table change with it.
 
+### Off since 2026-12-16: Page Shield (client-side resource monitoring)
+
+The 2026-12-15 audit (`docs/audit/2026-12-15-full-site-audit.md`, SEC-8)
+found Page Shield, which Cloudflare now calls client-side security, turned
+on (its setting last changed 2026-05-30). It was turned off on 2026-12-16
+at 01:31 UTC with `PUT /zones/{zone}/page_shield` and `{"enabled": false}`,
+using the zone token.
+
+| What it did here | Why off |
+|---|---|
+| Added `content-security-policy-report-only: script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; report-uri https://csp-reporting.cloudflare.com/cdn-cgi/script_monitor/report?…` to a sample of HTML responses. Browsers then reported to Cloudflare, with the page URL, the service worker registration on `/`, `/weather` and `/alerts` (`worker-src`, since that `script-src` has no `'self'`) and the VAPID key request on `/alerts` (`connect-src 'none'`). The Worker's own CSP was unaffected. | Same reason as NEL: a report from the visitor's browser to Cloudflare that `/privacy` does not account for. The site loads no third-party script, so there was nothing for it to inventory. |
+
+Cloudflare samples the header and says it may leave it off requests it
+judges automated, so the bot User-Agent never received it: a `curl` cannot
+show it is gone. Read the setting instead, and turning it back on means
+changing `/privacy` first:
+
+```bash
+curl -s -H "Authorization: Bearer $CLOUDFLARE_ZONE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/page_shield" | jq -c '.result | {enabled}'   # {"enabled":false}
+```
+
+In a browser, Page Shield shows up as report-only CSP issues in DevTools'
+Issues panel on `/alerts`, on some loads and not others.
+
 ## HSTS is on; the preload list is deliberately not
 
 `max-age=63072000` with `includeSubDomains`, set at the zone edge *and* by the
