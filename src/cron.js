@@ -5,7 +5,7 @@
 // is written out-of-band by scripts/fetch-news.mjs.
 //
 // Cadences differ on purpose: weather/water/fishing/traffic every tick (they
-// move fast), tropics ~1h all year (NHC's off-season special outlooks and its
+// move fast), the SPC severe outlook ~30 min, tropics ~1h all year (NHC's off-season special outlooks and its
 // May 15 season start would sit unread under a daily throttle), pollen only on
 // weekdays until that day's count has posted and at most hourly (HHD publishes
 // one count per weekday — polling more often buys nothing, and on a day it
@@ -32,6 +32,7 @@ import { fetchRainReadings, RAIN_STATION } from "./features/rain.js";
 import { fetchWaterSamples } from "./features/waterquality.js";
 import { fetchFishing, FISHING_KV_KEY } from "./features/fishing.js";
 import { fetchTropics, tropicsDue, TROPICS_KV_KEY } from "./features/tropics.js";
+import { fetchSevereOutlook, severeDue, SEVERE_KV_KEY } from "./features/severe.js";
 import { fetchTraffic, TRAFFIC_KV_KEY } from "./features/traffic.js";
 import { fetchPollen, POLLEN_KV_KEY } from "./features/pollen.js";
 import { fetchBurnBan, fetchHcfmoLift, applyHcfmoLift, burnbanHistory, BURNBAN_KV_KEY } from "./features/burnban.js";
@@ -155,6 +156,19 @@ export async function scheduled(event, env, ctx) {
     } catch (e) {
       console.error("Cron tropics refresh failed:", e && e.stack);
       run.failed("tropics", e);
+    }
+    // Refresh the Storm Prediction Center's day 1-3 outlook for Crosby about
+    // every half hour (severeDue(), src/features/severe.js). It throws on a
+    // failed request or a shape it cannot read, so the last outlook survives.
+    try {
+      const cur = await env.WEATHER.get(SEVERE_KV_KEY, "json");
+      if (severeDue(cur)) {
+        await env.WEATHER.put(SEVERE_KV_KEY, JSON.stringify(await fetchSevereOutlook()));
+        run.ok("severe");
+      }
+    } catch (e) {
+      console.error("Cron severe outlook refresh failed:", e && e.stack);
+      run.failed("severe", e);
     }
     // Refresh Crosby-corridor traffic every tick (TranStar updates the feeds
     // about once a minute; incidents and high-water reports move fast).

@@ -190,6 +190,11 @@ jobs:
       # read nothing else. Pinned against real bulletins. Pure node.
       - name: Check tropical outlook parsing
         run: node scripts/test-two-parse.mjs
+      # The Storm Prediction Center's day 1-3 outlook read at Crosby's point,
+      # against SPC's real GeoJSON and hand-built polygons, on /alerts in both
+      # languages and in MCP get_alerts (#94). Pure node.
+      - name: Check severe storm outlook
+        run: node scripts/test-severe.mjs
       # The outlook is refreshed about hourly all year. A seasonal throttle made
       # the page's "checks again about every hour" false from December to May
       # and polled May 15-31 daily while NHC issued four outlooks a day. Also

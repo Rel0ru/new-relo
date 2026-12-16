@@ -31,6 +31,7 @@ import { sitemapPageHtml, sitemapPageMarkdown } from "./pages/sitemap.js";
 import { radarHtml, radarMarkdown } from "./features/radar.js";
 import { hourlyHtml, hourlyMarkdown } from "./features/hourly.js";
 import { alertsHtml, alertsMarkdown, alertsRss } from "./features/alerts.js";
+import { loadSevere } from "./features/severe.js";
 import { loadNews, isAdmin, newsHtml, newsMarkdown, newsRss, apiNews, NEWS_BLOCKLIST_KV_KEY } from "./features/news.js";
 import { loadCalendar, calendarHtml, calendarMarkdown, apiCalendar } from "./features/calendar.js";
 import { loadWater, waterHtml, waterMarkdown, apiWater } from "./features/water.js";
@@ -643,12 +644,13 @@ const PAGE_HANDLERS = {
   },
   "/alerts": {
     source: "the National Weather Service",
+    // The SPC outlook is optional: a failure drops its section, never the page.
     load: async ({ env }) => {
-      const [{ data }, burnban] = await Promise.all([loadWeather(env), loadBurnBan(env).catch(NO_BAN)]);
-      return { data, burnban };
+      const [{ data }, burnban, severe] = await Promise.all([loadWeather(env), loadBurnBan(env).catch(NO_BAN), loadSevere(env).catch(() => ({ updated: null, days: [] }))]);
+      return { data, burnban, severe };
     },
-    html: (d, lang) => alertsHtml(d.data, lang, d.burnban),
-    md: (d, lang) => alertsMarkdown(d.data, lang, d.burnban),
+    html: (d, lang) => alertsHtml(d.data, lang, d.burnban, d.severe),
+    md: (d, lang) => alertsMarkdown(d.data, lang, d.burnban, d.severe),
   },
   // Computed from the record at request time; a D1 failure is a 502.
   "/history": { source: "the site's record", load: ({ env }) => loadHistory(env), html: historyHtml, md: historyMarkdown, lastmod: historyLastmod },

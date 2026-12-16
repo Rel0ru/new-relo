@@ -28,6 +28,7 @@ import { llmsTxt, CROSBY_WEATHER_SKILL } from "../discovery.js";
 import { HISTORY_TOOLS, runHistoryTool } from "./history-tools.js";
 import { RAIN_TOOLS, runRainTool } from "./rain-tools.js";
 import { loadWeather } from "../features/weather.js";
+import { loadSevere, severeOutlookApi } from "../features/severe.js";
 import { loadWater, waterState, waterCatLabel, WATER_FLOOD_CATS, apiWater } from "../features/water.js";
 import { loadFishing, apiFishing } from "../features/fishing.js";
 import { loadTropics, tropicsStormLine, tropicsDisturbanceLine, tropicsWatchAreas, apiTropics, inRoutineOutlookSeason } from "../features/tropics.js";
@@ -56,7 +57,7 @@ export const MCP_SUPPORTED_VERSIONS = [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VER
 // Version moves in lockstep with `server.json`'s registry version on any
 // tool-set change — they drifted apart (1.2.0 vs 1.4.0) when `get_air_quality`
 // and `get_fishing` shipped without a bump, so both now carry the same number.
-export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.10.1", title: "Crosby, TX Weather" };
+export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.11.0", title: "Crosby, TX Weather" };
 // The official registry name (server.json `name`). serverInfo.name above is
 // the short name clients already see in initialize and stays as it is; the
 // discovery card carries both so a crawler can match the card to the listing.
@@ -168,7 +169,7 @@ export function mcpTools() {
     {
       name: "get_alerts",
       title: "Active alerts",
-      description: "Active NWS weather alerts for Crosby, TX, each with event, headline, severity and expiry. Call this first for anything happening now. Returns an empty list when none are active. For later periods use get_forecast; for river flooding, get_river_levels; for roads, get_traffic.",
+      description: "Active NWS weather alerts for Crosby, TX, each with event, headline, severity and expiry, plus the Storm Prediction Center's severe thunderstorm outlook at Crosby for the next three days (`outlook`: each period's category and its level on SPC's five-level scale, null when no thunderstorms are forecast). Call this first for anything happening now or whether severe storms are expected. Returns an empty alert list when none are active; the outlook is a forecast, not a warning. For later periods use get_forecast; for river flooding, get_river_levels; for roads, get_traffic.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
         type: "object",
@@ -178,6 +179,21 @@ export function mcpTools() {
           alerts: {
             type: "array",
             items: { type: "object", properties: { event: { type: "string" }, headline: { type: "string" }, severity: { type: "string" }, expires: { type: "string" } } },
+          },
+          outlook: {
+            type: "array",
+            description: "SPC convective outlook periods that have not ended, day 1 first. Empty when the outlook could not be read.",
+            items: {
+              type: "object",
+              properties: {
+                day: { type: "integer" },
+                validFrom: { type: "string" },
+                validTo: { type: "string" },
+                category: { type: ["string", "null"] },
+                label: { type: "string" },
+                level: { type: ["integer", "null"] },
+              },
+            },
           },
         },
         required: ["location", "count", "alerts"],
@@ -1393,10 +1409,14 @@ async function runTool(name, args, env) {
   }
   if (name === "get_alerts") {
     const alerts = data.alerts ?? [];
-    const text = alerts.length
+    const outlook = severeOutlookApi(await loadSevere(env).catch(() => ({ days: [] })));
+    const alertText = alerts.length
       ? alerts.map((a) => `${a.event}${a.headline ? ` — ${a.headline}` : ""}${a.expires ? ` (until ${fullTime(a.expires)} CT)` : ""}`).join("\n")
       : "No active weather alerts for Crosby, TX.";
-    return { content: [{ type: "text", text }], structuredContent: { location: data.place, count: alerts.length, alerts } };
+    const outlookText = outlook.length
+      ? `Storm Prediction Center severe outlook for Crosby (a forecast, not a warning): ${outlook.map((o) => `${fullTime(o.validFrom)} to ${fullTime(o.validTo)} CT: ${o.label}`).join("; ")}.`
+      : "The Storm Prediction Center's severe outlook is not available right now.";
+    return { content: [{ type: "text", text: `${alertText}\n${outlookText}` }], structuredContent: { location: data.place, count: alerts.length, alerts, outlook } };
   }
   const err = new Error(`Unknown tool: ${name}`);
   err.code = -32602;

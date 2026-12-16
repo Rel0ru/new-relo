@@ -11,6 +11,7 @@ import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, weatherTabs, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { PUSH_CLIENT_SCRIPT } from "../assets/client-scripts.js";
+import { severeOutlookHtml, severeOutlookMarkdown } from "./severe.js";
 
 // Stable URL for active NWS alerts in Crosby. When nothing is active (the usual
 // case) it stays substantial with an evergreen guide to the alert types common
@@ -113,7 +114,7 @@ export const ALERT_BANNER_CSS = `
   .ab-link { margin:0.45rem 0 0; font-size:0.88rem; font-weight:700; }
 `;
 
-export function alertsHtml(data, lang, burnban) {
+export function alertsHtml(data, lang, burnban, severe) {
   const alerts = data.alerts ?? [];
   // The page's dominant message is the current status: a big reassuring green
   // panel when all-clear, or the active alerts when there are any. Alert event
@@ -198,6 +199,14 @@ ${JSONLD_SITE}
   .ref-line { margin:0.25rem 0; font-size:0.85rem; }
   .ref-label { display:inline-block; min-width:3.1rem; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:var(--link); }
   .intro { color:var(--muted); margin:0.6rem 0 0; }
+  .outlook { margin-top:1rem; background:var(--card); border-radius:12px; padding:0.9rem 1.1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); }
+  .outlook h2 { margin:0 0 0.5rem; font-size:1.1rem; }
+  .ol-days { list-style:none; margin:0; padding:0; }
+  .ol-days li { padding:0.45rem 0; border-bottom:1px solid var(--line); }
+  .ol-days li:last-child { border-bottom:none; }
+  .ol-when { display:block; font-size:0.85rem; color:var(--muted); }
+  .ol-mean { display:block; font-size:0.9rem; }
+  .ol-note { margin:0.6rem 0 0; font-size:0.85rem; color:var(--muted); }
   .push-optin { margin-top:1rem; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0.9rem 1.1rem; }
   .push-optin .push-desc { margin:0 0 0.6rem; font-size:0.95rem; }
   .push-btn { font:inherit; font-weight:700; color:#fff; background:var(--btn); border:none; border-radius:8px; padding:0.55rem 1rem; cursor:pointer; }
@@ -215,6 +224,7 @@ ${topbar("/alerts", lang)}
   <p><strong>${T(lang, "In an emergency, call 911.", "En una emergencia, llama al 911.")}</strong> ${T(lang, `The official source for these alerts is <a href="https://www.weather.gov/hgx/">NWS Houston/Galveston</a>.`, `La fuente oficial de estas alertas es <a href="https://www.weather.gov/hgx/">NWS Houston/Galveston</a>.`)}</p>
   ${linkRow(lang, [{ path: "/emergency", label: T(lang, "Emergency numbers", "Números de emergencia") }, { path: "/history", label: T(lang, "Past warnings", "Avisos anteriores") }, { path: "/radar", label: "Radar" }, { path: "/weather", label: T(lang, "Forecast", "Pronóstico") }])}
   ${burnban?.status === "Yes" ? `<p>${T(lang, "A burn ban is in effect for Harris County.", "Hay una prohibición de quemas vigente en el condado de Harris.")} <a href="${lang === "es" ? "/es/burn-ban" : "/burn-ban"}">${T(lang, "What the ban covers", "Qué abarca la prohibición")}</a></p>` : ""}
+  ${severe ? severeOutlookHtml(severe, lang) : ""}
 
   <section class="push-optin" id="push-optin" hidden aria-label="${T(lang, "Severe weather alerts on this device", "Alertas de clima severo en este dispositivo")}"
     data-sub="${T(lang, "Turn on severe alerts", "Activar alertas severas")}"
@@ -241,7 +251,7 @@ ${footer({ page: "/alerts", lang, source: T(lang, `Data from the U.S. National W
 </html>`;
 }
 
-export function alertsMarkdown(data, lang, burnban) {
+export function alertsMarkdown(data, lang, burnban, severe) {
   const alerts = data.alerts ?? [];
   const out = [`# ${T(lang, "Crosby, TX Weather Alerts", "Alertas meteorológicas de Crosby, TX")}`, "", `_${T(lang, `Active NWS alerts for Crosby, Texas. Updated ${fullTime(data.updated)} CT.`, `Alertas activas del NWS para Crosby, Texas. Actualizado ${fullTime(data.updated, lang)} CT.`)}_`, ""];
   if (burnban?.status === "Yes") {
@@ -259,6 +269,7 @@ export function alertsMarkdown(data, lang, burnban) {
   } else {
     out.push(T(lang, "None right now.", "Ninguna en este momento."), "");
   }
+  if (severe) out.push(...severeOutlookMarkdown(severe, lang));
   out.push(T(lang, "## Severe-weather guide (Texas Gulf Coast)", "## Guía de clima severo (costa del Golfo de Texas)"), "");
   for (const g of lang === "es" ? ALERT_GUIDE_ES : ALERT_GUIDE) {
     out.push(`### ${g.event}`, `- **${T(lang, "Means:", "Significa:")}** ${g.what}`, `- **${T(lang, "Do:", "Qué hacer:")}** ${g.do}`, "");
