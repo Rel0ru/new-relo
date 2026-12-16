@@ -32,8 +32,8 @@ record (issue #281).
   USGS publishes each reading three times (also as altitudes `62610` NGVD
   1929 and `62611` NAVD 1988); only `72019` is kept.
 - **Static only:** a reading is kept only when its qualifier is exactly
-  `["Static"]`. On 2026-12-16 USGS marked 90 readings across the wells
-  `["Above", "Pumping"]` and 3 with no qualifier; all are left out.
+  `["Static"]`. On 2026-12-16 USGS marked 91 readings across the wells
+  `["Above", "Pumping"]` and 3 with no qualifier, 94 of 3,557; all are left out.
 - **Reviewed vs provisional:** the span, latest reading and decade tables use
   `approval = 'Approved'` only. Provisional readings are listed apart: at
   LJ-65-07-902 they run 83.80 and 83.85 ft (2024), then 30.63 ft and lower
