@@ -117,7 +117,7 @@ export async function loadGaugePage(env, lid, { samples = false } = {}) {
     rows(env.DB, "SELECT impacts FROM gauge_meta WHERE lid = ?", lid),
     rows(env.DB, "SELECT year, etn, issued, expires FROM nws_events WHERE scope = 'gauge' AND nwsli = ? ORDER BY issued DESC", lid),
     rows(env.DB, "SELECT MIN(issued) AS first FROM nws_events WHERE scope = 'gauge'"),
-    rows(env.DB, "SELECT day, max_stage, max_at, min_stage, max_rank, readings FROM gauge_daily WHERE lid = ? ORDER BY day DESC LIMIT ?", lid, DAILY_ROWS),
+    rows(env.DB, "SELECT day, max_stage, max_at, min_stage, max_rank, readings, last_stage, last_at FROM gauge_daily WHERE lid = ? ORDER BY day DESC LIMIT ?", lid, DAILY_ROWS),
     rows(env.DB, "SELECT COUNT(*) AS days, MIN(day) AS since FROM gauge_daily WHERE lid = ?", lid),
     rows(env.DB, "SELECT day, flow FROM gauge_peaks WHERE lid = ? AND flow IS NOT NULL", lid),
     stations.length ? loadWaterSamples(env, stations) : null,
@@ -283,6 +283,13 @@ function rankText(rank, hasStages, lang) {
 
 const cfs = (v, lang) => (typeof v === "number" ? v.toLocaleString(loc(lang)) : "—");
 const warningId = (w, lang) => T(lang, `No. ${w.etn} of ${w.year}`, `Núm. ${w.etn} de ${w.year}`);
+
+// The newest reading in the site's own daily record, for when the gauge has
+// no current one: the last reading of the latest recorded day.
+const lastRecorded = (d) => {
+  const r = d.daily?.[0];
+  return r && typeof r.last_stage === "number" && r.last_at ? { stage: r.last_stage, at: r.last_at } : null;
+};
 
 // --- HTML ---------------------------------------------------------------------
 
@@ -485,7 +492,14 @@ ${topbar(d.page, lang)}
     </div>
     <div data-nosnippet>
     <p class="now-stage">${g && g.stage != null ? `${esc(ft(g.stage))}<span class="u"> ft</span>` : "&ndash;"}</p>
-    <p class="now-meta">${ctx ? `${esc(ctx)} &middot; ` : ""}${g?.validTime ? `${T(lang, "reading of", "lectura de")} ${dateStamp(g.validTime, lang)}` : T(lang, "Current reading unavailable.", "Lectura actual no disponible.")}</p>
+    <p class="now-meta">${[
+      ctx ? esc(ctx) : "",
+      g?.validTime
+        ? `${T(lang, "reading of", "lectura de")} ${dateStamp(g.validTime, lang)}`
+        : g?.stage == null && lastRecorded(d)
+          ? `${T(lang, "Last reading this site recorded:", "Última lectura que registró este sitio:")} ${esc(ft(lastRecorded(d).stage))} ft, ${dateStamp(lastRecorded(d).at, lang)}.`
+          : ctx ? "" : T(lang, "Current reading unavailable.", "Lectura actual no disponible."),
+    ].filter(Boolean).join(" &middot; ")}</p>
     </div>
     <p class="stages">${esc(stagesText(d, lang))}</p>
   </section>
@@ -521,6 +535,9 @@ export function gaugeMarkdown(d, lang) {
   if (g && g.stage != null) {
     const ctx = waterContext(g, lang);
     out.push(`- **${waterState(g, lang).label}** — ${ft(g.stage)} ft${ctx ? ` (${ctx})` : ""}${g.validTime ? `, ${T(lang, "reading of", "lectura de")} ${fmt(g.validTime, { dateStyle: "medium", timeStyle: "short" }, lang)} CT` : ""}`);
+  } else if (lastRecorded(d)) {
+    const l = lastRecorded(d);
+    out.push(`- ${T(lang, "Reading not available right now. Last reading this site recorded:", "Lectura no disponible en este momento. Última lectura que registró este sitio:")} ${ft(l.stage)} ft, ${fmt(l.at, { dateStyle: "medium", timeStyle: "short" }, lang)} CT.`);
   } else {
     out.push(`- ${T(lang, "Current reading unavailable.", "Lectura actual no disponible.")}`);
   }

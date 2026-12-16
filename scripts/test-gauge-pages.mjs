@@ -259,6 +259,41 @@ const get = async (path, accept = "text/html") => {
   has((await get("/water/luce-bayou-huffman")).main, "Annual peaks at a gauge that no longer reports", "luce keeps its retired wording");
 }
 
+// --- a gauge with no current reading (GMKT2 from 2026-12-15) ---
+// NWPS answers stage -999 and validTime "0001-01-01T00:00:00Z" with
+// floodCategory "obs_not_current" (its real answer, 2026-12-16). That time is
+// "no time": before the fix the page printed "reading of Dec 31, 1".
+{
+  const W = await import(new URL("../src/features/water.js", import.meta.url).href);
+  ok([W.waterTime("0001-01-01T00:00:00Z"), W.waterTime("2026-12-15T08:00:00Z"), W.waterTime(null), W.waterTime("soon")].join("|") === "|2026-12-15T08:00:00Z||", "waterTime: the placeholder, no time and junk are null; a real time passes");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    const lid = String(u).split("/").pop();
+    const observed = lid === "GMKT2" ? { primary: -999, primaryUnit: "", secondary: -999, secondaryUnit: "", floodCategory: "obs_not_current", validTime: "0001-01-01T00:00:00Z" } : { primary: 10, primaryUnit: "ft", secondary: -999, floodCategory: "no_flooding", validTime: "2026-12-16T17:30:00Z" };
+    return new Response(JSON.stringify({ name: lid, usgsId: "0", status: { observed }, flood: { categories: {}, crests: { historic: [] }, impacts: [] } }), { headers: { "content-type": "application/json" } });
+  };
+  const goose = (await W.fetchWaterFull()).snapshot.gauges.find((g) => g.lid === "GMKT2");
+  globalThis.fetch = realFetch;
+  ok(goose.stage === null && goose.validTime === null && goose.category === "obs_not_current", `the snapshot stores no time and no stage for an "obs_not_current" gauge (got ${JSON.stringify([goose.stage, goose.validTime, goose.category])})`);
+
+  const h2 = await createHarness({ mutate: (v) => { Object.assign(v.water.gauges.find((g) => g.lid === "GMKT2"), { stage: null, category: "obs_not_current", validTime: null }); } });
+  h2.env.DB.raw.exec(`INSERT INTO gauge_daily (lid, day, max_stage, max_at, min_stage, last_stage, last_at, max_flow, max_rank, readings) VALUES
+    ('GMKT2', '2026-11-09', 15.4, '2026-11-09T12:00:00.000Z', 15.3, 15.31, '2026-11-10T05:45:00.000Z', NULL, 0, 70),
+    ('GMKT2', '2026-11-10', 15.36, '2026-11-10T09:00:00.000Z', 15.33, 15.35, '2026-11-10T18:00:00.000Z', NULL, 0, 41);`);
+  const page = await (await h2.get("/water/goose-creek-mcnair", { headers: { accept: "text/html" } })).text();
+  ok(page.includes('Reading not available right now &middot; Last reading this site recorded: 15.35 ft, <time datetime="2026-11-10T18:00:00.000Z">'), "goose, no current reading: the last reading the site recorded, with its time");
+  ok(!page.includes("0001") && !page.includes("Dec 31, 1,"), "goose: no placeholder date anywhere");
+  const es = await (await h2.get("/es/water/goose-creek-mcnair", { headers: { accept: "text/html" } })).text();
+  ok(es.includes("Última lectura que registró este sitio: 15.35 ft,"), "goose: Spanish last reading");
+  const md = await (await h2.get("/water/goose-creek-mcnair", { headers: { accept: "text/markdown" } })).text();
+  ok(md.includes("- Reading not available right now. Last reading this site recorded: 15.35 ft, Nov 10, 2026"), "goose: Markdown last reading");
+  const water = await (await h2.get("/water", { headers: { accept: "text/html" } })).text();
+  const card = water.slice(water.indexOf("Goose Creek near McNair"), water.indexOf("Goose Creek near McNair") + 900);
+  ok(card.includes("Reading not available right now") && !card.includes("as of"), "/water: no time on a card with no reading");
+  const plain = await createHarness({ mutate: (v) => { Object.assign(v.water.gauges.find((g) => g.lid === "GMKT2"), { stage: null, category: "obs_not_current", validTime: null }); } });
+  ok((await (await plain.get("/water/goose-creek-mcnair", { headers: { accept: "text/html" } })).text()).match(/<p class="now-meta">([^<]*)<\/p>/)?.[1] === "Reading not available right now", "goose: with nothing recorded either, it says so once");
+}
+
 // --- the MCP tool reads the same record ---
 {
   const r = await h.get("/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_flood_history", arguments: {} } }) });
