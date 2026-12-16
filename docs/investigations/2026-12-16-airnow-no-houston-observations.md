@@ -1,15 +1,18 @@
 # AirNow has no Houston-area observations — 2026-12-16
 
-Why `/air` has shown Open-Meteo's modeled index since 2026-12-01, and why
-`/api/health` now reports `air: ok: false` (2026-12-15 audit, DATA-8). Dated;
+Why `/air` showed Open-Meteo's modeled index on 2026-12-16, and why
+`/api/health` reports `air: ok: false` (2026-12-15 audit, DATA-8). Dated;
 not edited after the fact.
 
 ## Finding
 
-**AirNow publishes no current observations for Houston-Galveston-Brazoria.**
-The cause is upstream of AirNow's API, not the site's code or its key. Nothing
-on the site's side can fix it. The modeled fallback is working as designed,
-and the health row now says so.
+**At 03:08–03:12 UTC on 2026-12-16, AirNow had no current observations for
+Houston-Galveston-Brazoria.** The cause was upstream of AirNow's API, not the
+site's code or its key, and nothing on the site's side could fix it. The
+modeled fallback worked as designed, and the health row said so. This is one
+snapshot. D1 says the fallback set at least one reading's daily maximum on
+every day since 2026-12-01, which is consistent with it but does not prove that
+AirNow had nothing all day on each of those days.
 
 ## Evidence
 
@@ -29,10 +32,12 @@ All times UTC, 2026-12-16.
     the requested latitude/longitude: No observations were found for all
     monitors within 50 miles."}]}` (the ZIP form says "zip code"). Two of the
     nine calls timed out at 10 s and one answered 502.
-  - The retired `/aq/observation/latLong/current/` and
-    `/aq/observation/zipCode/current/`: HTTP 410, "This web service has been
-    retired as of October 1, 2026". So the key is accepted, and the site
-    already uses the replacement.
+  - The key is accepted. `ziplatlong` answered the Worker's key with a 200 and
+    a "no observations" message, where the audit's dummy key got 401 "Invalid
+    API key". The retired `/aq/observation/latLong/current/` and
+    `/aq/observation/zipCode/current/` answered 410, "This web service has
+    been retired as of October 1, 2026"; the site already uses the
+    replacement.
   - `/aq/data/`, ozone and PM2.5, bounding box `-95.25,29.68,-94.95,29.90`,
     the last three hours: HTTP 200, zero rows.
 - **03:12, AirNow's public reporting-area file**
@@ -42,16 +47,17 @@ All times UTC, 2026-12-16.
   Worth, San Antonio, Corpus Christi and El Paso look the same. Austin,
   Amarillo and Big Bend do have observed rows (21:00 CST).
 - **D1 `aqi_daily.measured`** has been 0 on every day since 2026-12-01
-  (audit). The AQI code has not changed since #292 (2026-11-16), and AirNow
-  answered through 2026-11-30.
+  (audit): the fallback set the day's maximum at least once each day. The AQI
+  code has not changed since #292 (2026-11-16), and AirNow answered through
+  2026-11-30.
 
 ## What it means for the site
 
 - `/air`, `/`, `/weather` and MCP `get_air_quality` label the number
   "modeled" and name Open-Meteo, which is true. The "nearest monitor" card
   stays hidden while `/aq/data/` has no Channelview row.
-- `/api/health` `air` reads `ok: false` with AirNow's reason for as long as
-  this lasts. It returns to `ok: true` on the first tick AirNow answers with
+- `/api/health` `air` reads `ok: false` with AirNow's reason whenever a tick
+  finds no observations. It returns to `ok: true` on the first tick AirNow answers with
   observations. No change on the site's side is needed then.
 - Not tried: contacting AirNow (`dmc@airnowtech.org`) or TCEQ. That is the
   owner's call. AirNow's home page lists only a maintenance window on
