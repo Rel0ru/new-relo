@@ -212,6 +212,7 @@ eq(await one("SELECT scope, nwsli FROM nws_events WHERE etn = 110"), { scope: "g
 const cronH = await createHarness();
 const { scheduled } = await import(pathToFileURL(join(SRC, "cron.js")).href);
 const fx = await (await import("./lib/harness.mjs")).loadFixtures();
+const gwCalls = [];
 const nwps = (lid) => ({ name: `Gauge ${lid}`, usgsId: "0", status: { observed: { primary: 12.5, primaryUnit: "ft", secondary: 1.2, floodCategory: "no_flooding", validTime: new Date(Date.now() - 600000).toISOString() } },
   flood: { categories: { action: { stage: 50 } }, crests: { historic: [{ occurredTime: "2017-08-28T07:15:00Z", stage: 58.99, flow: 100 }] }, impacts: [{ stage: 50, statement: "Lowland flooding." }] } });
 globalThis.fetch = async (u) => {
@@ -227,6 +228,12 @@ globalThis.fetch = async (u) => {
     { properties: { parameter_code: "00065", value: "59.06", time: "2017-08-28", water_year: 2017 } },
     { properties: { parameter_code: "00060", value: "1200", time: "1973-06", water_year: 1973 } },
   ] }));
+  if (url.includes("api.waterdata.usgs.gov/ogcapi/v0/collections/field-measurements/items")) {
+    gwCalls.push(new URL(url));
+    const site = new URL(url).searchParams.get("monitoring_location_id");
+    const p = { monitoring_location_id: site, parameter_code: "72019", time: "2026-10-26T14:15:00+00:00", year: 2026, month: 10, day: 26, value: "30.51", unit_of_measure: "ft", approval_status: "Provisional" };
+    return new Response(JSON.stringify({ features: [{ properties: { ...p, qualifier: ["Static"] } }, { properties: { ...p, time: "2026-10-27T14:15:00+00:00", day: 27, value: "60", qualifier: ["Above", "Pumping"] } }] }));
+  }
   if (url.startsWith("https://www.waterqualitydata.us/data/Result/search?")) return new Response(
     "MonitoringLocationIdentifier,ActivityIdentifier,ActivityStartDate,CharacteristicName,ResultMeasureValue,ResultMeasure/MeasureUnitCode,ResultSampleFractionText,ResultCommentText,ProjectIdentifier\n" +
     "TCEQMAIN-11212,TCEQMAIN-1,2026-05-13,Escherichia coli,59,None,,TCEQ Unit: MPN/100ml.,1949\n",
@@ -251,6 +258,7 @@ await R.recordUsgsPeaks(cronH.env, peaksBefore[0].lid, peaksBefore[0].usgs_id, [
 eq((await cdb.prepare("SELECT * FROM gauge_peaks ORDER BY lid").all()).results, peaksBefore, "replaying a peak changes nothing");
 eq(await cdb.prepare("SELECT inches FROM rain_readings").first("inches"), 0.12, "the cron files the latest rain readings");
 eq(await cdb.prepare("SELECT station, day, measure, value, unit FROM water_samples").first(), { station: "TCEQMAIN-11212", day: "2026-05-13", measure: "ecoli", value: 59, unit: "MPN/100mL" }, "the cron loads TCEQ's water samples while the table is empty");
+eq([gwCalls.length, gwCalls.filter((u) => u.searchParams.get("datetime")).length, await cdb.prepare("SELECT COUNT(*) AS c FROM groundwater_levels").first("c")], [11, 0, 11], "while the groundwater table is empty the cron reads every well's whole record, one static reading each here");
 eq(cronH.kv.store.has("indexnow_state"), false, "the cron no longer writes IndexNow state");
 
 cdb.batch = async () => { throw new Error("D1 is down"); };

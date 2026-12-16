@@ -141,6 +141,12 @@ export const PAGES = [
     llms: "Luce Bayou near Huffman (NWS gauge HFFT2): the highest flow of each year from 1985 to 2021 at a USGS gauge on the bayou that no longer reports (site 08071280, a different spot and datum, never compared with today's stages), river flood warnings for the gauge, the site's daily readings, the current level, and TCEQ water samples, including two sites TCEQ sampled from 1984 to 2004.",
   },
   {
+    path: "/water/groundwater", section: "weather", maxAge: 3600,
+    name: { en: "Groundwater near Lake Houston", es: "Agua subterránea cerca de Lake Houston" },
+    desc: { en: "How far below the ground the water stands in wells USGS measures by hand near Lake Houston, some since 1954.", es: "A qué profundidad está el agua en pozos que el USGS mide a mano cerca de Lake Houston, algunos desde 1954." },
+    llms: "Depth to groundwater in eleven wells the U.S. Geological Survey measures by hand beside the Lake Houston dam and near Huffman (196 to 2,592 ft deep, in the Chicot, Evangeline and Jasper aquifers), some since 1954: each well's latest static reading and its shallowest and deepest level by decade, each well its own record.",
+  },
+  {
     path: "/fishing", section: "weather", maxAge: 300,
     name: { en: "Fishing Conditions", es: "Condiciones de pesca" },
     nav: { en: "Fishing", es: "Pesca", desktop: false },

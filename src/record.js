@@ -324,6 +324,25 @@ export async function recordUsgsPeaks(env, lid, usgsId, peaks, nowIso = new Date
   return stmts.length;
 }
 
+// Depth to groundwater in the wells on /water/groundwater
+// (src/features/groundwater.js). Upserted, writing only a new or revised row,
+// so the daily re-read of the last 400 days costs reads, not writes.
+export async function recordGroundwater(env, levels, nowIso = new Date().toISOString()) {
+  if (!env?.DB || !Array.isArray(levels) || !levels.length) return 0;
+  const stmt = env.DB.prepare(
+    `INSERT INTO groundwater_levels (site, time, day, depth_ft, approval, recorded) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (site, time) DO UPDATE SET day = excluded.day, depth_ft = excluded.depth_ft, approval = excluded.approval
+     WHERE day IS NOT excluded.day OR depth_ft IS NOT excluded.depth_ft OR approval IS NOT excluded.approval`,
+  );
+  await env.DB.batch(levels.map((r) => stmt.bind(r.site, r.time, r.day, r.depthFt, r.approval ?? null, nowIso)));
+  return levels.length;
+}
+
+export async function hasGroundwater(env) {
+  if (!env?.DB) return true;
+  return !!(await env.DB.prepare("SELECT 1 AS x FROM groundwater_levels LIMIT 1").first());
+}
+
 // Rain readings from the Lake Houston dam station (src/features/rain.js).
 // Upserted, so a re-read picks up USGS's revisions and approval changes.
 export async function recordRain(env, station, readings) {

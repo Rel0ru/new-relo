@@ -60,6 +60,10 @@ paths:
   coliform is a measure of its own, never merged with E. coli. USGS lake
   oxygen measured at several depths keeps only the reading nearest the
   surface (`nearSurface()`), so a bottom reading never forms a range with it.
+- Groundwater (`groundwater_levels`) keeps only USGS's depth below land
+  surface (`72019`), only static readings, each well its own record, never
+  combined. Reviewed and provisional readings are shown apart, and a negative
+  depth is shown as "above ground".
 - River flood warnings are filed live from NWS's own flood products: the
   hydrologic VTEC line names the gauge's NWS LID, which the alert API does
   not carry. Before 2026-11-12 they come from the IEM archive.

@@ -31,6 +31,7 @@ import { fetchCalendar, calendarDue, CALENDAR_KV_KEY } from "./features/calendar
 import { fetchWaterFull, fetchUsgsPeaks, WATER_KV_KEY, WATER_GAUGES } from "./features/water.js";
 import { fetchRainReadings, RAIN_STATION } from "./features/rain.js";
 import { fetchWaterSamples } from "./features/waterquality.js";
+import { fetchGroundwater, GW_WELL_IDS } from "./features/groundwater.js";
 import { fetchFishing, FISHING_KV_KEY } from "./features/fishing.js";
 import { fetchTropics, tropicsDue, TROPICS_KV_KEY } from "./features/tropics.js";
 import { fetchSevereOutlook, severeDue, SEVERE_KV_KEY } from "./features/severe.js";
@@ -44,7 +45,7 @@ import { pushSevereAlerts, countPushSubscriptions, PUSH_MAX_SUBSCRIPTIONS } from
 import { cronRunRecorder, recordCronRun } from "./api/health.js";
 import { mcpRollUp } from "./mcp/metrics.js";
 import { pruneHits } from "./metrics.js";
-import { recordAlerts, recordAqi, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples } from "./record.js";
+import { recordAlerts, recordAqi, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater } from "./record.js";
 
 // The `air` row on /api/health, judged on the fresh fetch. A modeled reading
 // that stands in for AirNow is a failure of the measured source, not a success
@@ -379,6 +380,16 @@ async function recordTick(env, seen, run) {
   // table is empty.
   await step("water samples", async () => {
     if ((now.getUTCHours() === 11 && topOfHour) || !(await hasWaterSamples(env))) await recordWaterSamples(env, await fetchWaterSamples());
+  });
+
+  // Groundwater: USGS measures these wells by hand a few times a year, and
+  // revises provisional readings; once a day at 12:00 UTC re-read each well's
+  // last 400 days. While the table is empty, read every well's whole record.
+  await step("groundwater", async () => {
+    const empty = !(await hasGroundwater(env));
+    if (!(now.getUTCHours() === 12 && topOfHour) && !empty) return;
+    const since = empty ? null : new Date(now.getTime() - 400 * 86400e3).toISOString();
+    for (const site of GW_WELL_IDS) await recordGroundwater(env, await fetchGroundwater(env, site, since));
   });
 
   if (errors.length) run.failed("record", new Error(errors.join("; ")));
