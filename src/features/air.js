@@ -9,7 +9,7 @@
 
 import { LAT, LON, TZ, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
-import { esc, fullTime, dateStamp } from "../lib/format.js";
+import { esc, fullTime, dateStamp, fmt } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -626,6 +626,114 @@ export function aqiSourceNote(aqi, lang = "en") {
   );
 }
 
+// --- Upstream outages behind the modeled number ------------------------------
+// D1 `source_outages` holds outages at the agency behind the monitors, entered
+// by hand with every date sourced (scripts/seed-source-outages.mjs) and closed
+// by the cron when AirNow's measured readings return (closeAirOutages() in
+// src/record.js). /air reads them: the open one explains a modeled number, and
+// the ended ones stay on the page as the record.
+
+// AirNow answered, but with no observations near Crosby: what an outage at the
+// agency running the monitors looks like from here. A key or network failure
+// (a 401, a timeout) is not that, so it never shows an agency outage's note.
+export const airMonitorsSilent = (aqi) => !!aqi && !aqi.measured && /no observations/i.test(String(aqi.degraded || ""));
+
+// { open, past } for the air feed, newest first; throws on a D1 failure (the
+// router drops the outage sections then, never the page).
+export async function loadAirOutages(env) {
+  if (!env?.DB) return null;
+  const { results } = await env.DB.prepare(
+    "SELECT id, agency, started, start_url, status_url, ended, end_source FROM source_outages WHERE feed = 'air' ORDER BY started DESC LIMIT 20",
+  ).all();
+  return { open: results.find((r) => !r.ended) || null, past: results.filter((r) => r.ended) };
+}
+
+const outageDay = (day, lang) => fmt(`${day}T18:00:00Z`, { weekday: "long", month: "short", day: "numeric", year: "numeric" }, lang);
+const outageDate = (day, lang) => fmt(`${day}T18:00:00Z`, { month: "short", day: "numeric", year: "numeric" }, lang);
+const dayTag = (day, text) => `<time datetime="${esc(day)}">${esc(text)}</time>`;
+
+// The words for each outage, by id. An outage without its own words still
+// gets a plain sentence built from the row.
+const AIR_OUTAGE_WORDS = {
+  "tceq-2026-12": {
+    live: (since, lang) =>
+      T(
+        lang,
+        `Since ${since}, TCEQ, the state agency that runs the Houston-area monitors, has had an IT outage that it calls a cyber incident. TCEQ says the monitors are still collecting, but their readings are not reaching AirNow, so the number above is a model's estimate.`,
+        `Desde el ${since}, la TCEQ, la agencia estatal que opera los monitores del área de Houston, tiene una falla informática que describe como un incidente cibernético. La TCEQ dice que los monitores siguen midiendo, pero sus lecturas no llegan a AirNow, así que el número de arriba es una estimación de un modelo.`,
+      ),
+    past: (lang) =>
+      T(
+        lang,
+        "TCEQ's IT outage, which it called a cyber incident. The Houston-area monitors kept collecting, but their readings did not reach AirNow, so this page showed a model's estimate.",
+        "La falla informática de la TCEQ, que describió como un incidente cibernético. Los monitores del área de Houston siguieron midiendo, pero sus lecturas no llegaron a AirNow, así que esta página mostró una estimación de un modelo.",
+      ),
+    statusLink: (lang) => T(lang, "TCEQ's page on the outage", "Página de la TCEQ sobre la falla"),
+    sourceLink: (lang) => T(lang, "Attorney General's notice of the outage", "Aviso de la Procuraduría General sobre la falla"),
+  },
+};
+const outageWords = (o) =>
+  AIR_OUTAGE_WORDS[o.id] || {
+    live: (since, lang) =>
+      T(
+        lang,
+        `Since ${since}, an outage at ${o.agency} has kept the Houston-area monitors' readings from reaching AirNow, so the number above is a model's estimate.`,
+        `Desde el ${since}, una falla en ${o.agency} impide que las lecturas de los monitores del área de Houston lleguen a AirNow, así que el número de arriba es una estimación de un modelo.`,
+      ),
+    past: (lang) => T(lang, `An outage at ${o.agency} kept the Houston-area monitors' readings from reaching AirNow, so this page showed a model's estimate.`, `Una falla en ${o.agency} impidió que las lecturas de los monitores del área de Houston llegaran a AirNow, así que esta página mostró una estimación de un modelo.`),
+    statusLink: (lang) => T(lang, `${o.agency}'s page on the outage`, `Página de ${o.agency} sobre la falla`),
+    sourceLink: (lang) => T(lang, "Notice of the outage", "Aviso de la falla"),
+  };
+
+// The live note, under the number, while an open outage explains it.
+export function airOutageNoteHtml(aqi, outages, lang) {
+  const o = outages?.open;
+  if (!o || !airMonitorsSilent(aqi)) return "";
+  const w = outageWords(o);
+  // live() returns markup (the <time> tag goes in), so the row's own text is
+  // escaped before it does.
+  const live = outageWords({ ...o, agency: esc(o.agency) }).live(dayTag(o.started, outageDay(o.started, lang)), lang);
+  const link = o.status_url ? ` <a href="${esc(o.status_url)}">${esc(w.statusLink(lang))}</a>` : "";
+  return `<p class="outage" data-nosnippet>${live}${link}</p>`;
+}
+export function airOutageNoteMd(aqi, outages, lang) {
+  const o = outages?.open;
+  if (!o || !airMonitorsSilent(aqi)) return null;
+  const w = outageWords(o);
+  return `${w.live(outageDay(o.started, lang), lang)}${o.status_url ? ` ${w.statusLink(lang)}: ${o.status_url}` : ""}`;
+}
+
+// Ended outages, kept on the page as the record of when the number was modeled.
+export function airOutageHistoryHtml(outages, lang) {
+  const past = outages?.past || [];
+  if (!past.length) return "";
+  const items = past
+    .map((o) => {
+      const w = outageWords(o);
+      return `      <li>${dayTag(o.started, outageDate(o.started, lang))} ${T(lang, "to", "al")} ${dayTag(o.ended, outageDate(o.ended, lang))}: ${esc(w.past(lang))} <a href="${esc(o.start_url)}">${esc(w.sourceLink(lang))}</a></li>`;
+    })
+    .join("\n");
+  return `<section class="outages">
+    <h2>${T(lang, "Monitor outages", "Fallas de los monitores")}</h2>
+    <ul>
+${items}
+    </ul>
+  </section>`;
+}
+export function airOutageHistoryMd(outages, lang) {
+  const past = outages?.past || [];
+  if (!past.length) return [];
+  return [
+    `## ${T(lang, "Monitor outages", "Fallas de los monitores")}`,
+    "",
+    ...past.map((o) => {
+      const w = outageWords(o);
+      return `- ${outageDate(o.started, lang)} ${T(lang, "to", "al")} ${outageDate(o.ended, lang)}: ${w.past(lang)} ${w.sourceLink(lang)}: ${o.start_url}`;
+    }),
+    "",
+  ];
+}
+
 // The public airQuality JSON object, shared by /api/weather and /api/air so the
 // two can't drift. Null when no reading is available.
 export function aqiApiObject(aqi) {
@@ -722,15 +830,15 @@ export function nearbyOzoneCard(n, lang) {
   </section>`;
 }
 
-export function airHtml(weather, lang) {
+export function airHtml(weather, lang, outages = null) {
   const aqi = weather.aqi;
   const has = aqi?.usAqi != null;
   const band = has ? aqiBand(aqi.usAqi) : null;
   const title = T(lang, "Crosby, TX Air Quality", "Calidad del aire de Crosby, TX");
   const desc = T(
     lang,
-    "Air quality (AQI) for the Houston / Crosby, TX area, measured by EPA/AirNow monitors, with each pollutant and what the number means for your health.",
-    "Calidad del aire (AQI) para la zona de Houston / Crosby, TX, medida por monitores de EPA/AirNow, con cada contaminante y qué significa para tu salud."
+    "Air quality (AQI) for the Houston / Crosby, TX area from EPA/AirNow monitors, or a model when they are not reporting, and what it means for your health.",
+    "Calidad del aire (AQI) para la zona de Houston / Crosby, TX, de monitores de EPA/AirNow o de un modelo cuando no reportan, y qué significa para tu salud."
   );
   const subCards = has && aqi.subIndices
     ? Object.entries(aqi.subIndices)
@@ -800,6 +908,11 @@ ${JSONLD_SITE}
   .infox > summary::-webkit-details-marker { display:none; }
   .infox[open] > summary { color:inherit; border-color:currentColor; }
   .infox > p { margin:0.5rem 0 0; font-size:0.85rem; font-weight:400; color:var(--muted); line-height:1.5; max-width:56ch; }
+  .outage { margin:0.8rem 0 0; background:var(--card); border-left:5px solid #b58900; border-radius:12px; padding:0.8rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); font-size:0.95rem; line-height:1.5; }
+  .outages { margin-top:1.6rem; }
+  .outages h2 { font-size:1.15rem; }
+  .outages ul { margin:0.5rem 0 0; padding-left:1.1rem; }
+  .outages li { margin:0.35rem 0; font-size:0.92rem; line-height:1.5; }
 </style>
 </head>
 <body>
@@ -808,8 +921,8 @@ ${topbar("/air", lang)}
   <h1>${esc(title)}</h1>
   <p class="intro">${T(
     lang,
-    "Measured air quality for the Houston metro area, which includes Crosby. The U.S. Air Quality Index (AQI) runs from 0 to 500. The number below is the highest reading among the pollutants reported, because the worst one sets the level for the day.",
-    "Calidad del aire medida para el área metropolitana de Houston, que incluye a Crosby. El Índice de Calidad del Aire de EE. UU. (AQI) va de 0 a 500. El número de abajo es la lectura más alta entre los contaminantes reportados, porque el peor define el nivel del día."
+    "Air quality for the Houston metro area, which includes Crosby. The U.S. Air Quality Index (AQI) runs from 0 to 500. The number below is the highest among the pollutants, because the worst one sets the level for the day. It is measured by the area's monitors when they report, and a model's estimate when they do not.",
+    "Calidad del aire para el área metropolitana de Houston, que incluye a Crosby. El Índice de Calidad del Aire de EE. UU. (AQI) va de 0 a 500. El número de abajo es el más alto entre los contaminantes, porque el peor define el nivel del día. Lo miden los monitores del área cuando reportan, y es una estimación de un modelo cuando no."
   )}</p>
   ${
     has
@@ -821,6 +934,7 @@ ${topbar("/air", lang)}
     </div>
   </div>
   <p class="stamp">${esc(aqiSourceNote(aqi, lang))}${weather.updated ? ` ${T(lang, "Checked", "Verificado")} ${dateStamp(weather.updated, lang)}.` : ""}</p>
+  ${airOutageNoteHtml(aqi, outages, lang)}
   ${subCards ? `<div class="pgrid" data-nosnippet>\n${subCards}\n  </div>` : ""}
   ${nearbyOzoneCard(aqi.nearby, lang)}
   <section class="health">
@@ -847,19 +961,20 @@ ${topbar("/air", lang)}
       "El ozono a nivel del suelo es el principal contaminante de verano en el área de Houston. Se forma en las tardes calurosas, soleadas y con poco viento, cuando la luz del sol reacciona con las emisiones del tráfico y de las plantas del canal de navegación, así que la lectura de ozono suele llegar a su punto más alto a media tarde y bajar de noche. Las partículas finas (PM2.5) preocupan todo el año. Suben con el humo de incendios, con el polvo del Sahara en verano y en las mañanas de invierno sin viento. Cuando la TCEQ declara un Día de Acción por Ozono, los grupos sensibles deben planear la actividad al aire libre para la mañana."
     )}</p>
     <ul class="links">
-      <li><a href="https://www.airnow.gov/?city=Houston&state=TX&country=USA">${T(lang, "AirNow (EPA)", "AirNow (EPA)")}</a>: ${T(lang, "the EPA's measured air quality data, where this page gets its numbers", "los datos de calidad del aire medidos por la EPA, de donde esta página toma sus números")}</li>
+      <li><a href="https://www.airnow.gov/?city=Houston&state=TX&country=USA">${T(lang, "AirNow (EPA)", "AirNow (EPA)")}</a>: ${T(lang, "the EPA's measured air quality data, where this page gets its numbers when the monitors are reporting", "los datos de calidad del aire medidos por la EPA, de donde esta página toma sus números cuando los monitores reportan")}</li>
       <li><a href="https://www.tceq.texas.gov/airquality/monops">${T(lang, "TCEQ air monitoring", "Monitoreo del aire de la TCEQ")}</a>: ${T(lang, "the Texas agency that runs the monitors", "la agencia de Texas que opera los monitores")}</li>
       <li><a href="${lang === "es" ? "/es/pollen" : "/pollen"}">${T(lang, "Pollen &amp; mold", "Polen y moho")}</a>: ${T(lang, "the daily pollen and mold count for the Crosby area", "el conteo diario medido de polen y moho para la zona de Crosby")}</li>
       <li><a href="${lang === "es" ? "/es/weather" : "/weather"}">${T(lang, "Crosby forecast", "Pronóstico de Crosby")}</a>: ${T(lang, "hot, still days are the ones when ozone builds", "los días calurosos y sin viento son cuando se acumula el ozono")}</li>
     </ul>
   </section>
+  ${airOutageHistoryHtml(outages, lang)}
 </main>
 ${footer({ page: "/air", lang, source: aqi?.measured ? T(lang, `Air quality measured by <a href="https://www.airnow.gov/">EPA/AirNow</a>.`, `Calidad del aire medida por <a href="https://www.airnow.gov/">EPA/AirNow</a>.`) : T(lang, `Modeled air quality from <a href="https://open-meteo.com/">Open-Meteo</a> (AirNow fallback).`, `Calidad del aire modelada por <a href="https://open-meteo.com/">Open-Meteo</a> (respaldo de AirNow).`), data: weather })}
 </body>
 </html>`;
 }
 
-export function airMarkdown(weather, lang) {
+export function airMarkdown(weather, lang, outages = null) {
   const aqi = weather.aqi;
   const out = [`# ${T(lang, "Crosby, TX Air Quality", "Calidad del aire de Crosby, TX")}`, ""];
   if (aqi?.usAqi != null) {
@@ -870,6 +985,8 @@ export function airMarkdown(weather, lang) {
       `_${aqiSourceNote(aqi, lang)}${aqi.observed ? ` ${T(lang, "Measured", "Medido")} ${aqiObservedIso(aqi.observed) ? `${fullTime(aqiObservedIso(aqi.observed), lang)} CT` : aqi.observed}.` : ""}_`,
       ""
     );
+    const outageNote = airOutageNoteMd(aqi, outages, lang);
+    if (outageNote) out.push(outageNote, "");
     if (aqi.subIndices && Object.keys(aqi.subIndices).length) {
       out.push(`## ${T(lang, "By pollutant", "Por contaminante")}`, "");
       for (const [tok, v] of Object.entries(aqi.subIndices).sort((a, b) => b[1] - a[1])) {
@@ -893,6 +1010,7 @@ export function airMarkdown(weather, lang) {
   } else {
     out.push(T(lang, "The air quality reading is not available right now.", "La lectura de calidad del aire no está disponible en este momento."), "");
   }
+  out.push(...airOutageHistoryMd(outages, lang));
   out.push(
     "---",
     `${aqi?.measured ? T(lang, "Source: EPA/AirNow measured monitors (Houston metro reporting area).", "Fuente: monitores medidos de EPA/AirNow (área de reporte del área metropolitana de Houston).") : T(lang, "Source: Open-Meteo modeled forecast (AirNow fallback).", "Fuente: pronóstico modelado de Open-Meteo (respaldo de AirNow).")} · [${T(lang, "Pollen", "Polen")}](${canonicalFor("/pollen", lang)}) · [crosbynews.com](${canonicalFor("/", lang)})`
