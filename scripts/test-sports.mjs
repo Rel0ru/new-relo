@@ -28,7 +28,7 @@ const football = parseSchedule(page("maxpreps-football-26-27.html"), "football")
 const boysBb = parseSchedule(page("maxpreps-boys-basketball-26-27.html"), "boys-basketball");
 const girlsSoccer = parseSchedule(page("maxpreps-girls-soccer-25-26.html"), "girls-soccer");
 const boysSoccer = parseSchedule(page("maxpreps-boys-soccer-25-26.html"), "boys-soccer");
-const row = (g) => [g.date, g.where, g.opponent, g.result, g.us, g.them];
+const row = (g) => (g ? [g.date, g.where, g.opponent, g.result, g.us, g.them] : null);
 const count = (games) => ["W", "L", "T"].map((r) => games.filter((g) => g.result === r).length);
 
 console.log("\ncentralInstant — MaxPreps's Central wall-clock times:");
@@ -84,13 +84,15 @@ check("a game to come has no result and its real start", (({ date, start, where,
 check("MaxPreps's 0-0 district record before district play", boysBb.record, { overall: "10-7", league: "0-0", place: "1st", leagueName: "6A Region III District 17" });
 
 console.log("\nGirls soccer 2025-26 — a forfeit:");
-const steele = girlsSoccer.games.find((g) => g.opponent === "Steele");
+const steele = girlsSoccer.games.find((g) => g.opponent === "Steele") ?? {};
+check("27 games, soccer's links being /match/ ones", girlsSoccer.games.length, 27);
 check("lost by forfeit, no score shown", [steele.result, steele.forfeit, steele.us, steele.them], ["L", true, null, null]);
 check("the games add up to MaxPreps's 16-9", count(girlsSoccer.games), [16, 9, 0]);
-check("a playoff game", row(girlsSoccer.games.at(-1)).concat(girlsSoccer.games.at(-1).kind), ["2026-03-20", "neutral", "A&M Consolidated", "L", 2, 7, "playoff"]);
+check("a playoff game", [row(girlsSoccer.games.at(-1)), girlsSoccer.games.at(-1)?.kind], [["2026-03-20", "neutral", "A&M Consolidated", "L", 2, 7], "playoff"]);
 
 console.log("\nBoys soccer 2025-26 — ties:");
-check("MaxPreps's record keeps ties third", boysSoccer.record.overall, "13-5-5");
+check("24 games", boysSoccer.games.length, 24);
+check("MaxPreps's record keeps ties third", boysSoccer.record?.overall, "13-5-5");
 check("the games add up to 13-5-5", count(boysSoccer.games), [13, 5, 5]);
 check("a 1-1 tie at Texas City", row(boysSoccer.games.find((g) => g.opponent === "Texas City")), ["2026-01-06", "away", "Texas City", "T", 1, 1]);
 
@@ -147,8 +149,8 @@ const nsGame = football.games[3];
 check("a loss, Crosby first", resultText(nsGame, "en", now), "Lost 0-58");
 check("in Spanish", resultText(nsGame, "es", now), "Perdió 0-58");
 check("a forfeit", resultText(steele, "en", now), "Lost by forfeit");
-check("a tie", resultText(boysSoccer.games.find((g) => g.opponent === "Texas City"), "es", now), "Empató 1-1");
-const dec18 = boysBb.games.find((g) => g.date === "2026-12-18");
+check("a tie", resultText(boysSoccer.games.find((g) => g.opponent === "Texas City") ?? { result: "W" }, "es", now), "Empató 1-1");
+const dec18 = boysBb.games.find((g) => g.date === "2026-12-18") ?? {};
 check("a game to come", resultText(dec18, "en", now), "Not played yet");
 check("a game played with no score posted", resultText(dec18, "en", Date.parse("2026-12-19T05:00:00Z")), "No score posted");
 check("home is vs, away is at", [matchupText(nsGame, "en"), matchupText(football.games[1], "en"), matchupText(football.games[1], "es")], ["vs North Shore (Houston)", "at Barbers Hill (Mt. Belvieu)", "en Barbers Hill (Mt. Belvieu)"]);
