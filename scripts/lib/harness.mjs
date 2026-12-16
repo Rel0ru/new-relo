@@ -7,7 +7,7 @@
 // through `kv` after createHarness() rather than keeping a second fixture set.
 //
 // Refresh the snapshot with:
-//   for k in weather calendar water fishing tropics pollen traffic burnban news cron_status; do
+//   for k in weather calendar sports water fishing tropics pollen traffic burnban news cron_status; do
 //     npx wrangler kv key get --remote --binding WEATHER $k > scripts/fixtures/kv/$k.json; done
 // and trim calendar.json to the weeks around the snapshot if it has grown.
 

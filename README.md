@@ -70,6 +70,10 @@ with no framework and no runtime dependencies.
   nearby communities.
 - **[School Calendar](https://crosbynews.com/calendar)** — Crosby ISD calendar
   (holidays, early-release, testing, athletics) with one-tap subscribe links.
+- **[Sports](https://crosbynews.com/sports)** — Crosby High School's varsity
+  schedules, scores and season records from MaxPreps: football, volleyball,
+  boys and girls basketball, boys and girls soccer, baseball and softball,
+  every game with Crosby's score first, refreshed about hourly.
 - **[Burn Ban Status](https://crosbynews.com/burn-ban)** — the current outdoor-
   burning ban status for Harris County, TX (which includes Crosby) from the
   Texas A&M Forest Service, countywide only. One level down,

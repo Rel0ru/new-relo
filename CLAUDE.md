@@ -1,10 +1,11 @@
 # crosbynews.com
 
 One Cloudflare Worker: a live production site for Crosby, Texas. Current
-conditions and forecasts, plus a dated record of the town's weather, floods,
-burn bans and school dates. Every page is served in English and Mexican
-Spanish, beside a JSON API, an MCP server and RSS feeds. No framework and no
-runtime dependencies: `fetch`, KV, D1 and static assets only.
+conditions and forecasts, Crosby High School's sports scores (MaxPreps), plus
+a dated record of the town's weather, floods, burn bans and school dates.
+Every page is served in English and Mexican Spanish, beside a JSON API, an MCP
+server and RSS feeds. No framework and no runtime dependencies: `fetch`, KV,
+D1 and static assets only.
 
 ## Checks
 

@@ -12,9 +12,10 @@
 // one count per weekday — polling more often buys nothing, and on a day it
 // publishes none the hourly floor is the only thing that ends the retry),
 // calendar about every three hours (calendarDue(): the district adds and moves
-// events daily), and burnban every tick (one small ArcGIS query; on 2026-11-16 the 4-hour
-// gate it had added up to four hours to the map's own lag behind the
-// Fire Marshal's Office).
+// events daily), MaxPreps sports about hourly (sportsDue(): scores land the
+// night of a game), and burnban every tick (one small ArcGIS query; on
+// 2026-11-16 the 4-hour gate it had added up to four hours to the map's own
+// lag behind the Fire Marshal's Office).
 //
 // Every branch that actually FETCHES records its outcome through the recorder,
 // written once at the end to the `cron_status` key — the only place
@@ -38,6 +39,7 @@ import { fetchSevereOutlook, severeDue, SEVERE_KV_KEY } from "./features/severe.
 import { fetchTides, tidesDue, TIDES_KV_KEY } from "./features/tides.js";
 import { fetchClimate, climateDue, CLIMATE_KV_KEY } from "./features/climate.js";
 import { fetchTraffic, TRAFFIC_KV_KEY } from "./features/traffic.js";
+import { fetchSports, sportsDue, SPORTS_KV_KEY } from "./features/sports.js";
 import { fetchPollen, POLLEN_KV_KEY } from "./features/pollen.js";
 import { fetchBurnBan, fetchHcfmoLift, applyHcfmoLift, burnbanHistory, BURNBAN_KV_KEY } from "./features/burnban.js";
 import { ctDateStr, carryUvToday, uvNightlyGap } from "./features/air.js";
@@ -285,6 +287,23 @@ export async function scheduled(event, env, ctx) {
     } catch (e) {
       console.error("Cron burnban refresh failed:", e && e.stack);
       run.failed("burnban", e);
+    }
+    // Crosby High School's varsity schedules and scores from MaxPreps, about
+    // hourly (sportsDue(), src/features/sports.js). A sport whose page fails
+    // keeps its last schedule inside the new snapshot, and the row reports the
+    // failure; fetchSports() throws only when every sport fails, so a MaxPreps
+    // outage keeps the whole last snapshot.
+    try {
+      const cur = await env.WEATHER.get(SPORTS_KV_KEY, "json");
+      if (sportsDue(cur)) {
+        const { snapshot, failed } = await fetchSports(cur);
+        await env.WEATHER.put(SPORTS_KV_KEY, JSON.stringify(snapshot));
+        if (failed.length) run.failed("sports", new Error(`kept the last schedule for ${failed.join("; ")}`));
+        else run.ok("sports");
+      }
+    } catch (e) {
+      console.error("Cron sports refresh failed:", e && e.stack);
+      run.failed("sports", e);
     }
     // File what this tick observed in the record (src/record.js). After every
     // cache write, so the record can never cost a live page its refresh.

@@ -19,6 +19,7 @@ Upcoming district events grouped by month, plus one-tap subscribe links.
 | Subscribe row (`calendarSubscribe`) — `webcal://`, Google Calendar, `.ics` for the whole district | `CISD_FEED_ALL_*` constants |
 | Per-campus subscribe links | `CISD_CAMPUSES` → `campusWebcal(id)` |
 | District academic calendar link | `calendar_350.ics` |
+| "Sports scores" link row to `/sports` (scores for the games this calendar lists), before the subscribe row | static |
 
 ## Data
 

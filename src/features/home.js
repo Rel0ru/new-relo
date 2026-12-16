@@ -344,7 +344,7 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
       <section class="hub-card">
         <h2><a href="${lk("/calendar")}">${T(lang, "Crosby ISD calendar", "Calendario de Crosby ISD")}</a></h2>
         <ul class="peek">${calList}</ul>
-        ${linkRow(lang, [{ path: "/calendar", label: T(lang, "Full school calendar", "Calendario escolar completo") }], T(lang, "More school dates", "Más fechas escolares"))}
+        ${linkRow(lang, [{ path: "/calendar", label: T(lang, "Full school calendar", "Calendario escolar completo") }, { path: "/sports", label: T(lang, "Sports scores", "Marcadores deportivos") }], T(lang, "More school dates", "Más fechas escolares"))}
       </section>
     </div>`;
 

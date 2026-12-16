@@ -36,6 +36,7 @@ import { loadTides } from "./features/tides.js";
 import { loadClimate } from "./features/climate.js";
 import { loadNews, isAdmin, newsHtml, newsMarkdown, newsRss, apiNews, NEWS_BLOCKLIST_KV_KEY } from "./features/news.js";
 import { loadCalendar, calendarHtml, calendarMarkdown, apiCalendar } from "./features/calendar.js";
+import { loadSports, sportsHtml, sportsMarkdown } from "./features/sports.js";
 import { loadWater, waterHtml, waterMarkdown, apiWater } from "./features/water.js";
 import { loadGaugePage, gaugeHtml, gaugeMarkdown, gaugeLastmod } from "./features/gauge.js";
 import { loadHistory, historyHtml, historyMarkdown, historyLastmod } from "./features/history.js";
@@ -736,6 +737,7 @@ const PAGE_HANDLERS = {
   },
   "/traffic": { source: "Houston TranStar", load: ({ env }) => loadTraffic(env), html: trafficHtml, md: trafficMarkdown },
   "/calendar": { source: "the Crosby ISD calendar", load: ({ env }) => loadCalendar(env), html: calendarHtml, md: calendarMarkdown },
+  "/sports": { source: "MaxPreps", load: ({ env }) => loadSports(env), html: (d, lang) => sportsHtml(d, lang), md: (d, lang) => sportsMarkdown(d, lang) },
   "/emergency": { html: (_, lang) => emergencyHtml(lang), md: (_, lang) => emergencyMarkdown(lang) },
   "/about": { html: (_, lang) => aboutHtml(lang), md: (_, lang) => aboutMarkdown(lang) },
   "/privacy": { html: (_, lang) => privacyHtml(lang), md: (_, lang) => privacyMarkdown(lang) },
