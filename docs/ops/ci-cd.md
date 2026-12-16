@@ -221,11 +221,18 @@ GitHub MCP `get_tag` tool (an annotated tag's own SHA is not the commit);
 ## Compatibility date
 
 **The constraint is one-directional.** `compatibility_date` (currently
-`2026-08-11`, raised from `2026-07-01` alongside the wrangler 4.121.0 bump
-— verified locally: `npx wrangler dev` boots clean at `2026-08-11` and
-fails outright one day later with `"the newest date supported by this
-server binary is 2026-08-11"`, confirming that was the actual ceiling, not
-a guess) must be ≤ the bundled `workerd`'s ceiling. Bumping `wrangler`
+`2026-12-08`, raised on 2026-12-16 from `2026-08-11`) must be ≤ the bundled
+`workerd`'s ceiling. With wrangler 4.173.1 that ceiling is 2026-12-08
+(`require("workerd").compatibilityDate`), so the browser tests' `wrangler
+dev` runs the same runtime behaviour production gets. The raise was checked
+against Cloudflare's compatibility-flags list: of the 13 flags that turn on
+between the two dates, the Worker uses none of the APIs they change
+(`pipeTo`, `dispatchEvent`, `request.signal`, a `cache` option on a
+server-side `fetch`), has no Python, Durable Objects, WebAssembly or
+Node.js compatibility, and uses no import attributes, `import.meta`,
+`require()` or dynamic `import()` that the new module registry
+(default from 2026-11-17) validates differently. Read the flags between the
+old and new dates before every raise. Bumping `wrangler`
 RAISES that ceiling, so a version bump can never violate it and needs no
 boot check. Only RAISING the date is risky ("The Workers runtime failed to
 start"), and CI never runs `wrangler dev`, so that's the one change worth a
