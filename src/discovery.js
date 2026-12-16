@@ -64,7 +64,7 @@ export function securityTxt() {
     `Expires: ${SECURITY_TXT_EXPIRES}`,
     "Preferred-Languages: en",
     `Canonical: ${SITE}/.well-known/security.txt`,
-    "Policy: https://github.com/reloru/new-relo/blob/main/SECURITY.md",
+    "Policy: https://github.com/Rel0ru/new-relo/blob/main/SECURITY.md",
     "",
   ].join("\n");
 }

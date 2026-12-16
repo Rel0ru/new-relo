@@ -123,7 +123,7 @@ for (const [label, mutate] of [["quiet", undefined], ["busy", busy]]) {
   // computed per request, and a Policy line.
   if (label === "quiet") {
     const { body } = await text("/.well-known/security.txt");
-    const want = "# Security contact for crosbynews.com\nContact: mailto:security@crosbynews.com\nExpires: 2027-10-01T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://crosbynews.com/.well-known/security.txt\nPolicy: https://github.com/reloru/new-relo/blob/main/SECURITY.md\n";
+    const want = "# Security contact for crosbynews.com\nContact: mailto:security@crosbynews.com\nExpires: 2027-10-01T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://crosbynews.com/.well-known/security.txt\nPolicy: https://github.com/Rel0ru/new-relo/blob/main/SECURITY.md\n";
     if (body !== want) fail(`/.well-known/security.txt body:\n${body}`);
   }
 

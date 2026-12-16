@@ -22,7 +22,7 @@ export const JSONLD_SITE = `<script type="application/ld+json">${JSON.stringify(
       url: SITE + "/",
       description: "Independent live weather and local news for Crosby, Texas.",
       email: "contact@crosbynews.com",
-      sameAs: ["https://github.com/reloru/new-relo"],
+      sameAs: ["https://github.com/Rel0ru/new-relo"],
     },
     {
       "@type": "WebSite",
