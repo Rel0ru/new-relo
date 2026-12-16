@@ -1,6 +1,6 @@
 # `/water/<gauge>` — river-gauge flood history pages
 
-One page per river gauge whose record has content of its own. All five share
+One page per river gauge whose record has content of its own. All six share
 one handler, so this one file describes them all.
 
 | Path | Gauge (NWS LID) | Spanish |
@@ -10,11 +10,14 @@ one handler, so this one file describes them all.
 | `/water/lake-houston` | HSJT2, San Jacinto River at Lake Houston | `/es/water/lake-houston` |
 | `/water/east-fork-new-caney` | NCET2, East Fork San Jacinto River near New Caney | `/es/water/east-fork-new-caney` |
 | `/water/luce-bayou-huffman` | HFFT2, Luce Bayou near Huffman | `/es/water/luce-bayou-huffman` |
+| `/water/goose-creek-mcnair` | GMKT2, Goose Creek near McNair | `/es/water/goose-creek-mcnair` |
 
-Goose Creek (GMKT2) has no page: NOAA lists no crests for it, so a page would be
-the live card and nothing else. Add one (a `PAGES` entry with `gauge:`) once the
-record gives it content. Luce Bayou has no NOAA crests either; its page exists
-because of a retired station's record (below, #281).
+Luce Bayou and Goose Creek have no NOAA crests. Each page exists because of
+another USGS station's annual peaks on the same water (below): a retired one
+for Luce Bayou (#281), and for Goose Creek USGS's gauge at Baytown, which
+still reports. GMKT2's own USGS station (08067520) began in June 2022 and has
+no annual peaks. Until 2026-12-16 Goose Creek had no page, because only the
+gauge's own station had been checked.
 
 | | |
 |---|---|
@@ -45,18 +48,31 @@ so in a sentence (warnings, daily record). Lake Houston defines no flood
 stages, so its crest table has no comparison column.
 
 
-**A retired station's annual peaks** (`retiredSection` in `gaugeHtml()`, and
+**Another station's annual peaks** (`retiredSection` in `gaugeHtml()`, and
 the Markdown). A gauge in `WATER_GAUGES` may name a `retired` USGS station on
-the same water. Its annual peaks (D1 `station_peaks`, filled once by
-`scripts/backfill-station-peaks.mjs`) show under "Annual peaks at a gauge that
-no longer reports": largest flow first, with the date and the height at that
-gauge, and a paragraph saying it stood at a different spot with its own
+the same water, or a `nearby` one that still reports. Its annual peaks (D1
+`station_peaks`) show largest flow first, with the date and the height at that
+gauge, and a paragraph saying it stands at a different spot with its own
 reference level, so its heights are not set against this gauge's readings or
-flood stages. Only Luce Bayou has one: USGS 08071280, Luce Bayou above Lake
-Houston near Huffman, 37 peaks from water years 1985 to 2021 (the largest
-33,600 cfs on Sep 20, 2019). The lede says the gauge has no NOAA crests and
-points to the section. Issue #281 also proposes a groundwater and subsidence
-page and a sampling history per waterway; neither is built yet.
+flood stages. A year with a height but no flow is not ranked and follows the
+flows, newest first. The lede says the gauge has no NOAA crests and points to
+the section.
+
+- **Luce Bayou, retired:** USGS 08071280, Luce Bayou above Lake Houston near
+  Huffman, 37 peaks from water years 1985 to 2021 (the largest 33,600 cfs on
+  Sep 20, 2019), under "Annual peaks at a gauge that no longer reports";
+  filled once by `scripts/backfill-station-peaks.mjs`.
+- **Goose Creek, nearby:** USGS 08067525, Goose Creek at Baytown, about 2
+  miles downstream at Baker Road (its coordinates match TCEQ's Baker Road
+  site), 38 peaks from water years 1985 to 2024 (none for 1989 or 2006),
+  with heights throughout and flows since 2007; the largest is 16,300 cfs on
+  Aug 27, 2017. Under "Annual peaks at USGS's gauge at Baytown". The cron's
+  "nearby peaks" record step refreshes it daily at 10:00 UTC, or at once
+  while it has no rows.
+
+Goose Creek's page also shows three TCEQ sites sampled from 1982 to 1991 on
+the stretch between the gauge and Baytown (IH 10, Lynchburg Road, Baker Road)
+under the retired-sites section below.
 ## Rules the page follows
 
 - **Comparisons use today's flood stages**, and the page says so: the stages in
@@ -133,7 +149,9 @@ rows and checks literal values: Harvey at Cedar Bayou is "5.59 ft above minor
 flood stage", Lake Houston's Harvey crest stays on Aug 29, the old-datum crest
 is never compared, impacts sort highest first, Sheldon shows no flow, Spanish
 pages link Spanish pages, a D1 failure is a 502, and a newer crest dates the
-page in the sitemap. `scripts/test-water-samples.mjs`
+page in the sitemap; Goose Creek's Baytown peaks (five real rows, two of them
+height-only) render flows largest first and height-only years unranked after,
+and the gauge is never called retired. `scripts/test-water-samples.mjs`
 checks the samples section: hand-written portal rows render as literal table
 rows in both languages and formats, a 24-hour oxygen day shows no oxygen,
 same-day values show as a range, a year mixing a count with an MPN shows both,

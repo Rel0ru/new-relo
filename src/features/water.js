@@ -39,9 +39,15 @@ export const WATER_GAUGES = [
   // retired: a USGS station on the same bayou that no longer reports. Its
   // annual peaks (D1 station_peaks) show on the gauge page as a separate
   // record: another spot and its own datum, never merged with this gauge's.
+  // nearby: the same for a USGS station elsewhere on the same water that
+  // still reports, so the cron keeps its peaks current.
   { lid: "HFFT2", en: "Luce Bayou near Huffman", es: "Luce Bayou cerca de Huffman",
     retired: { usgsId: "08071280", en: "Luce Bayou above Lake Houston near Huffman", es: "Luce Bayou arriba de Lake Houston cerca de Huffman" } },
-  { lid: "GMKT2", en: "Goose Creek near McNair", es: "Goose Creek cerca de McNair" },
+  // GMKT2's own USGS station (08067520) began in June 2022 and has no annual
+  // peaks; USGS's Goose Creek gauge at Baytown, about 2 miles downstream at
+  // Baker Road, has them since 1985 (heights; flows since 2007).
+  { lid: "GMKT2", en: "Goose Creek near McNair", es: "Goose Creek cerca de McNair",
+    nearby: { usgsId: "08067525", en: "Goose Creek at Baytown", es: "Goose Creek en Baytown", where: ["about 2 miles downstream, at Baker Road", "a unas 2 millas río abajo, en Baker Road"] } },
   { lid: "NCET2", en: "East Fork San Jacinto River near New Caney", es: "Bifurcación Este del Río San Jacinto cerca de New Caney" },
 ];
 export const nwpsGaugeUrl = (lid) => `https://water.noaa.gov/gauges/${lid}`;

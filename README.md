@@ -27,7 +27,9 @@ with no framework and no runtime dependencies.
   ([Cedar Bayou](https://crosbynews.com/water/cedar-bayou-crosby),
   [San Jacinto at Sheldon](https://crosbynews.com/water/san-jacinto-sheldon),
   [Lake Houston](https://crosbynews.com/water/lake-houston),
-  [East Fork at New Caney](https://crosbynews.com/water/east-fork-new-caney)):
+  [East Fork at New Caney](https://crosbynews.com/water/east-fork-new-caney),
+  [Luce Bayou](https://crosbynews.com/water/luce-bayou-huffman),
+  [Goose Creek](https://crosbynews.com/water/goose-creek-mcnair)):
   every NOAA crest against today's flood stages, river flood warnings, the
   site's own daily readings, and, at Lake Houston and Cedar Bayou, TCEQ's
   water samples year by year.

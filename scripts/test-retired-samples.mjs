@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { createHarness } from "./lib/harness.mjs";
-import { fetchWaterSamples, nearSurface, sampleFromRow, WQ_RETIRED_IDS, ALL_MEASURES } from "../src/features/waterquality.js";
+import { fetchWaterSamples, nearSurface, sampleFromRow, retiredStationsForGauge, WQ_RETIRED_IDS, ALL_MEASURES } from "../src/features/waterquality.js";
 import { recordWaterSamples } from "../src/record.js";
 
 const failures = [];
@@ -20,7 +20,8 @@ const lacks = (body, text, what) => ok(!body.includes(text), `${what}: must not 
 
 const CSV = readFileSync(new URL("./fixtures/wqp/retired-2026-12-16.csv", import.meta.url), "utf8");
 const USGS_A = readFileSync(new URL("./fixtures/wqp/usgs-lake-site-a-2026-12-16.csv", import.meta.url), "utf8");
-const TCEQ_IDS = WQ_RETIRED_IDS.filter((id) => id.startsWith("TCEQMAIN-"));
+const TCEQ_IDS = ["TCEQMAIN-11121", "TCEQMAIN-11108", "TCEQMAIN-18671", "TCEQMAIN-13610"];
+const GOOSE = readFileSync(new URL("./fixtures/wqp/goose-creek-2026-12-16.csv", import.meta.url), "utf8");
 const calls = [];
 const realFetch = globalThis.fetch;
 let answer = [CSV, "315"];
@@ -39,6 +40,12 @@ calls.length = 0;
 const cronSide = await fetchWaterSamples();
 eq([calls[0].searchParams.getAll("siteid").filter((id) => WQ_RETIRED_IDS.includes(id)), calls[0].searchParams.getAll("characteristicName").includes("Fecal Coliform")], [[], false], "the cron's fetch asks for neither the retired sites nor fecal coliform");
 eq([cronSide.length, cronSide.some((s) => s.measure === "fecal")], [216, false], "fecal rows the portal sends anyway are not kept by the cron's fetch (292 less the 76)");
+
+// --- Goose Creek: three TCEQ sites between the gauge and Baytown, 1982-1991 ---
+eq(retiredStationsForGauge("GMKT2"), ["TCEQMAIN-11102", "TCEQMAIN-11101", "TCEQMAIN-11100"], "Goose Creek's retired sites, on its gauge page");
+answer = [GOOSE, "18"];
+const goose = await fetchWaterSamples(["TCEQMAIN-11102", "TCEQMAIN-11101", "TCEQMAIN-11100"], "1960-01-01", ALL_MEASURES);
+eq(goose.length, 18, "all 18 Goose Creek results kept");
 
 // --- USGS's lake site A: every depth measured, the reading nearest the surface kept ---
 answer = [USGS_A, "1627"];
@@ -95,6 +102,16 @@ const luceMd = await (await h.get("/water/luce-bayou-huffman?format=md")).text()
 has(luceMd, "## Water samples at sites TCEQ no longer samples", "Markdown heading");
 has(luceMd, "| Nov 2, 2004 | 19,000 | — | 7.5 | — |", "Markdown last sample");
 has(luceMd, "| 2001 | 23 | 2 | 86 | 11 | 350 | 3.6 |", "Markdown year row");
+
+// --- the Goose Creek page ---
+await recordWaterSamples(h.env, goose, "2026-12-16T08:00:00.000Z");
+const gooseP = await (await h.get("/water/goose-creek-mcnair")).text();
+has(gooseP, "<h2>Water samples at sites TCEQ no longer samples</h2>", "Goose Creek's section");
+has(gooseP, "TCEQ station 11102, at 29.8005° N, 95.0040° W. Sampled for these measures on 7 days from Apr 1, 1982 to Aug 15, 1991.", "IH 10: place and span");
+has(gooseP, '<time datetime="1991-08-15">Aug 15, 1991</time></td><td class="num">—</td><td class="num">900</td><td class="num">12.3</td><td class="num">—</td>', "IH 10's last sample: fecal coliform and oxygen");
+has(gooseP, '<time datetime="1983-12-10">Dec 10, 1983</time></td><td class="num">—</td><td class="num">9,000</td><td class="num">8.2</td><td class="num">4</td>', "IH 10, 1983: a Secchi depth in inches as published");
+has(gooseP, '<tr><td>1991</td><td class="num">3</td><td class="num">0</td><td class="num">—</td><td class="num">3</td><td class="num">900</td><td class="num">8.1</td></tr>', "IH 10's 1991");
+has(gooseP, "TCEQ station 11100, at 29.7709° N, 94.9997° W. Sampled for these measures on 2 days from Oct 27, 1982 to Nov 9, 1982.", "Baker Road");
 
 // --- the lake page, once site A is filed ---
 await recordWaterSamples(h.env, usgs, "2026-12-16T08:00:00.000Z");

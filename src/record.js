@@ -324,6 +324,25 @@ export async function recordUsgsPeaks(env, lid, usgsId, peaks, nowIso = new Date
   return stmts.length;
 }
 
+// Another USGS station's annual peaks (D1 station_peaks): the cron keeps a
+// still-reporting nearby station current (WATER_GAUGES `nearby`). Upserted,
+// writing only a new or revised row.
+export async function recordStationPeaks(env, usgsId, peaks, nowIso = new Date().toISOString()) {
+  if (!env?.DB || !Array.isArray(peaks) || !peaks.length) return 0;
+  const stmt = env.DB.prepare(
+    `INSERT INTO station_peaks (usgs_id, day, water_year, flow, stage, flow_qualifier, stage_qualifier, recorded) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (usgs_id, day) DO UPDATE SET water_year = excluded.water_year, flow = excluded.flow, stage = excluded.stage, flow_qualifier = excluded.flow_qualifier, stage_qualifier = excluded.stage_qualifier
+     WHERE water_year IS NOT excluded.water_year OR flow IS NOT excluded.flow OR stage IS NOT excluded.stage OR flow_qualifier IS NOT excluded.flow_qualifier OR stage_qualifier IS NOT excluded.stage_qualifier`,
+  );
+  await env.DB.batch(peaks.map((p) => stmt.bind(usgsId, p.day, p.waterYear, p.flow ?? null, p.stage ?? null, p.flowQualifier ?? null, p.stageQualifier ?? null, nowIso)));
+  return peaks.length;
+}
+
+export async function hasStationPeaks(env, usgsId) {
+  if (!env?.DB) return true;
+  return !!(await env.DB.prepare("SELECT 1 AS x FROM station_peaks WHERE usgs_id = ? LIMIT 1").bind(usgsId).first());
+}
+
 // Depth to groundwater in the wells on /water/groundwater
 // (src/features/groundwater.js). Upserted, writing only a new or revised row,
 // so the daily re-read of the last 400 days costs reads, not writes.

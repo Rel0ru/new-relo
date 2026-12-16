@@ -107,6 +107,9 @@ export async function loadGaugePage(env, lid, { samples = false } = {}) {
   if (!meta) throw new Error(`unknown gauge ${lid}`);
   if (!env.DB) throw new Error("the flood record is not available");
   const stations = samples ? stationsForGauge(lid) : [];
+  // Another USGS station's annual peaks: retired (Luce Bayou) or still
+  // reporting elsewhere on the same water (Goose Creek at Baytown).
+  const other = meta.retired || meta.nearby || null;
   const oldStations = samples ? retiredStationsForGauge(lid) : [];
   const [water, crests, gaugeMeta, warnings, archive, daily, dailyStats, peaks, waterSamples, retiredPeaks, oldSamples] = await Promise.all([
     loadWater(env),
@@ -118,7 +121,7 @@ export async function loadGaugePage(env, lid, { samples = false } = {}) {
     rows(env.DB, "SELECT COUNT(*) AS days, MIN(day) AS since FROM gauge_daily WHERE lid = ?", lid),
     rows(env.DB, "SELECT day, flow FROM gauge_peaks WHERE lid = ? AND flow IS NOT NULL", lid),
     stations.length ? loadWaterSamples(env, stations) : null,
-    meta.retired ? rows(env.DB, "SELECT day, water_year, flow, stage FROM station_peaks WHERE usgs_id = ? ORDER BY flow DESC, day DESC", meta.retired.usgsId) : [],
+    other ? rows(env.DB, "SELECT day, water_year, flow, stage FROM station_peaks WHERE usgs_id = ? ORDER BY flow IS NULL, flow DESC, day DESC", other.usgsId) : [],
     oldStations.length ? loadWaterSamples(env, oldStations) : null,
   ]);
   const gauge = (water.gauges || []).find((g) => g.lid === lid) || null;
@@ -147,7 +150,7 @@ export async function loadGaugePage(env, lid, { samples = false } = {}) {
     samples: waterSamples,
     // Sites TCEQ no longer samples, under their own heading (#281).
     retiredSamples: oldSamples,
-    retired: meta.retired && retiredPeaks.length ? { usgsId: meta.retired.usgsId, names: { en: meta.retired.en, es: meta.retired.es }, peaks: retiredPeaks } : null,
+    retired: other && retiredPeaks.length ? { usgsId: other.usgsId, names: { en: other.en, es: other.es }, active: !!meta.nearby, where: other.where || null, peaks: retiredPeaks } : null,
     updated: newest(gauge?.validTime, ...all.map((c) => c.occurred)),
   };
 }
@@ -178,7 +181,8 @@ function introText(d, lang) {
   const parts = [T(lang, `${f.name} is National Weather Service river gauge ${d.lid}.`, `${f.name} es el medidor fluvial ${d.lid} del Servicio Meteorológico Nacional.`)];
   if (!f.everything.length) {
     parts.push(T(lang, "NOAA lists no historic crests for it yet.", "NOAA aún no registra crestas históricas para este medidor."));
-    if (d.retired) parts.push(T(lang, `A USGS gauge on the same bayou that no longer reports recorded its highest flow in each of ${d.retired.peaks.length} years; those peaks are below.`, `Un medidor del USGS en el mismo arroyo, que ya no reporta, registró su caudal más alto en cada uno de ${d.retired.peaks.length} años; esos picos están abajo.`));
+    if (d.retired && !d.retired.active) parts.push(T(lang, `A USGS gauge on the same bayou that no longer reports recorded its highest flow in each of ${d.retired.peaks.length} years; those peaks are below.`, `Un medidor del USGS en el mismo arroyo, que ya no reporta, registró su caudal más alto en cada uno de ${d.retired.peaks.length} años; esos picos están abajo.`));
+    if (d.retired?.active) parts.push(T(lang, `USGS's gauge ${d.retired.names.en.replace(/^.* at /, "at ")}, ${d.retired.where[0]}, recorded the highest water in each of ${d.retired.peaks.length} years; those peaks are below.`, `El medidor del USGS ${d.retired.names.es.replace(/^.* en /, "en ")}, ${d.retired.where[1]}, registró el agua más alta en cada uno de ${d.retired.peaks.length} años; esos picos están abajo.`));
     return parts.join(" ");
   }
   const old = d.oldCrests.length;
@@ -291,16 +295,26 @@ function retiredYears(r) {
 }
 function retiredIntro(r, lang) {
   const { first, last } = retiredYears(r);
+  if (r.active) {
+    const withFlow = r.peaks.filter((p) => typeof p.flow === "number");
+    const flowSince = withFlow.length ? Math.min(...withFlow.map((p) => p.water_year)) : null;
+    return T(
+      lang,
+      `USGS's ${r.names.en.replace(" at ", " gauge at ")} (site ${r.usgsId}), ${r.where[0]}, still reports and has recorded each water year's highest water from ${first} to ${last}, ${r.peaks.length} years in all${flowSince ? `, with its flow since ${flowSince}` : ""}. It stands at a different spot from this one and measures height against its own reference level, so its heights cannot be set against this gauge's readings or flood stages. Largest flow first${flowSince && withFlow.length < r.peaks.length ? `; the years before ${flowSince} have a height but no flow and follow, newest first` : ""}.`,
+      `El medidor de ${r.names.es.replace(" en ", " del USGS en ")} (sitio ${r.usgsId}), ${r.where[1]}, sigue reportando y ha registrado el agua más alta de cada año hídrico de ${first} a ${last}, ${r.peaks.length} años en total${flowSince ? `, con su caudal desde ${flowSince}` : ""}. Está en otro punto y mide la altura con su propio nivel de referencia, así que sus alturas no se pueden comparar con las lecturas ni las etapas de este medidor. Del mayor caudal al menor${flowSince && withFlow.length < r.peaks.length ? `; los años antes de ${flowSince} tienen altura pero no caudal y van después, del más reciente al más antiguo` : ""}.`,
+    );
+  }
   return T(
     lang,
     `USGS measured ${r.names.en} (site ${r.usgsId}) for decades, and that gauge no longer reports. It stood at a different spot from this one and measured height against its own reference level, so its heights cannot be set against this gauge's readings or flood stages. Its flows show how often and how hard Luce Bayou floods: the highest flow of each water year from ${first} to ${last}, ${r.peaks.length} in all, largest first.`,
     `El USGS midió ${r.names.es} (sitio ${r.usgsId}) durante décadas, y ese medidor ya no reporta. Estaba en otro punto y medía la altura con su propio nivel de referencia, así que sus alturas no se pueden comparar con las lecturas ni las etapas de este medidor. Sus caudales muestran con qué frecuencia y con qué fuerza se inunda Luce Bayou: el caudal más alto de cada año hídrico de ${first} a ${last}, ${r.peaks.length} en total, del mayor al menor.`,
   );
 }
-const retiredHeading = (lang) => T(lang, "Annual peaks at a gauge that no longer reports", "Picos anuales en un medidor que ya no reporta");
+const retiredHeading = (lang, r) => (r?.active ? T(lang, `Annual peaks at USGS's gauge ${r.names.en.replace(/^.* at /, "at ")}`, `Picos anuales en el medidor del USGS ${r.names.es.replace(/^.* en /, "en ")}`) : T(lang, "Annual peaks at a gauge that no longer reports", "Picos anuales en un medidor que ya no reporta"));
 const retiredHead = (lang) => ["#", T(lang, "Peak flow (cfs)", "Caudal máximo (pie³/s)"), T(lang, "Date", "Fecha"), T(lang, "Height at that gauge", "Altura en ese medidor")];
 // A peak is a calendar date; anchored at noon Central so it cannot shift a day.
-const retiredCells = (p, i, lang) => [String(i + 1), cfs(p.flow, lang), ctDate(`${p.day}T18:00:00Z`, lang), typeof p.stage === "number" ? `${ft(p.stage)} ft` : "—"];
+// A year with a height but no flow is not ranked.
+const retiredCells = (p, i, lang) => [typeof p.flow === "number" ? String(i + 1) : "—", cfs(p.flow, lang), ctDate(`${p.day}T18:00:00Z`, lang), typeof p.stage === "number" ? `${ft(p.stage)} ft` : "—"];
 
 const GAUGE_DOC_TITLE = {
   "/water/cedar-bayou-crosby": { en: "Cedar Bayou near Crosby: Flood History", es: "Cedar Bayou cerca de Crosby: inundaciones" },
@@ -308,6 +322,7 @@ const GAUGE_DOC_TITLE = {
   "/water/lake-houston": { en: "San Jacinto River at Lake Houston: Flood History", es: "Río San Jacinto en Lake Houston: inundaciones" },
   "/water/east-fork-new-caney": { en: "East Fork San Jacinto near New Caney: Flood History", es: "Bifurcación Este del San Jacinto: inundaciones" },
   "/water/luce-bayou-huffman": { en: "Luce Bayou near Huffman: Flood History", es: "Luce Bayou cerca de Huffman: inundaciones" },
+  "/water/goose-creek-mcnair": { en: "Goose Creek near McNair: Flood History", es: "Goose Creek cerca de McNair: inundaciones" },
 };
 
 export function gaugeHtml(d, lang) {
@@ -354,9 +369,9 @@ ${list
     : "";
 
   const retiredSection = d.retired
-    ? `<h2>${retiredHeading(lang)}</h2>
+    ? `<h2>${esc(retiredHeading(lang, d.retired))}</h2>
     <p class="intro">${esc(retiredIntro(d.retired, lang))}</p>
-    ${scrollBox(retiredHeading(lang))}<table class="tbl">
+    ${scrollBox(retiredHeading(lang, d.retired))}<table class="tbl">
       <thead><tr>${retiredHead(lang).map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
       <tbody>
 ${d.retired.peaks.map((p, i) => { const c = retiredCells(p, i, lang); return `        <tr><td>${c[0]}</td><td class="num">${esc(c[1])}</td><td><time datetime="${esc(p.day)}">${esc(c[2])}</time></td><td class="num">${esc(c[3])}</td></tr>`; }).join("\n")}
@@ -530,7 +545,7 @@ export function gaugeMarkdown(d, lang) {
   }
   if (d.retired) {
     const head = retiredHead(lang);
-    out.push(`## ${retiredHeading(lang)}`, "", retiredIntro(d.retired, lang), "", `| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...d.retired.peaks.map((p, i) => `| ${retiredCells(p, i, lang).join(" | ")} |`), "", T(lang, `Source: USGS annual peak flows for site ${d.retired.usgsId}: https://waterdata.usgs.gov/monitoring-location/USGS-${d.retired.usgsId}/`, `Fuente: caudales máximos anuales del USGS para el sitio ${d.retired.usgsId}: https://waterdata.usgs.gov/monitoring-location/USGS-${d.retired.usgsId}/`), "");
+    out.push(`## ${retiredHeading(lang, d.retired)}`, "", retiredIntro(d.retired, lang), "", `| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...d.retired.peaks.map((p, i) => `| ${retiredCells(p, i, lang).join(" | ")} |`), "", T(lang, `Source: USGS annual peak flows for site ${d.retired.usgsId}: https://waterdata.usgs.gov/monitoring-location/USGS-${d.retired.usgsId}/`, `Fuente: caudales máximos anuales del USGS para el sitio ${d.retired.usgsId}: https://waterdata.usgs.gov/monitoring-location/USGS-${d.retired.usgsId}/`), "");
   }
   if (d.impacts.length) {
     out.push(`## ${T(lang, "What NOAA says happens at each level", "Lo que NOAA indica que ocurre en cada nivel")}`, "");

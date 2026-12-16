@@ -19,7 +19,7 @@ export const HISTORY_TOOLS = (annotations) => [
     name: "get_flood_history",
     title: "Flood history of Crosby's river gauges",
     description:
-      "The flood record for the river gauges near Crosby, TX that have one (Cedar Bayou near Crosby, the San Jacinto River near Sheldon and at Lake Houston, the East Fork San Jacinto near New Caney, and Luce Bayou near Huffman, which has no NOAA crests but whose page lists a retired USGS gauge's annual peaks): each gauge's highest historic crests as NOAA publishes them, measured against TODAY's NWS flood stages (stages may have differed when a crest happened), how many crests and river flood warnings the record holds, and a link to the full page. Crests NOAA marks as on an older gauge datum are counted but never compared. For current levels use get_river_levels.",
+      "The flood record for the river gauges near Crosby, TX that have one (Cedar Bayou near Crosby, the San Jacinto River near Sheldon and at Lake Houston, the East Fork San Jacinto near New Caney, Luce Bayou near Huffman, which has no NOAA crests but whose page lists a retired USGS gauge's annual peaks, and Goose Creek near McNair, which has none either but whose page lists the annual peaks of USGS's Goose Creek gauge at Baytown since 1985): each gauge's highest historic crests as NOAA publishes them, measured against TODAY's NWS flood stages (stages may have differed when a crest happened), how many crests and river flood warnings the record holds, and a link to the full page. Crests NOAA marks as on an older gauge datum are counted but never compared. For current levels use get_river_levels.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     outputSchema: {
       type: "object",

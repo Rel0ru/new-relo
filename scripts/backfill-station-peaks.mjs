@@ -1,6 +1,7 @@
-// Fill D1 `station_peaks` with a retired USGS station's annual peaks, as USGS
-// publishes them (issue #281). The cron never writes this table: a station
-// that no longer reports has a fixed record, read once.
+// Fill D1 `station_peaks` with another USGS station's annual peaks, as USGS
+// publishes them (issue #281): a retired station (fixed record, read once), or
+// a still-reporting one elsewhere on a gauge's water, which the cron's
+// "nearby peaks" step also keeps current.
 //
 //   node scripts/backfill-station-peaks.mjs 08071280            # fetch, write the SQL, print each peak
 //   node scripts/backfill-station-peaks.mjs 08071280 --apply    # ...and run it against production D1
@@ -22,11 +23,14 @@ const SRC = new URL("../src/", import.meta.url).pathname;
 const { fetchUsgsPeaks, WATER_GAUGES } = await import(pathToFileURL(join(SRC, "features/water.js")).href);
 
 const usgsId = process.argv.slice(2).find((a) => /^\d{8,15}$/.test(a));
-const gauge = WATER_GAUGES.find((g) => g.retired?.usgsId === usgsId);
+// A retired station, or a still-reporting one elsewhere on a gauge's water
+// (`nearby`, which the cron also keeps current).
+const gauge = WATER_GAUGES.find((g) => (g.retired || g.nearby)?.usgsId === usgsId);
 if (!usgsId || !gauge) {
-  console.error(`usage: node scripts/backfill-station-peaks.mjs <usgs id> [--apply]; retired stations: ${WATER_GAUGES.filter((g) => g.retired).map((g) => g.retired.usgsId).join(", ")}`);
+  console.error(`usage: node scripts/backfill-station-peaks.mjs <usgs id> [--apply]; stations: ${WATER_GAUGES.filter((g) => g.retired || g.nearby).map((g) => (g.retired || g.nearby).usgsId).join(", ")}`);
   process.exit(2);
 }
+const station = gauge.retired || gauge.nearby;
 const OUT = process.env.BACKFILL_SQL || "/tmp/backfill-station-peaks.sql";
 const peaks = await fetchUsgsPeaks({ USGS_API_KEY: process.env.USGS_API_KEY || "" }, usgsId);
 if (!peaks.length) {
@@ -41,7 +45,7 @@ const sql = peaks.map(
 );
 writeFileSync(OUT, sql.join("\n") + "\n");
 for (const p of [...peaks].sort((a, b) => (b.flow ?? -1) - (a.flow ?? -1)).slice(0, 5)) console.log(`${p.day}  ${p.flow ?? "—"} cfs  ${p.stage ?? "—"} ft`);
-console.log(`${gauge.retired.en} (USGS ${usgsId}): ${peaks.length} peaks, water years ${Math.min(...peaks.map((p) => p.waterYear))}–${Math.max(...peaks.map((p) => p.waterYear))} -> ${OUT}`);
+console.log(`${station.en} (USGS ${usgsId}): ${peaks.length} peaks, water years ${Math.min(...peaks.map((p) => p.waterYear))}–${Math.max(...peaks.map((p) => p.waterYear))} -> ${OUT}`);
 if (process.argv.includes("--apply")) {
   execFileSync("npx", ["wrangler", "d1", "execute", "crosby-record", "--remote", "--file", OUT], { stdio: "inherit" });
 } else {

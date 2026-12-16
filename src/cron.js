@@ -45,7 +45,7 @@ import { pushSevereAlerts, countPushSubscriptions, PUSH_MAX_SUBSCRIPTIONS } from
 import { cronRunRecorder, recordCronRun } from "./api/health.js";
 import { mcpRollUp } from "./mcp/metrics.js";
 import { pruneHits } from "./metrics.js";
-import { recordAlerts, recordAqi, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater } from "./record.js";
+import { recordAlerts, recordAqi, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater, recordStationPeaks, hasStationPeaks } from "./record.js";
 
 // The `air` row on /api/health, judged on the fresh fetch. A modeled reading
 // that stands in for AirNow is a failure of the measured source, not a success
@@ -350,6 +350,16 @@ async function recordTick(env, seen, run) {
       if (!((now.getUTCHours() === 10 && topOfHour) || !(await hasUsgsPeaks(env)))) return;
       for (const g of seen.water.gauges) {
         if (g.usgsId) await recordUsgsPeaks(env, g.lid, g.usgsId, await fetchUsgsPeaks(env, g.usgsId));
+      }
+    });
+    // A still-reporting USGS station elsewhere on a gauge's water (Goose Creek
+    // at Baytown): its annual peaks in station_peaks, on the same daily tick,
+    // or at once while it has none.
+    await step("nearby peaks", async () => {
+      for (const g of WATER_GAUGES) {
+        if (!g.nearby) continue;
+        if (!(now.getUTCHours() === 10 && topOfHour) && (await hasStationPeaks(env, g.nearby.usgsId))) continue;
+        await recordStationPeaks(env, g.nearby.usgsId, await fetchUsgsPeaks(env, g.nearby.usgsId));
       }
     });
   }

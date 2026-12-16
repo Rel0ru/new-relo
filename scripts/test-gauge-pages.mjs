@@ -57,6 +57,17 @@ db.exec(`
     ('08071280', '1985-03-22', 1985, 2500, 23.25, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z'),
     ('08071280', '2021-05-25', 2021, 2720, 23.93, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z');
 `);
+// A still-reporting nearby station's annual peaks (USGS 08067525, Goose Creek
+// at Baytown), five of its real rows: three with a flow, and two from before
+// its flow record began, which have a height only.
+db.exec(`
+  INSERT INTO station_peaks (usgs_id, day, water_year, flow, stage, flow_qualifier, stage_qualifier, recorded) VALUES
+    ('08067525', '2009-04-18', 2009, 4700, 20.11, NULL, NULL, '2026-12-16T05:00:00Z'),
+    ('08067525', '2017-08-27', 2017, 16300, 23.97, '["EVENT"]', NULL, '2026-12-16T05:00:00Z'),
+    ('08067525', '1985-03-14', 1985, NULL, 15.18, NULL, NULL, '2026-12-16T05:00:00Z'),
+    ('08067525', '2024-05-03', 2024, 1720, 14.03, '["URBAN"]', NULL, '2026-12-16T05:00:00Z'),
+    ('08067525', '2005-07-14', 2005, NULL, 13.64, NULL, NULL, '2026-12-16T05:00:00Z');
+`);
 
 // The table row whose crest cell holds `stage` (the lede repeats some stages).
 const rowOf = (html, stage) => {
@@ -177,8 +188,8 @@ const get = async (path, accept = "text/html") => {
 // --- /water links each card with a page, and only those ---
 {
   const { main } = await get("/water");
-  for (const p of ["/water/cedar-bayou-crosby", "/water/san-jacinto-sheldon", "/water/lake-houston", "/water/east-fork-new-caney", "/water/luce-bayou-huffman"]) has(main, `href="${p}"`, `/water links ${p}`);
-  ok((main.match(/class="gauge-more"/g) || []).length === 5, "only the five gauges with pages get a history link (Goose Creek has none)");
+  for (const p of ["/water/cedar-bayou-crosby", "/water/san-jacinto-sheldon", "/water/lake-houston", "/water/east-fork-new-caney", "/water/luce-bayou-huffman", "/water/goose-creek-mcnair"]) has(main, `href="${p}"`, `/water links ${p}`);
+  ok((main.match(/class="gauge-more"/g) || []).length === 6, "all six gauges have a page and a history link");
   has((await get("/es/water")).main, 'href="/es/water/cedar-bayou-crosby"', "/es/water links the Spanish gauge page");
   has((await get("/water", "text/markdown")).body, `Flood history: ${SITE}/water/cedar-bayou-crosby`, "/water markdown links the page");
 }
@@ -223,6 +234,29 @@ const get = async (path, accept = "text/html") => {
   has(md, "| 1 | 33,600 | Sep 20, 2019 | 36.85 ft |\n| 2 | 32,800 | Aug 29, 2017 | 37.86 ft |\n| 3 | 2,720 | May 25, 2021 | 23.93 ft |\n| 4 | 2,500 | Mar 22, 1985 | 23.25 ft |", "luce: Markdown rows, largest flow first");
   const cedar = (await get("/water/cedar-bayou-crosby")).main;
   lacks(cedar, "Annual peaks at a gauge that no longer reports", "a gauge with no retired station shows no such section");
+}
+
+// --- Goose Creek: no NOAA crests, a still-reporting nearby station's peaks ---
+{
+  const { r, main } = await get("/water/goose-creek-mcnair");
+  ok(r.status === 200, `goose creek: status ${r.status}`);
+  has(main, "NOAA lists no historic crests for it yet. USGS's gauge at Baytown, about 2 miles downstream, at Baker Road, recorded the highest water in each of 5 years; those peaks are below.", "goose: the intro points to the Baytown peaks");
+  has(main, "Annual peaks at USGS's gauge at Baytown", "goose: the section names the Baytown gauge");
+  lacks(main, "no longer reports", "goose: a gauge that still reports is never called retired");
+  has(main, "USGS's Goose Creek gauge at Baytown (site 08067525), about 2 miles downstream, at Baker Road, still reports and has recorded each water year's highest water from 1985 to 2024, 5 years in all, with its flow since 2009.", "goose: years, count and flow start from the rows");
+  has(main, "Largest flow first; the years before 2009 have a height but no flow and follow, newest first.", "goose: the order is said");
+  const rowsHtml = main.slice(main.indexOf("Annual peaks at USGS"), main.indexOf("</table>", main.indexOf("Annual peaks at USGS")));
+  const order = [...rowsHtml.matchAll(/<time datetime="([\d-]+)">/g)].map((m) => m[1]);
+  ok(JSON.stringify(order) === JSON.stringify(["2017-08-27", "2009-04-18", "2024-05-03", "2005-07-14", "1985-03-14"]), `goose: flows largest first, then height-only years newest first (got ${order})`);
+  has(main, '<tr><td>1</td><td class="num">16,300</td><td><time datetime="2017-08-27">Aug 27, 2017</time></td><td class="num">23.97 ft</td></tr>', "goose: Harvey first");
+  has(main, '<tr><td>—</td><td class="num">—</td><td><time datetime="2005-07-14">Jul 14, 2005</time></td><td class="num">13.64 ft</td></tr>', "goose: a height-only year is not ranked");
+  lacks(rowsHtml, "action stage", "goose: no Baytown height is set against today's stages");
+  const es = (await get("/es/water/goose-creek-mcnair")).main;
+  has(es, "Picos anuales en el medidor del USGS en Baytown", "goose: Spanish section");
+  has(es, "El medidor de Goose Creek del USGS en Baytown (sitio 08067525), a unas 2 millas río abajo, en Baker Road, sigue reportando", "goose: Spanish intro");
+  const md = (await get("/water/goose-creek-mcnair", "text/markdown")).body;
+  has(md, "| 1 | 16,300 | Aug 27, 2017 | 23.97 ft |\n| 2 | 4,700 | Apr 18, 2009 | 20.11 ft |\n| 3 | 1,720 | May 3, 2024 | 14.03 ft |\n| — | — | Jul 14, 2005 | 13.64 ft |\n| — | — | Mar 14, 1985 | 15.18 ft |", "goose: Markdown rows");
+  has((await get("/water/luce-bayou-huffman")).main, "Annual peaks at a gauge that no longer reports", "luce keeps its retired wording");
 }
 
 // --- the MCP tool reads the same record ---

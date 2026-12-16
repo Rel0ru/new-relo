@@ -134,7 +134,8 @@ the Storm Prediction Center's day 1-3 severe outlook at Crosby, `outlook`; #94),
 `get_river_levels`, `get_traffic`, `get_fishing`, `get_emergency_contacts`,
 `get_radar`, and three that read the D1 record instead of KV:
 `get_flood_history` (`src/mcp/history-tools.js`, built on `loadGaugePage`),
-`get_warning_history` (built on `loadHistory`), and `get_rainfall`
+`get_warning_history` (built on `loadHistory`; since 1.12.1 its
+description names Goose Creek near McNair among the gauges with a page), and `get_rainfall`
 (`src/mcp/rain-tools.js`, built on `loadRain`; since 1.12.0 also
 `houstonMonthRain` from the `climate` KV snapshot), so each agrees with its page by
 construction. `scripts/test-mcp-server.mjs` fails if any tool name is missing
