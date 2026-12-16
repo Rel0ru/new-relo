@@ -9,7 +9,7 @@ any government agency.
 Two channels, both monitored:
 
 - **GitHub private vulnerability reporting** — use the **Report a vulnerability**
-  button on this repository's [Security tab](https://github.com/reloru/new-relo/security).
+  button on this repository's [Security tab](https://github.com/Rel0ru/new-relo/security).
   Preferred: it keeps the report private until a fix ships, and keeps the
   discussion attached to the code.
 - **Email** — [security@crosbynews.com](mailto:security@crosbynews.com), the

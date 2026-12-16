@@ -56,7 +56,7 @@ export const MCP_SUPPORTED_VERSIONS = [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VER
 // Version moves in lockstep with `server.json`'s registry version on any
 // tool-set change — they drifted apart (1.2.0 vs 1.4.0) when `get_air_quality`
 // and `get_fishing` shipped without a bump, so both now carry the same number.
-export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.10.0", title: "Crosby, TX Weather" };
+export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.10.1", title: "Crosby, TX Weather" };
 // The official registry name (server.json `name`). serverInfo.name above is
 // the short name clients already see in initialize and stays as it is; the
 // discovery card carries both so a crawler can match the card to the listing.
@@ -713,7 +713,7 @@ function mcpCardIdentity() {
     title: MCP_SERVER_INFO.title,
     version: MCP_SERVER_INFO.version,
     websiteUrl: `${SITE}/mcp`,
-    repository: { url: "https://github.com/reloru/new-relo", source: "github" },
+    repository: { url: "https://github.com/Rel0ru/new-relo", source: "github" },
     remotes: [
       {
         type: "streamable-http",

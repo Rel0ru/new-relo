@@ -16,7 +16,7 @@ Contact: mailto:security@crosbynews.com
 Expires: 2027-10-01T00:00:00.000Z
 Preferred-Languages: en
 Canonical: https://crosbynews.com/.well-known/security.txt
-Policy: https://github.com/reloru/new-relo/blob/main/SECURITY.md
+Policy: https://github.com/Rel0ru/new-relo/blob/main/SECURITY.md
 ```
 
 Built by `securityTxt()` (`src/discovery.js`).

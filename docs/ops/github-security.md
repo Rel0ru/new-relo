@@ -4,6 +4,19 @@ Current expected state of the repo's GitHub-native security configuration
 (Dependabot, CodeQL, alerts). Overwritten in place — no history; see
 `docs/README.md`.
 
+## Where the repository lives
+
+`github.com/Rel0ru/new-relo`, owned by the organization `Rel0ru`. Until
+mid-December 2026 it was `reloru/new-relo`, under the owner's user account,
+where a billing lock had refused every Actions job since Dec 11 (2026-12-15
+audit, CI-8); Actions run again since the transfer. The owner still works as the user
+`reloru`, which is why `claude.yml` and `docs/ops/ci-cd.md` name that login:
+on an organization's repository its author association is `MEMBER`, which
+`claude.yml` admits beside `OWNER` and `COLLABORATOR`. Every URL the site
+publishes (`security.txt`'s `Policy`, the JSON-LD `sameAs`, `server.json` and
+both MCP server cards) names `Rel0ru/new-relo`. Private vulnerability
+reporting is on for the new repository (`SECURITY.md`).
+
 ## The threat model
 
 **Read this with one fact in mind: nothing in `package.json` ships to
