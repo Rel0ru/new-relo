@@ -40,6 +40,8 @@ with no framework and no runtime dependencies.
 - **[Fishing](https://crosbynews.com/fishing)** — live USGS water conditions
   (temperature, dissolved oxygen, pH, clarity) for the waters people fish near
   Crosby: Lake Houston, the San Jacinto forks, the Trinity River, and nearby bayous;
+  Galveston Bay's tide at Morgans Point (NOAA), the next highs and lows and the
+  level now against the prediction;
   plus the latest TCEQ water samples (E. coli, dissolved oxygen, Secchi clarity)
   from four monitoring stations, some on record since 1969.
 - **[Tropics](https://crosbynews.com/tropics)** — the Atlantic tropical outlook:

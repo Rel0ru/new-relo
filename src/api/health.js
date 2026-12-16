@@ -36,6 +36,7 @@ import { WATER_KV_KEY } from "../features/water.js";
 import { FISHING_KV_KEY } from "../features/fishing.js";
 import { TROPICS_KV_KEY } from "../features/tropics.js";
 import { SEVERE_KV_KEY } from "../features/severe.js";
+import { TIDES_KV_KEY } from "../features/tides.js";
 import { TRAFFIC_KV_KEY } from "../features/traffic.js";
 import { POLLEN_KV_KEY } from "../features/pollen.js";
 import { BURNBAN_KV_KEY } from "../features/burnban.js";
@@ -65,6 +66,7 @@ export const FEEDS = [
   { name: "traffic", kvKey: TRAFFIC_KV_KEY },
   { name: "tropics", kvKey: TROPICS_KV_KEY },
   { name: "severe", kvKey: SEVERE_KV_KEY },
+  { name: "tides", kvKey: TIDES_KV_KEY },
   { name: "pollen", kvKey: POLLEN_KV_KEY },
   { name: "calendar", kvKey: CALENDAR_KV_KEY },
   { name: "burnban", kvKey: BURNBAN_KV_KEY },

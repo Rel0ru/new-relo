@@ -10,6 +10,7 @@ import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { waterSamplesHtml, waterSamplesMarkdown, WQ_CSS } from "./waterquality.js";
+import { tidesHtml, tidesMarkdown } from "./tides.js";
 
 // TCEQ's water samples on this page: the latest few days per station; the
 // gauge pages carry the per-year record.
@@ -212,7 +213,7 @@ export function fishingGroups(stations) {
   return order.map((w) => ({ water: w, ...groups[w] }));
 }
 
-export function fishingHtml(data, lang, samples = null) {
+export function fishingHtml(data, lang, samples = null, tides = null) {
   const stations = data.stations ?? [];
   const samplesHtml = waterSamplesHtml(samples, lang, { recent: SAMPLE_ROWS });
   const title = T(lang, "Crosby, TX Fishing Conditions", "Condiciones de pesca de Crosby, TX");
@@ -287,6 +288,12 @@ ${JSONLD_SITE}
   .f-fair { border-left-color:#e0a800; } .f-fair .fbadge { background:#8f6800; }
   .f-low { border-left-color:#d44230; } .f-low .fbadge { background:#b5301f; }
   .f-level { border-left-color:var(--accent); } .f-level .fbadge { background:var(--btn); }
+  .tides { margin-top:1.6rem; background:var(--card); border-radius:12px; padding:0.9rem 1.1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); }
+  .tides h2 { margin:0 0 0.5rem; font-size:1.1rem; }
+  .tide-now { margin:0 0 0.4rem; }
+  .tide-list { margin:0; padding-left:1.1rem; }
+  .tide-list li { margin:0.2rem 0; }
+  .tides .note { margin:0.6rem 0 0; font-size:0.85rem; color:var(--muted); }
   .fguide { margin-top:1.6rem; background:var(--card); border-radius:12px; padding:0.9rem 1.1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); }
   .fguide h2 { font-size:1.05rem; margin:0 0 0.3rem; }
   .fguide p, .fguide ul { font-size:0.88rem; color:var(--muted); line-height:1.55; margin:0.3rem 0 0; }
@@ -301,6 +308,7 @@ ${topbar("/fishing", lang)}
   <h1>${esc(title)}</h1>
   <p class="intro">${T(lang, "Water conditions on the lakes, rivers and bayous people fish around Crosby, each read from the nearest U.S. Geological Survey station. Dissolved oxygen and temperature do the most to decide whether fish are active. A reading comes from a station near the water, which may not be the spot where you fish.", "Condiciones del agua en los lagos, ríos y bayous donde se pesca cerca de Crosby, cada una tomada de la estación más cercana del Servicio Geológico de EE. UU. (USGS). El oxígeno disuelto y la temperatura son lo que más decide si los peces están activos. La lectura viene de una estación cercana al agua, que puede no ser el punto donde pescas.")}${data.updated ? ` ${T(lang, "Updated", "Actualizado")} ${dateStamp(data.updated, lang)}.` : ""}</p>
 ${sections}
+  ${tides ? tidesHtml(tides, lang) : ""}
   ${samplesHtml}
   <section class="fguide">
     <h2>${T(lang, "How to read it", "Cómo interpretarlo")}</h2>
@@ -318,7 +326,7 @@ ${footer({ page: "/fishing", lang, source: T(lang, `Water data from the <a href=
 </html>`;
 }
 
-export function fishingMarkdown(data, lang, samples = null) {
+export function fishingMarkdown(data, lang, samples = null, tides = null) {
   const stations = data.stations ?? [];
   const out = [
     `# ${T(lang, "Crosby, TX Fishing Conditions", "Condiciones de pesca de Crosby, TX")}`,
@@ -348,6 +356,7 @@ export function fishingMarkdown(data, lang, samples = null) {
   } else {
     out.push(T(lang, "Fishing conditions are not available right now.", "Las condiciones de pesca no están disponibles en este momento."), "");
   }
+  if (tides) out.push(...tidesMarkdown(tides, lang));
   out.push(...waterSamplesMarkdown(samples, lang, { recent: SAMPLE_ROWS }));
   out.push(
     "---",

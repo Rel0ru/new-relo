@@ -32,6 +32,7 @@ import { radarHtml, radarMarkdown } from "./features/radar.js";
 import { hourlyHtml, hourlyMarkdown } from "./features/hourly.js";
 import { alertsHtml, alertsMarkdown, alertsRss } from "./features/alerts.js";
 import { loadSevere } from "./features/severe.js";
+import { loadTides } from "./features/tides.js";
 import { loadNews, isAdmin, newsHtml, newsMarkdown, newsRss, apiNews, NEWS_BLOCKLIST_KV_KEY } from "./features/news.js";
 import { loadCalendar, calendarHtml, calendarMarkdown, apiCalendar } from "./features/calendar.js";
 import { loadWater, waterHtml, waterMarkdown, apiWater } from "./features/water.js";
@@ -662,11 +663,12 @@ const PAGE_HANDLERS = {
   "/fishing": {
     source: "the U.S. Geological Survey",
     load: async ({ env }) => {
-      const [data, samples] = await Promise.all([loadFishing(env), loadWaterSamples(env).catch(() => null)]);
-      return { data, samples };
+      // The bay tide is optional: a failure drops its section, never the page.
+      const [data, samples, tides] = await Promise.all([loadFishing(env), loadWaterSamples(env).catch(() => null), loadTides(env).catch(() => ({ updated: null, extremes: [], observed: null }))]);
+      return { data, samples, tides };
     },
-    html: (d, lang) => fishingHtml(d.data, lang, d.samples),
-    md: (d, lang) => fishingMarkdown(d.data, lang, d.samples),
+    html: (d, lang) => fishingHtml(d.data, lang, d.samples, d.tides),
+    md: (d, lang) => fishingMarkdown(d.data, lang, d.samples, d.tides),
   },
   "/tropics": { source: "the National Hurricane Center", load: ({ env }) => loadTropics(env), html: tropicsHtml, md: tropicsMarkdown },
   "/pollen": { source: "the Houston Health Department", load: ({ env }) => loadPollen(env), html: pollenHtml, md: pollenMarkdown },

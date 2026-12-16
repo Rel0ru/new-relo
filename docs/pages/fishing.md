@@ -22,6 +22,7 @@ the D1 record.
 | Dissolved-oxygen badge (`fishingState`) — > 6 healthy, 4–6 moderate, < 4 low | derived from `params.do` |
 | Station note (`fishingNote`) — full sentences on what stands out: moderate or low oxygen, water at 85°F or more or 55°F or less, turbidity under 10 (clear) or 50 and over (stained). Healthy oxygen adds nothing, because the badge says it, so a station with nothing else to remark on has no note. A level-only station says it has no water-quality sensor | derived from `params` |
 | "How to read it" — oxygen bands, turbidity defined (formazin nephelometric units, higher is cloudier, the clear and stained cutoffs), and that the numbers cannot promise a bite | static |
+| **Galveston Bay tides at Morgans Point** (`tidesHtml()` / `tidesMarkdown()`, `src/features/tides.js`, #95): the water level NOAA last measured, beside its prediction for the same six minutes ("0.1 ft above the tide prediction"), then the next four predicted highs and lows in Central time, and a note that the tide here is about a foot and wind often moves the bay more. An observed level older than two hours is not shown; `data-nosnippet` on the readings. Both languages | `tides` KV (Data, below) |
 | TPWD license + water-safety note linking `/water` | static |
 | Per-station link to the USGS monitoring-location page | `usgsSiteUrl(id)` |
 | Water samples: for each of the four TCEQ stations, the latest 6 sampling days (E. coli, oxygen, Secchi clarity in inches), its span on record, a link to its portal page, the three limits a reader needs (`waterSampleLimits`: how old the results are, what one result can say, how to read a cell) and a link to `/methods#samples`, which holds the rest (same-day duplicates, day-long meter readings, depth, missing less-than flags). Not `data-nosnippet`: it is the record | D1 `water_samples` |
@@ -37,6 +38,23 @@ canal — are deliberately excluded. Nearest data is not the same as a place peo
 fish.
 
 ## Data
+
+**The bay tide** is NOAA CO-OPS station 8770613, Morgans Point at Barbours
+Cut, where the Houston Ship Channel meets upper Galveston Bay: the nearest bay
+station to Crosby. Issue #95 asked whether bay data clears the "useful, not
+impressive" bar for an inland town. The flood side does not need it: the tidal
+San Jacinto near Sheldon is already a gauge on `/water`. The anglers who fish
+the upper bay do: when the tide turns, and whether wind has pushed the water
+above or below the prediction. So it is a section of this page, not a page.
+`fetchTides()` asks CO-OPS for the highs and lows over 72 hours, the latest
+water level and the 6-minute predictions around it, in GMT and feet above
+MLLW; `parseTides()` throws when the highs and lows are missing (the last
+snapshot stays) and leaves `observed` null when the level is down. The cron
+refreshes it about every 30 minutes into the `tides` KV key, with its own
+`/api/health` row; a load failure drops only the section. Worker reachability
+was canary-verified from the deployed runtime on 2026-12-16.
+`scripts/test-tides.mjs` pins the parser against CO-OPS's real answers
+(`scripts/fixtures/coops/`) and the section in both languages.
 
 Cron + KV, key `fishing`, cron-owned, refreshed **every tick** (USGS instantaneous
 values post about every 15–30 minutes).

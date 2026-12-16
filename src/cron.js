@@ -5,7 +5,7 @@
 // is written out-of-band by scripts/fetch-news.mjs.
 //
 // Cadences differ on purpose: weather/water/fishing/traffic every tick (they
-// move fast), the SPC severe outlook ~30 min, tropics ~1h all year (NHC's off-season special outlooks and its
+// move fast), the SPC severe outlook and the bay tide ~30 min, tropics ~1h all year (NHC's off-season special outlooks and its
 // May 15 season start would sit unread under a daily throttle), pollen only on
 // weekdays until that day's count has posted and at most hourly (HHD publishes
 // one count per weekday — polling more often buys nothing, and on a day it
@@ -33,6 +33,7 @@ import { fetchWaterSamples } from "./features/waterquality.js";
 import { fetchFishing, FISHING_KV_KEY } from "./features/fishing.js";
 import { fetchTropics, tropicsDue, TROPICS_KV_KEY } from "./features/tropics.js";
 import { fetchSevereOutlook, severeDue, SEVERE_KV_KEY } from "./features/severe.js";
+import { fetchTides, tidesDue, TIDES_KV_KEY } from "./features/tides.js";
 import { fetchTraffic, TRAFFIC_KV_KEY } from "./features/traffic.js";
 import { fetchPollen, POLLEN_KV_KEY } from "./features/pollen.js";
 import { fetchBurnBan, fetchHcfmoLift, applyHcfmoLift, burnbanHistory, BURNBAN_KV_KEY } from "./features/burnban.js";
@@ -169,6 +170,19 @@ export async function scheduled(event, env, ctx) {
     } catch (e) {
       console.error("Cron severe outlook refresh failed:", e && e.stack);
       run.failed("severe", e);
+    }
+    // Refresh Galveston Bay's tide at Morgans Point about every half hour
+    // (tidesDue(), src/features/tides.js), for /fishing. It throws when the
+    // highs and lows are missing, so the last snapshot survives.
+    try {
+      const cur = await env.WEATHER.get(TIDES_KV_KEY, "json");
+      if (tidesDue(cur)) {
+        await env.WEATHER.put(TIDES_KV_KEY, JSON.stringify(await fetchTides()));
+        run.ok("tides");
+      }
+    } catch (e) {
+      console.error("Cron tides refresh failed:", e && e.stack);
+      run.failed("tides", e);
     }
     // Refresh Crosby-corridor traffic every tick (TranStar updates the feeds
     // about once a minute; incidents and high-water reports move fast).
