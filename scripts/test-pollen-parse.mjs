@@ -291,6 +291,22 @@ check("dated by the page's own <title>", dec3?.countDate, "2026-12-03");
 check("with its four groups", Object.keys(dec3?.groups ?? {}).join(","), "tree,weed,grass,mold");
 check("weed as measured", `${dec3?.groups.weed.category} ${dec3?.groups.weed.count}`, "Medium 10");
 
+console.log("\npickPollenCount — the stored date is the page's, not the index text's:");
+fetched.length = 0;
+const misdated = await pickPollenCount([{ path: "/node/14021", date: "2026-12-04", from: "text" }], getPage);
+check("a /node/ link whose text says Dec 4 but whose page says Dec 3 is stored as Dec 3", misdated?.countDate, "2026-12-03");
+
+console.log("\npickPollenCount — on a shared day a slug-dated link is tried before a text-dated one:");
+fetched.length = 0;
+await pickPollenCount(
+  [
+    { path: "/node/14021", date: "2026-12-04", from: "text" },
+    { path: "/houston-pollen-mold-spore-count-friday-december-42026", date: "2026-12-04", from: "slug" },
+  ],
+  getPage,
+);
+check("the slug-dated page is fetched first, and alone", fetched.join(" "), "/houston-pollen-mold-spore-count-friday-december-42026");
+
 console.log("\npickPollenCount — an older day is never a fallback:");
 fetched.length = 0;
 const brokenNewest = await pickPollenCount(
