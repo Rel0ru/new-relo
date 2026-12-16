@@ -106,9 +106,12 @@ On throw: `renderError`, 502.
 TCEQ's samples from four monitoring stations, as the Water Quality Portal
 publishes them: Lake Houston at FM 1960 East (`TCEQMAIN-11212`, from 1981),
 Cedar Bayou at FM 1960 (`11123`, from 1988) and at US 90 (`11120`, from 1969),
-and Luce Bayou at the Grand Parkway (`22429`, from 2023). Stored in D1
-`water_samples` (`docs/ops/record.md`), loaded by the cron, read at request time
-(`loadWaterSamples()`, which summarizes in `summarizeStation()`).
+and Luce Bayou at the Grand Parkway (`22429`, from 2023; also on the Luce Bayou
+gauge page since 2026-12-16). Stored in D1 `water_samples` (`docs/ops/record.md`),
+loaded by the cron, read at request time (`loadWaterSamples()`, which
+summarizes in `summarizeStation()`). Sites TCEQ no longer samples
+(`WQ_RETIRED_STATIONS`) share the table but are never shown here: they appear
+only on their waterway's gauge page (`docs/pages/water-gauges.md`).
 
 - **A D1 failure drops only this section**, like `/burn-ban`'s past-bans table:
   the page is live conditions first. While the table is empty the section is

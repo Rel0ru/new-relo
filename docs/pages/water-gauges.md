@@ -36,7 +36,8 @@ because of a retired station's record (below, #281).
 | What NOAA says happens at each level (highest first; English on `/es`, marked `lang="en"`) | D1 `gauge_meta.impacts` | quotable |
 | River flood warnings for this gauge | D1 `nws_events`, `scope = 'gauge'`, `nwsli = lid` — filed live from NWS flood products since 2026-11-12, IEM archive before | quotable |
 | Daily readings recorded by this site (latest 31 days) | D1 `gauge_daily` | quotable |
-| Water samples (Lake Houston: TCEQ station 11212; Cedar Bayou: 11123 and 11120): latest 12 sampling days, every year on record (sampling days, days with E. coli, highest E. coli, lowest oxygen), and the limits list. Other gauges have no station and no section | D1 `water_samples` (`docs/pages/fishing.md` for the rules) | quotable |
+| Water samples (Lake Houston: TCEQ station 11212; Cedar Bayou: 11123 and 11120; Luce Bayou: 22429, on this page since 2026-12-16): latest 12 sampling days, every year on record (sampling days, days with E. coli, highest E. coli, lowest oxygen), and the limits list. Other gauges have no station and no section | D1 `water_samples` (`docs/pages/fishing.md` for the rules) | quotable |
+| **Water samples at sites TCEQ no longer samples** (`retiredSamplesHtml()` / `retiredSamplesMarkdown()`, `WQ_RETIRED_STATIONS` in `src/features/waterquality.js`, #281). Cedar Bayou: at Crosby-Eastgate (11121, 3 days 1988–1991) and above tidal, Ramsey Rd (11108, 2 days in 1988). Luce Bayou: at FM 2100 (18671, 130 days 1999–2004) and near Huffman (13610, 63 days 1984–1999). Each site shows its TCEQ number, coordinates and the span it was sampled for these measures, then its last 12 sampling days and every year on record. Where a site has fecal coliform (18671, 1999–2001), it gets its own columns after E. coli. The intro says each site is a different spot from the gauge and from TCEQ's current sites, and that its results describe the water then. The limits drop the current sites' "half a year old" note and add a fecal coliform note where one is shown | D1 `water_samples`, loaded once by `scripts/backfill-retired-samples.mjs` | quotable |
 | About these numbers (method notes) | computed | quotable |
 
 A section with nothing to show is left out (impacts, old-datum crests) or says
@@ -97,7 +98,7 @@ page and a sampling history per waterway; neither is built yet.
 
 `loadGaugePage()` reads the `water` KV snapshot (degrading to empty like
 `/water`), seven D1 queries, and one `water_samples` query per TCEQ station on
-the waterway. **No `env.DB`, or any D1 error, is a 502** naming
+the waterway, current and retired. **No `env.DB`, or any D1 error, is a 502** naming
 "the site's flood record": a page with its history silently missing would be a
 wrong page.
 
@@ -136,5 +137,10 @@ page in the sitemap. `scripts/test-water-samples.mjs`
 checks the samples section: hand-written portal rows render as literal table
 rows in both languages and formats, a 24-hour oxygen day shows no oxygen,
 same-day values show as a range, a year mixing a count with an MPN shows both,
-and a `water_samples` failure is a 502. `scripts/test-routes.mjs` covers
+and a `water_samples` failure is a 502. `scripts/test-retired-samples.mjs`
+checks the older sites against the portal's real 1984–2004 results: the
+backfill's request, fecal coliform with no unit left out, each site's number,
+coordinates and span, last-sample and year rows written out by hand, fecal
+coliform in its own columns only where kept, both languages and Markdown, and
+none of it on `/fishing` or in the cron's fetch. `scripts/test-routes.mjs` covers
 the generic page contract once the page is registered.
