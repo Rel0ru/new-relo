@@ -33,6 +33,7 @@ const base = { monitoring_location_id: "USGS-1", parameter_code: "72019", time: 
 const one = (over) => levelsFromFeatures([{ properties: { ...base, ...over } }]).length;
 eq([one({}), one({ qualifier: null }), one({ qualifier: ["Static", "Pumping"] }), one({ parameter_code: "62611" }), one({ unit_of_measure: "m" }), one({ value: "" })], [1, 0, 0, 0, 0, 0],
   "kept only as a static depth in feet: no mark, a second mark, an altitude, another unit or no value is left out");
+eq(levelsFromFeatures([{ properties: { ...base, time: "2000-01-02T03:00:00+00:00", year: 2000, month: 1, day: 2 } }])[0].day, "2000-01-02", "the date is the one USGS publishes, even when the instant is still the evening before in Central time");
 
 // --- the fetcher ----------------------------------------------------------------
 const calls = [];
