@@ -170,8 +170,9 @@ console.log("\n/api/health:\n");
   const withFetch = async (airnow, fn) => {
     globalThis.fetch = async (u) => {
       const url = String(u?.url ?? u);
-      if (url.includes("airnowapi.org")) return airnow(url);
-      if (url.includes("air-quality-api.open-meteo.com")) return openMeteo();
+      const host = new URL(url).hostname;
+      if (host === "www.airnowapi.org") return airnow(url);
+      if (host === "air-quality-api.open-meteo.com") return openMeteo();
       throw new Error(`unexpected ${url}`);
     };
     console.error = () => {};
