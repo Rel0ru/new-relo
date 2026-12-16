@@ -29,6 +29,7 @@ import { HISTORY_TOOLS, runHistoryTool } from "./history-tools.js";
 import { RAIN_TOOLS, runRainTool } from "./rain-tools.js";
 import { loadWeather } from "../features/weather.js";
 import { loadSevere, severeOutlookApi } from "../features/severe.js";
+import { loadClimate, climateApi } from "../features/climate.js";
 import { loadWater, waterState, waterCatLabel, WATER_FLOOD_CATS, apiWater } from "../features/water.js";
 import { loadFishing, apiFishing } from "../features/fishing.js";
 import { loadTropics, tropicsStormLine, tropicsDisturbanceLine, tropicsWatchAreas, apiTropics, inRoutineOutlookSeason } from "../features/tropics.js";
@@ -57,7 +58,7 @@ export const MCP_SUPPORTED_VERSIONS = [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VER
 // Version moves in lockstep with `server.json`'s registry version on any
 // tool-set change — they drifted apart (1.2.0 vs 1.4.0) when `get_air_quality`
 // and `get_fishing` shipped without a bump, so both now carry the same number.
-export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.11.1", title: "Crosby, TX Weather" };
+export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.0", title: "Crosby, TX Weather" };
 // The official registry name (server.json `name`). serverInfo.name above is
 // the short name clients already see in initialize and stays as it is; the
 // discovery card carries both so a crawler can match the card to the listing.
@@ -147,7 +148,7 @@ export function mcpTools() {
       name: "get_forecast",
       title: "Forecast",
       description:
-        "NWS forecast for Crosby, TX: the 7-day day/night forecast (temperatures °F, wind in mph), or upcoming hourly periods if `hours` is given (1–48, about two days out). For hazards already in effect, use get_alerts first; for flooding, get_river_levels; for Atlantic systems, get_tropical_outlook.",
+        "NWS forecast for Crosby, TX: the 7-day day/night forecast (temperatures °F, wind in mph), or upcoming hourly periods if `hours` is given (1–48, about two days out). Also returns `houstonRecord`: today's normal high and low (1991-2020) and the record high and low with every year that holds them, from NOAA's threaded record for Houston (downtown from 1888, Intercontinental Airport since 1969, 18.6 miles from Crosby; Crosby has no long-record station). For hazards already in effect, use get_alerts first; for flooding, get_river_levels; for Atlantic systems, get_tropical_outlook.",
       inputSchema: {
         type: "object",
         properties: {
@@ -161,6 +162,22 @@ export function mcpTools() {
           location: { type: "string" },
           forecast: { type: "array", description: "7-day day/night periods (daily mode).", items: nwsPeriod },
           hourly: { type: "array", description: "Upcoming hourly periods (only when `hours` was given).", items: nwsPeriod },
+          houstonRecord: {
+            type: ["object", "null"],
+            description: "Today's Central date in Houston's record. Null when it could not be read for today.",
+            properties: {
+              date: { type: "string" },
+              normalHighF: { type: "number" },
+              normalLowF: { type: "number" },
+              recordHighF: { type: "integer" },
+              recordHighYears: { type: "array", items: { type: "integer" } },
+              recordLowF: { type: "integer" },
+              recordLowYears: { type: "array", items: { type: "integer" } },
+              yearsOfRecord: { type: "integer" },
+              firstYear: { type: "integer" },
+              station: { type: "string" },
+            },
+          },
         },
         required: ["location"],
       },
@@ -1387,6 +1404,11 @@ async function runTool(name, args, env) {
   }
   if (name === "get_forecast") {
     const hours = args.hours;
+    const { houstonRecord } = climateApi(await loadClimate(env).catch(() => null));
+    const yrs = (ys) => (ys.length === 1 ? String(ys[0]) : `${ys.slice(0, -1).join(", ")} and ${ys[ys.length - 1]}`);
+    const recordText = houstonRecord
+      ? `Houston's record for ${houstonRecord.date} (NOAA, downtown from 1888 and Intercontinental Airport since 1969, 18.6 miles from Crosby): normal high ${Math.round(houstonRecord.normalHighF)}°F, normal low ${Math.round(houstonRecord.normalLowF)}°F (1991-2020); record high ${houstonRecord.recordHighF}°F in ${yrs(houstonRecord.recordHighYears)}; record low ${houstonRecord.recordLowF}°F in ${yrs(houstonRecord.recordLowYears)}.`
+      : "";
     if (hours != null) {
       // The KV cache keeps 48 hourly periods (the /hourly page's supply) —
       // serve up to all of them so "tomorrow evening" is answerable. From the
@@ -1399,13 +1421,15 @@ async function runTool(name, args, env) {
             return `${hourLabel(h.startTime)}: ${h.temperature}°${h.temperatureUnit}, ${h.shortForecast}${feels != null ? `, feels like ${feels}°` : ""}${pop(h) ? `, ${pop(h)}% precip` : ""}`;
           })
           .join("\n") || "No hourly data.";
-      return { content: [{ type: "text", text }], structuredContent: { location: data.place, hourly: slice.map((h) => ({ ...h, feelsLike: feelsLikeRawF(h) })) } };
+      // The record line belongs to the day's forecast; the hourly text stays
+      // one line per hour (houstonRecord is still in structuredContent).
+      return { content: [{ type: "text", text }], structuredContent: { location: data.place, hourly: slice.map((h) => ({ ...h, feelsLike: feelsLikeRawF(h) })), houstonRecord } };
     }
     const text =
       (data.periods ?? [])
         .map((p) => `${p.name}: ${p.isDaytime ? "High" : "Low"} ${p.temperature}°${p.temperatureUnit}, ${p.shortForecast}. ${p.detailedForecast}`)
         .join("\n\n") || "No forecast data.";
-    return { content: [{ type: "text", text }], structuredContent: { location: data.place, forecast: data.periods ?? [] } };
+    return { content: [{ type: "text", text: `${text}${recordText ? `\n\n${recordText}` : ""}` }], structuredContent: { location: data.place, forecast: data.periods ?? [], houstonRecord } };
   }
   if (name === "get_alerts") {
     const alerts = data.alerts ?? [];

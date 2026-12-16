@@ -55,8 +55,9 @@ every year that holds it (ACIS's own summary names only one). Feb 29 steps four
 years at a time. It throws on an unusable answer, so the last snapshot stays.
 Worker reachability was canary-verified on 2026-12-16. `scripts/test-climate.mjs`
 pins it against ACIS's real answers for Dec 16, Jul 4 and May 25 (a three-way
-tied record high) and the section in both languages. Issue #96's plan: this is
-slice 1; month-to-date rain against normal and an MCP surface follow.
+tied record high) and the section in both languages. The same snapshot carries
+`monthRain` for `/rain` (`docs/pages/rain.md`), and MCP `get_forecast` returns
+the day's numbers as `houstonRecord` (since 1.12.0).
 
 **UV has two EPA products and a fallback between them.** `fetchUv()` reads the
 hourly forecast (`getEnvirofactsUVHOURLY`); when that fails it reads the daily

@@ -105,13 +105,14 @@ Every page is content-negotiated — send `Accept: text/markdown` (or add
   Public, no auth.
 - **OpenAPI 3.1** — [`/openapi.json`](https://crosbynews.com/openapi.json)
 - **MCP server** (Streamable HTTP) — `https://crosbynews.com/mcp`, with tools
-  `get_current_conditions`, `get_forecast`, `get_alerts`, `get_tropical_outlook`,
+  `get_current_conditions`, `get_forecast` (with today's normals and records in
+  Houston's record), `get_alerts`, `get_tropical_outlook`,
   `get_air_quality`, `get_pollen`, `get_burn_ban`, `get_river_levels`, `get_fishing`,
   `get_traffic`, `get_crosby_news`, `get_school_events`, `get_emergency_contacts`,
   `get_radar` (a live radar image, inline), and the two record tools
   `get_flood_history` (each nearby gauge's historic crests against today's flood
   stages, and its river flood warnings) and `get_warning_history` (NWS warnings
-  that covered Crosby, by type and year), and `get_rainfall` (measured rain at the Lake Houston dam station: last hour, last 24 hours and recent days).
+  that covered Crosby, by type and year), and `get_rainfall` (measured rain at the Lake Houston dam station: last hour, last 24 hours and recent days, with the month at Houston Intercontinental against its normal).
   Server Card (SEP-2127) at
   [`/mcp/server-card`](https://crosbynews.com/mcp/server-card), listed in the
   AI Catalog at

@@ -82,10 +82,14 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   Written by the same cron about every 30 minutes (`tidesDue()`); cold-warms on
   read. Self-heals. Low risk.
 - **`climate`** — today's normals and records in NOAA's threaded Houston
-  record (ACIS station `IAHthr`) for /weather, shape `{ updated, date, station,
-  normal: { high, low }, recordHigh: { f, years }, recordLow: { f, years },
-  yearsOfRecord, firstYear }`. Written by the same cron once per Central date
-  (`climateDue()`); cold-warms on read; /weather shows it only on `date`.
+  record (ACIS station `IAHthr`) for /weather, and the month's rain there
+  against normal for /rain, shape `{ updated, date, station, normal: { high,
+  low }, recordHigh: { f, years }, recordLow: { f, years }, yearsOfRecord,
+  firstYear, monthRain: { from, through, observed, normal, days } | null }`
+  (`monthRain` is null on the 1st, when ACIS has no day yet, or when its
+  request failed). Written by the same cron once per Central date
+  (`climateDue()`); cold-warms on read; /weather shows it only on `date`, /rain
+  only in `monthRain.from`'s month.
   Self-heals. Low risk.
 - **`severe`** — the Storm Prediction Center's categorical outlook at Crosby's
   point for days 1-3, shape `{ updated, days: [{ day, category, valid, expires,
