@@ -49,7 +49,11 @@ The fallback reading carries `degraded`, AirNow's reason with its HTTP status
 ("AirNow request failed: 401", or "AIRNOW_API_KEY is not set"), and
 `/api/health`'s `air` row reports `ok: false` with it
 (`docs/endpoints/api/health.md`); until 2026-12 nothing recorded the failure
-(2026-12-15 audit, DATA-8). The provenance line under the number prints
+(2026-12-15 audit, DATA-8). On 2026-12-16 AirNow had no observations for
+Houston-Galveston-Brazoria, only forecasts; the key was valid and nothing on
+the site's side caused it
+(`docs/investigations/2026-12-16-airnow-no-houston-observations.md`).
+The provenance line under the number prints
 AirNow's agency, area and site names through `esc()` (SEC-7).
 
 The nearby-ozone cross-reference (`fetchNearbyOzone`) is a separate

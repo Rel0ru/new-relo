@@ -7,7 +7,7 @@ Current expected state of the repo's GitHub-native security configuration
 ## Where the repository lives
 
 `github.com/Rel0ru/new-relo`, owned by the organization `Rel0ru`. Until
-mid-December 2026 it was `reloru/new-relo`, under the owner's user account,
+mid-December 2026 it was under the owner's user account `reloru`,
 where a billing lock had refused every Actions job since Dec 11 (2026-12-15
 audit, CI-8); Actions run again since the transfer. The owner still works as the user
 `reloru`, which is why `claude.yml` and `docs/ops/ci-cd.md` name that login:
