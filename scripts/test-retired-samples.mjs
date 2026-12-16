@@ -32,8 +32,9 @@ eq([count("TCEQMAIN-18671", "ecoli"), count("TCEQMAIN-18671", "fecal"), count("T
 eq(count("TCEQMAIN-13610", "fecal"), 0, "fecal coliform published with no unit (TCEQ's NS) is left out");
 eq([...new Set(samples.filter((s) => s.measure === "fecal").map((s) => s.unit))], ["#/100mL"], "fecal coliform kept only as a count per 100 mL");
 calls.length = 0;
-await fetchWaterSamples().catch(() => null);
+const cronSide = await fetchWaterSamples();
 eq([calls[0].searchParams.getAll("siteid").filter((id) => WQ_RETIRED_IDS.includes(id)), calls[0].searchParams.getAll("characteristicName").includes("Fecal Coliform")], [[], false], "the cron's fetch asks for neither the retired sites nor fecal coliform");
+eq([cronSide.length, cronSide.some((s) => s.measure === "fecal")], [216, false], "fecal rows the portal sends anyway are not kept by the cron's fetch (292 less the 76)");
 globalThis.fetch = realFetch;
 
 // --- the gauge pages -------------------------------------------------------------
