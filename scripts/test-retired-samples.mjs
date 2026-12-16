@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { createHarness } from "./lib/harness.mjs";
-import { fetchWaterSamples, nearSurface, WQ_RETIRED_IDS, ALL_MEASURES } from "../src/features/waterquality.js";
+import { fetchWaterSamples, nearSurface, sampleFromRow, WQ_RETIRED_IDS, ALL_MEASURES } from "../src/features/waterquality.js";
 import { recordWaterSamples } from "../src/record.js";
 
 const failures = [];
@@ -51,6 +51,9 @@ eq(usgs.filter((s) => s.measure === "clarity" && s.day === "2006-08-15").map((s)
 const row = (station, day, depthFt, value) => ({ station, activity: `${station}-${day}-${depthFt}`, day, measure: "oxygen", value, unit: "mg/l", depthFt });
 eq(nearSurface([row("USGS-1", "2000-01-01", 5, 7), row("USGS-1", "2000-01-01", 10, 2), row("USGS-1", "2000-01-02", null, 7), row("TCEQMAIN-1", "2000-01-01", null, 7)]).map((x) => x.station + " " + x.day),
   ["TCEQMAIN-1 2000-01-01"], "a USGS day whose shallowest reading is deeper than 3.3 ft, or has no depth, keeps no oxygen; TCEQ's undated depths pass");
+// Constructed: one visit measured at 1 m and at 2 ft. 1 m is 3.28 ft, so the 2 ft reading is the shallower.
+const portalRow = (act, depth, unit, value) => ({ MonitoringLocationIdentifier: "USGS-1", ActivityIdentifier: act, ActivityStartDate: "2000-06-01", CharacteristicName: "Oxygen", ResultMeasureValue: String(value), "ResultMeasure/MeasureUnitCode": "mg/l", ResultSampleFractionText: "Dissolved", "ActivityDepthHeightMeasure/MeasureValue": depth, "ActivityDepthHeightMeasure/MeasureUnitCode": unit });
+eq(nearSurface([portalRow("a", "1", "meters", 5), portalRow("b", "2", "feet", 6)].map(sampleFromRow)).map((x) => x.value), [6], "a depth in meters is converted before the shallowest is picked");
 globalThis.fetch = realFetch;
 
 // --- the gauge pages -------------------------------------------------------------
