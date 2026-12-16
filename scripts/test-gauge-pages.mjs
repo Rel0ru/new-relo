@@ -48,12 +48,14 @@ db.exec(`
 `);
 
 // A retired station's annual peaks (USGS 08071280, Luce Bayou above Lake
-// Houston near Huffman), three of its real rows as USGS publishes them (#281).
+// Houston near Huffman), four of its real rows as USGS publishes them (#281).
+// The newest (2021) is the smallest, so flow order and date order differ.
 db.exec(`
   INSERT INTO station_peaks (usgs_id, day, water_year, flow, stage, flow_qualifier, stage_qualifier, recorded) VALUES
     ('08071280', '2019-09-20', 2019, 33600, 36.85, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z'),
     ('08071280', '2017-08-29', 2017, 32800, 37.86, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z'),
-    ('08071280', '1985-03-22', 1985, 2500, 23.25, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z');
+    ('08071280', '1985-03-22', 1985, 2500, 23.25, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z'),
+    ('08071280', '2021-05-25', 2021, 2720, 23.93, '["UNKNOWNREGULATION"]', NULL, '2026-12-16T05:00:00Z');
 `);
 
 // The table row whose crest cell holds `stage` (the lede repeats some stages).
@@ -209,7 +211,7 @@ const get = async (path, accept = "text/html") => {
   ok(r.status === 200, `luce bayou: status ${r.status}`);
   has(main, "NOAA lists no historic crests for it yet.", "luce: no NOAA crests, said plainly");
   has(main, "Annual peaks at a gauge that no longer reports", "luce: the retired station's section");
-  has(main, "the highest flow of each water year from 1985 to 2019, 3 in all, largest first", "luce: years and count from the rows");
+  has(main, "the highest flow of each water year from 1985 to 2021, 4 in all, largest first", "luce: years and count from the rows");
   has(main, "its heights cannot be set against this gauge's readings or flood stages", "luce: says why the heights are not comparable");
   const first = main.slice(main.indexOf("<td>1</td>"), main.indexOf("</tr>", main.indexOf("<td>1</td>")));
   ok(first.includes("33,600") && first.includes('<time datetime="2019-09-20">Sep 20, 2019</time>') && first.includes("36.85 ft"), `luce: the largest peak first, on USGS's own date (got ${first})`);
@@ -218,7 +220,7 @@ const get = async (path, accept = "text/html") => {
   has(es, "Picos anuales en un medidor que ya no reporta", "luce: Spanish section");
   has(es, '<time datetime="2019-09-20">20 sep 2019</time>', "luce: Spanish date");
   const md = (await get("/water/luce-bayou-huffman", "text/markdown")).body;
-  has(md, "| 1 | 33,600 | Sep 20, 2019 | 36.85 ft |", "luce: Markdown row");
+  has(md, "| 1 | 33,600 | Sep 20, 2019 | 36.85 ft |\n| 2 | 32,800 | Aug 29, 2017 | 37.86 ft |\n| 3 | 2,720 | May 25, 2021 | 23.93 ft |\n| 4 | 2,500 | Mar 22, 1985 | 23.25 ft |", "luce: Markdown rows, largest flow first");
   const cedar = (await get("/water/cedar-bayou-crosby")).main;
   lacks(cedar, "Annual peaks at a gauge that no longer reports", "a gauge with no retired station shows no such section");
 }
