@@ -126,7 +126,7 @@ export const PAGES = [
     path: "/water/lake-houston", section: "weather", maxAge: 900, gauge: "HSJT2",
     name: { en: "San Jacinto River at Lake Houston: flood history", es: "Río San Jacinto en Lake Houston: historial de inundaciones" },
     desc: { en: "Every crest NOAA lists for the Lake Houston gauge, and the current lake level.", es: "Cada cresta que NOAA registra para el medidor de Lake Houston y el nivel actual del lago." },
-    llms: "San Jacinto River at Lake Houston (NWS gauge HSJT2): every historic crest NOAA publishes for the lake gauge, the site's daily readings, and the current level. NWS defines no flood stages for this gauge.",
+    llms: "San Jacinto River at Lake Houston (NWS gauge HSJT2): every historic crest NOAA publishes for the lake gauge, the site's daily readings, the current level, and water samples: TCEQ's current site and six mid-lake sites USGS sampled from 1983 to 2017. NWS defines no flood stages for this gauge.",
   },
   {
     path: "/water/east-fork-new-caney", section: "weather", maxAge: 900, gauge: "NCET2",
