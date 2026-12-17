@@ -13,6 +13,7 @@ import { esc, fullTime, dateStamp, fmt } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
+import { purpleAirCardHtml, purpleAirMd, pm25Aqi } from "./purpleair.js";
 
 // UV index — the EPA's hourly UV forecast for Crosby's ZIP (Envirofacts, no
 // API key; Worker reachability canary-verified before shipping, like NHC).
@@ -888,6 +889,9 @@ export function nearbyOzoneCard(n, lang) {
   </section>`;
 }
 
+// The AQI band of the nearby sensors' PM2.5 (src/features/purpleair.js).
+const sensorBand = (r) => (r && Number.isFinite(r.pm25) ? aqiBand(pm25Aqi(r.pm25)) : null);
+
 // The forecast card: one small card per day from today on, then who issued it.
 const TCEQ_NAME = "Texas Commission on Environmental Quality";
 const fcDay = (day, lang) => fmt(`${day}T18:00:00Z`, { weekday: "long", month: "short", day: "numeric" }, lang);
@@ -957,7 +961,7 @@ export function aqiForecastMd(f, lang, now = Date.now()) {
   ];
 }
 
-export function airHtml(weather, lang, outages = null) {
+export function airHtml(weather, lang, outages = null, sensors = null) {
   const aqi = weather.aqi;
   const has = aqi?.usAqi != null;
   const band = has ? aqiBand(aqi.usAqi) : null;
@@ -1036,6 +1040,11 @@ ${JSONLD_SITE}
   .infox[open] > summary { color:inherit; border-color:currentColor; }
   .infox > p { margin:0.5rem 0 0; font-size:0.85rem; font-weight:400; color:var(--muted); line-height:1.5; max-width:56ch; }
   .outage { margin:0.8rem 0 0; background:var(--card); border-left:5px solid #b58900; border-radius:12px; padding:0.8rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); font-size:0.95rem; line-height:1.5; }
+  .pa { margin-top:1.2rem; }
+  .pa-card { max-width:230px; }
+  .pa-unit { font-size:0.85rem; font-weight:700; color:var(--muted); }
+  .pa-text { margin:0.6rem 0 0; font-size:0.92rem; line-height:1.5; max-width:62ch; }
+  .pa-credit { margin:0.4rem 0 0; font-size:0.8rem; color:var(--muted); line-height:1.45; max-width:62ch; }
   .fcast { margin-top:1.2rem; }
   .fcast .pgrid { grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); }
   .fcast h3 { margin:0; font-size:0.95rem; }
@@ -1076,6 +1085,7 @@ ${topbar("/air", lang)}
   </section>`
       : `<p class="stamp">${T(lang, "The air quality reading is not available right now. Try again in a few minutes.", "La lectura de calidad del aire no está disponible en este momento. Inténtalo de nuevo en unos minutos.")}</p>`
   }
+  ${purpleAirCardHtml(sensors, sensorBand(sensors), lang)}
   ${aqiForecastCard(aqi?.forecast, lang)}
   <section class="guide">
     <h2>${T(lang, "How to read the AQI", "Cómo leer el AQI")}</h2>
@@ -1108,7 +1118,7 @@ ${footer({ page: "/air", lang, source: aqi?.measured ? T(lang, `Air quality meas
 </html>`;
 }
 
-export function airMarkdown(weather, lang, outages = null) {
+export function airMarkdown(weather, lang, outages = null, sensors = null) {
   const aqi = weather.aqi;
   const out = [`# ${T(lang, "Crosby, TX Air Quality", "Calidad del aire de Crosby, TX")}`, ""];
   if (aqi?.usAqi != null) {
@@ -1144,6 +1154,7 @@ export function airMarkdown(weather, lang, outages = null) {
   } else {
     out.push(T(lang, "The air quality reading is not available right now.", "La lectura de calidad del aire no está disponible en este momento."), "");
   }
+  out.push(...purpleAirMd(sensors, sensorBand(sensors), lang));
   out.push(...aqiForecastMd(aqi?.forecast, lang));
   out.push(...airOutageHistoryMd(outages, lang));
   out.push(

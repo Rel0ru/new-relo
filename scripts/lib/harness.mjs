@@ -10,6 +10,9 @@
 //   for k in weather calendar sports water fishing tropics pollen traffic burnban news cron_status; do
 //     npx wrangler kv key get --remote --binding WEATHER $k > scripts/fixtures/kv/$k.json; done
 // and trim calendar.json to the weeks around the snapshot if it has grown.
+// purpleair.json is invented and is never refreshed from production:
+// PurpleAir's licence keeps its readings out of the repository
+// (docs/ops/purpleair.md).
 
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";

@@ -24,6 +24,10 @@ paths:
   `scripts/check-fetch-timeouts.mjs` counts the calls.
 - `news` is written out-of-band by a routine, because Google News blocks
   Worker IPs (`docs/ops/news-pipeline.md`).
+- PurpleAir's readings (`purpleair`) stay on the `/air` pages: never in
+  `/api/*`, MCP, the feeds, a fixture or the record, and never one sensor's
+  value, name or location (its licence, `docs/ops/purpleair.md`).
+  `test-purpleair` compares those surfaces with and without the key.
 - Keys, owners and cadence are in `.claude/skills/kv/SKILL.md`.
 
 ## D1 `crosby-record` (`env.DB`) holds everything after

@@ -53,9 +53,11 @@ with no framework and no runtime dependencies.
 - **[Tropics](https://crosbynews.com/tropics)** — the Atlantic tropical outlook:
   named storms plus the areas NHC is watching for development
   from the National Hurricane Center.
-- **[Air Quality](https://crosbynews.com/air)** — the measured U.S. Air Quality
-  Index for the Houston-Galveston-Brazoria area (which includes Crosby) from
-  EPA/AirNow monitors, with a per-pollutant breakdown and health guidance.
+- **[Air Quality](https://crosbynews.com/air)** — the U.S. Air Quality Index
+  for the Houston-Galveston-Brazoria area (which includes Crosby) from EPA/AirNow
+  monitors, or a model when they are not reporting, with a per-pollutant
+  breakdown, health guidance, TCEQ's forecast, and the median of nearby
+  PurpleAir sensors corrected with EPA's formula.
 - **[UV Index](https://crosbynews.com/uv)** — the EPA's UV index forecast for
   Crosby's ZIP code: the day's peak, hour by hour, and the EPA's guidance for
   each level. While EPA's hourly product is down, uvindexapi.com's hourly
@@ -166,7 +168,7 @@ the Anthropic connector-directory submission packet is
   exception: it is written
   out-of-band, because Google News blocks Worker IPs.
 - Data: U.S. National Weather Service (public domain), NOAA NWPS and NHC,
-  EPA (UV, uvindexapi.com fallback under CC BY-SA 4.0, then OpenUV.io), EPA/AirNow (measured air quality, Open-Meteo modeled fallback),
+  EPA (UV, uvindexapi.com fallback under CC BY-SA 4.0, then OpenUV.io), EPA/AirNow (measured air quality and TCEQ's forecast, Open-Meteo modeled fallback), PurpleAir (nearby sensors, EPA-corrected, on `/air` only),
   the Houston Health Department (pollen & mold), the Texas A&M Forest Service
   (burn-ban status), the U.S. Geological Survey (fishing-water conditions),
   the Texas Commission on Environmental Quality via the Water Quality Portal
