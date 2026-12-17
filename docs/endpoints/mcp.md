@@ -125,7 +125,7 @@ or no response at all if it had no `id`.
 
 ## Tools
 
-Seventeen: `get_current_conditions`, `get_forecast` (optional `hours` 1–48, the
+Seventeen: `get_current_conditions` (since 1.12.2 its description says the air-quality summary is measured or modeled, not always measured), `get_forecast` (optional `hours` 1–48, the
 full KV hourly supply, counted from the hour covering the clock; since 1.12.0
 also `houstonRecord`, today's normals and records in Houston's record, #96; its
 line closes the daily text and stays out of the hourly text), `get_alerts` (since 1.11.0 also
