@@ -24,6 +24,9 @@ paths:
   `scripts/check-fetch-timeouts.mjs` counts the calls.
 - `news` is written out-of-band by a routine, because Google News blocks
   Worker IPs (`docs/ops/news-pipeline.md`).
+- `sports` is fetched inside the `MaxPrepsFetcher` Durable Object, placed in
+  eastern North America, because MaxPreps answers 403 to European Cloudflare
+  locations and a cron can run in any (`docs/pages/sports.md`).
 - PurpleAir's readings (`purpleair`) stay on the `/air` pages: never in
   `/api/*`, MCP, the feeds, a fixture or the record, and never one sensor's
   value, name or location (its licence, `docs/ops/purpleair.md`).

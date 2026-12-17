@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import {
   parseSchedule, readContest, flightText, jsonAfter, centralInstant, fetchSports, sportsDue, SPORTS, SPORTS_MAX_AGE_MS,
-  resultText, matchupText, whenText, recordParts, sportState, weekWindow,
+  resultText, matchupText, whenText, recordParts, sportState, weekWindow, MaxPrepsFetcher, fetchSportsFromUS, MAXPREPS_DO_NAME,
 } from "../src/features/sports.js";
 import { createHarness } from "./lib/harness.mjs";
 
@@ -134,6 +134,44 @@ check("the snapshot is stamped", oneDown.snapshot.updated, "2026-12-16T21:00:00.
 threw = null;
 try { await fetchSports(prev, Date.now(), async () => { throw new Error("HTTP 503"); }); } catch (e) { threw = e.message.slice(0, 40); }
 check("every sport failing throws, so the last snapshot stays", threw, "MaxPreps: every sport failed (football: ");
+
+console.log("\nThe Durable Object that fetches from eastern North America:");
+// MaxPreps answered 403 from AMS and OTP and 200 from IAD on 2026-12-16; the
+// object's handler is fetchSports() behind a POST.
+const realFetch = globalThis.fetch;
+const fbPage = page("maxpreps-football-26-27.html");
+globalThis.fetch = async (u) => (String(u).includes("/football/schedule/") ? new Response(fbPage) : new Response("<h1>403 - Forbidden</h1>", { status: 403 }));
+const doRes = await new MaxPrepsFetcher({}, {}).fetch(new Request("https://maxpreps-fetcher/sports", { method: "POST", body: "null" }));
+const doBody = await doRes.json();
+check("one sport up: 200, its games, the rest named as failed", [doRes.status, doBody.snapshot.sports[0].games.length, doBody.failed.length, doBody.failed[0]], [200, 10, 7, "volleyball: MaxPreps volleyball: HTTP 403"]);
+globalThis.fetch = async () => new Response("<h1>403 - Forbidden</h1>", { status: 403 });
+const allDown = await new MaxPrepsFetcher({}, {}).fetch(new Request("https://maxpreps-fetcher/sports", { method: "POST", body: "null" }));
+check("every sport refused: 502 with the reason", [allDown.status, (await allDown.json()).error?.slice(0, 68)], [502, "MaxPreps: every sport failed (football: MaxPreps football: HTTP 403;"]);
+globalThis.fetch = realFetch;
+
+const calls = [];
+const fakeNs = (answers) => ({
+  idFromName: (n) => `id:${n}`,
+  get: (id, opts) => ({
+    fetch: async (url, init) => {
+      calls.push({ id, opts, url, method: init.method, body: init.body });
+      const next = answers.shift();
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  }),
+});
+const good = { snapshot: { updated: "2026-12-17T05:00:00.000Z", sports: [] }, failed: [] };
+const viaDo = await fetchSportsFromUS({ MAXPREPS: fakeNs([new Error("internal error; reference = x"), Response.json(good)]) }, { updated: "prev" }).catch((e) => ({ threw: e.message }));
+check("a first call that throws is tried once more", [calls.length, viaDo], [2, good]);
+check("the object is the named one, placed with the enam hint", [calls[0].id, calls[0].opts, MAXPREPS_DO_NAME], ["id:maxpreps-enam", { locationHint: "enam" }, "maxpreps-enam"]);
+check("the previous snapshot goes in the POST body", [calls[1]?.method, calls[1]?.body], ["POST", '{"updated":"prev"}']);
+threw = null;
+try { await fetchSportsFromUS({ MAXPREPS: fakeNs([Response.json({ error: "MaxPreps: every sport failed (…)" }, { status: 502 })]) }, null); } catch (e) { threw = e.message; }
+check("the object's 502 throws its reason, so the last snapshot stays", threw, "MaxPreps: every sport failed (…)");
+threw = null;
+try { await fetchSportsFromUS({ MAXPREPS: fakeNs([new Error("a"), new Error("internal error twice")]) }, null); } catch (e) { threw = e.message; }
+check("two failed calls throw", threw, "internal error twice");
 
 console.log("\nsportsDue:");
 const T0 = Date.parse("2026-12-16T21:00:00Z");

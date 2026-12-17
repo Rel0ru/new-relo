@@ -121,7 +121,9 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   forfeit, url }` with Crosby's score in `us`. A sport whose page failed keeps
   its previous games with `stale` (when they were fetched), or `games: null`
   when there was nothing to keep. Written by the cron about hourly
-  (`sportsDue()`) and warmed by `loadSports()` on a cold cache. Self-heals.
+  (`sportsDue()`) and warmed by `loadSports()` on a cold cache, both through
+  the `MaxPrepsFetcher` Durable Object in eastern North America (MaxPreps
+  refuses European Cloudflare locations). Self-heals.
   Low risk.
 - **`purpleair`** — nearby PurpleAir sensors for `/air`, shape `{ attemptedAt,
   sensors: [{ i, mi }], sensorsAt, reading: { pm25, n, of, at }, error,

@@ -236,6 +236,57 @@ export async function fetchSports(prev, now = Date.now(), fetchOne = fetchSport)
   return { snapshot: { updated: new Date(now).toISOString(), sports }, failed };
 }
 
+// --- Fetching from the United States -----------------------------------------
+//
+// MaxPreps answers "403 - Forbidden" to requests that reach it through a
+// European Cloudflare location, and a Cron Trigger can run in any of them. On
+// 2026-12-16 a throwaway Worker's every-minute cron fetched the football page
+// directly from MIA and DFW (200) and from AMS and OTP (403, all eight pages
+// alike); the same requests made from a Durable Object created with
+// locationHint "enam" ran in IAD and got 200 every time. The first production
+// tick after /sports shipped failed this way (HTTP 403 for every sport).
+//
+// So the fetch runs inside this Durable Object, placed once in eastern North
+// America (a location hint applies when the object is created, and it stays
+// there). It is a plain class with a fetch() handler, not an RPC class, so the
+// module still loads in Node for the tests.
+export const MAXPREPS_DO_NAME = "maxpreps-enam";
+export class MaxPrepsFetcher {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+  // POST the previous snapshot (or null); answers { snapshot, failed }, or a
+  // 502 with { error } when every sport failed.
+  async fetch(request) {
+    const prev = await request.json().catch(() => null);
+    try {
+      return Response.json(await fetchSports(prev));
+    } catch (e) {
+      return Response.json({ error: (e && e.message) || String(e) }, { status: 502 });
+    }
+  }
+}
+
+// fetchSports() as run from the Durable Object when the binding exists (the
+// deployed Worker), or in place when it does not (tests, a local run). The
+// first call to a newly created object can fail with an internal error before
+// it answers (seen once on 2026-12-16), so a thrown call is tried once more.
+export async function fetchSportsFromUS(env, prev) {
+  if (!env?.MAXPREPS) return fetchSports(prev);
+  const stub = env.MAXPREPS.get(env.MAXPREPS.idFromName(MAXPREPS_DO_NAME), { locationHint: "enam" });
+  const call = () => stub.fetch("https://maxpreps-fetcher/sports", { method: "POST", body: JSON.stringify(prev ?? null) });
+  let res;
+  try {
+    res = await call();
+  } catch {
+    res = await call();
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.snapshot) throw new Error(body.error || `MaxPreps fetcher: HTTP ${res.status}`);
+  return body;
+}
+
 // About hourly: scores land on MaxPreps the night of a game, and eight pages of
 // about half a megabyte each every 15 minutes would be more than that needs.
 export const SPORTS_MAX_AGE_MS = 55 * 60 * 1000;
@@ -255,7 +306,7 @@ export async function loadSports(env) {
   }
   if (!data || !Array.isArray(data.sports)) {
     try {
-      data = (await fetchSports(null)).snapshot;
+      data = (await fetchSportsFromUS(env, null)).snapshot;
       await env.WEATHER.put(SPORTS_KV_KEY, JSON.stringify(data));
     } catch (e) {
       console.error("sports cold fetch failed:", e && e.stack);
