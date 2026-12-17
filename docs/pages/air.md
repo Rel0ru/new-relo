@@ -2,8 +2,8 @@
 
 The US Air Quality Index for the area that includes Crosby, measured by the
 area's monitors when they report and a model's estimate when they do not, with
-a per-pollutant breakdown, health guidance, and the record of outages that left
-the page on the model.
+a per-pollutant breakdown, health guidance, TCEQ's AQI forecast for the next
+few days, and the record of outages that left the page on the model.
 
 | | |
 |---|---|
@@ -22,6 +22,7 @@ the page on the model.
 | Per-pollutant sub-index cards (O₃, PM2.5, PM10), dominant flagged, each naming its monitor site | `weather.aqi.subIndices` + `aqi.sites` |
 | Category health guidance (`aqiHealth`) | derived from the AQI value |
 | "Nearby ozone monitor" card (`nearbyOzoneCard`) — Channelview C15, "Measured" with a `dateStamp()`, and a native `<details>` "i" expander | `weather.aqi.nearby`; **card hidden entirely when absent** |
+| "Air quality forecast" / "Pronóstico de calidad del aire" (`aqiForecastCard`/`aqiForecastMd`), `data-nosnippet`: one card per day from today on (Central time), colored by `AQI_BANDS`, with the day's category, the pollutants forecast at it when it is above Good, the number only when the agency forecast one, and any Action Day; then who issued it and when (a `<time>`), "through EPA's AirNow", and a link to TCEQ's forecast page. Shown whether the number above is measured or modeled; hidden when there is no forecast or every day has passed | `weather.aqi.forecast` |
 | EPA-band "how to read the AQI" table | static |
 | Evergreen Gulf Coast ozone / PM2.5 guide — ozone peaks on hot stagnant afternoons; TCEQ Ozone Action Days | static |
 | Source note (`aqiSourceNote`) — names the per-pollutant monitors, or says modeled | derived |
@@ -71,6 +72,22 @@ The nearby-ozone cross-reference (`fetchNearbyOzone`) is a separate
 failure-tolerant call to AirNow's **observations-by-monitoring-site** endpoint
 (`/aq/data/`) — an active service, not one of the by-zip endpoints retiring in
 fall 2026. It attaches only when both it and the headline AQI resolve.
+
+**The forecast** (`fetchAqiForecast`) is TCEQ's daily category forecast for
+the Houston-Galveston-Brazoria area, from AirNow's
+`/aq/forecast/current/ziplatlong/` with the same key, canaried from the
+deployed Worker on 2026-12-17 (the retired `/aq/forecast/latLong/` and
+`/aq/forecast/zipCode/` answer 410). It is a separate failure-tolerant call,
+attached as `aqi.forecast` like the ozone cross-check, and it kept arriving
+while TCEQ's monitor readings did not (its IT outage, Dec 2026; the forecast
+then was issued Dec 15 for Dec 16–18). `parseAqiForecast()` keeps each day's
+newest issue, takes the day's highest category (1–6, `AQI_BANDS` order;
+anything else is dropped), names the pollutants forecast at it, and keeps a
+number only when AirNow's `aqi` is not -1. TCEQ forecasts categories only, so
+the card says "It forecasts the category, not a number" when no day has one.
+AirNow's `discussion` is linked only when it is an https address (for TCEQ, its
+forecast page). The forecast is page content: `/api/air` and MCP do not carry
+it. `scripts/test-air-forecast.mjs`.
 
 **Endpoint retirement, already handled:** the legacy
 `/aq/observation/latLong/current/` endpoint retires 2026-09-30; we migrated to

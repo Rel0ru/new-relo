@@ -18,7 +18,7 @@ import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, weatherTabs, linkRow, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { fetchUv, uvCurrent, uvPeakToday, uvPeakOn, uvFocusDate, uvCategory, ctDateStr, fetchAqi, fetchNearbyOzone,
-         aqiCategory, aqiApiObject, uvAltSource, uvAttributionHtml, uvAttributionMd, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
+         aqiCategory, aqiApiObject, fetchAqiForecast, uvAltSource, uvAttributionHtml, uvAttributionMd, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
 import { pollenCatLabel, pollenCatRank } from "./pollen.js";
 import { climateHtml, climateMarkdown } from "./climate.js";
 
@@ -42,7 +42,7 @@ export async function fetchWeather(env, { cron = false } = {}) {
   // and the air-quality index (AirNow measured, Open-Meteo modeled fallback)
   // are independent. UV and AQI are each failure-tolerant (null on error) so a
   // third-party hiccup can never block the NWS refresh.
-  let [forecast, hourly, alertsData, uv, aqi, nearbyOzone] = await Promise.all([
+  let [forecast, hourly, alertsData, uv, aqi, nearbyOzone, aqiForecast] = await Promise.all([
     getJson(forecastUrl),
     getJson(hourlyUrl),
     getJson(`https://api.weather.gov/alerts/active?point=${LAT},${LON}`),
@@ -56,6 +56,10 @@ export async function fetchWeather(env, { cron = false } = {}) {
     }),
     fetchNearbyOzone(env).catch((e) => {
       console.error("Nearby ozone monitor fetch failed:", e && e.message);
+      return null;
+    }),
+    fetchAqiForecast(env).catch((e) => {
+      console.error("AirNow AQI forecast fetch failed:", String((e && e.message) || "").replace(/API_KEY=[^&\s"']*/gi, "API_KEY=…"));
       return null;
     }),
   ]);
@@ -72,6 +76,8 @@ export async function fetchWeather(env, { cron = false } = {}) {
   // quality, and the /air card + /api/air read it there). Kept even when the
   // headline falls back to modeled — a real nearby monitor reading is useful.
   if (aqi && nearbyOzone) aqi.nearby = nearbyOzone;
+  // TCEQ's forecast rides along the same way (the /air card reads it there).
+  if (aqi && aqiForecast) aqi.forecast = aqiForecast;
 
   return {
     updated: new Date().toISOString(),
