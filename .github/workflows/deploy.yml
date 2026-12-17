@@ -270,6 +270,11 @@ jobs:
       # per day, shown from today on in both languages, escaped.
       - name: Check air quality forecast
         run: node scripts/test-air-forecast.mjs
+      # /air's nearby PurpleAir sensors: EPA's correction and breakpoints,
+      # the cron's cadence and back-off, the card, and the licence (the API,
+      # MCP and feeds are the same with and without PurpleAir data).
+      - name: Check PurpleAir sensors
+        run: node scripts/test-purpleair.mjs
       # The app icons decide whether Chrome on Android installs a real WebAPK
       # and whether iOS Add to Home Screen shows the icon or a letter tile, and
       # both fail silently: every page still returns 200 and looks fine on a

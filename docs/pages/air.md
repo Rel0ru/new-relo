@@ -2,12 +2,13 @@
 
 The US Air Quality Index for the area that includes Crosby, measured by the
 area's monitors when they report and a model's estimate when they do not, with
-a per-pollutant breakdown, health guidance, TCEQ's AQI forecast for the next
-few days, and the record of outages that left the page on the model.
+a per-pollutant breakdown, health guidance, the median of nearby PurpleAir
+sensors, TCEQ's AQI forecast for the next few days, and the record of outages
+that left the page on the model.
 
 | | |
 |---|---|
-| **Handlers** | `airHtml(weather, lang, outages)` / `airMarkdown(weather, lang, outages)` — `src/features/air.js` |
+| **Handlers** | `airHtml(weather, lang, outages, sensors)` / `airMarkdown(weather, lang, outages, sensors)` — `src/features/air.js` |
 | **Route** | `PAGE_HANDLERS["/air"]` (`src/router.js`) |
 | **Spanish** | `/es/air` |
 | **Cache** | `public, max-age=600` |
@@ -22,6 +23,7 @@ few days, and the record of outages that left the page on the model.
 | Per-pollutant sub-index cards (O₃, PM2.5, PM10), dominant flagged, each naming its monitor site | `weather.aqi.subIndices` + `aqi.sites` |
 | Category health guidance (`aqiHealth`) | derived from the AQI value |
 | "Nearby ozone monitor" card (`nearbyOzoneCard`) — Channelview C15, "Measured" with a `dateStamp()`, and a native `<details>` "i" expander | `weather.aqi.nearby`; **card hidden entirely when absent** |
+| "Nearby air sensors" / "Sensores de aire cercanos" (`purpleAirCardHtml`/`purpleAirMd`, `src/features/purpleair.js`), `data-nosnippet`: the EPA-corrected PM2.5 median in µg/m³, its category on the AQI's PM2.5 scale (colored by `AQI_BANDS`), how many sensors and how far, that they are low-cost sensors and not the official AQI, a `dateStamp()`, then "Powered by PurpleAir" with a link and PurpleAir's disclaimer, both in English marked `lang="en"` on `/es`. Hidden when there is no reading under three hours old | KV `purpleair` (`loadPurpleAir()`) |
 | "Air quality forecast" / "Pronóstico de calidad del aire" (`aqiForecastCard`/`aqiForecastMd`), `data-nosnippet`: one card per day from today on (Central time), colored by `AQI_BANDS`, with the day's category, the pollutants forecast at it when it is above Good, the number only when the agency forecast one, and any Action Day; then who issued it and when (a `<time>`), "through EPA's AirNow", and a link to TCEQ's forecast page. Shown whether the number above is measured or modeled; hidden when there is no forecast or every day has passed | `weather.aqi.forecast` |
 | EPA-band "how to read the AQI" table | static |
 | Evergreen Gulf Coast ozone / PM2.5 guide — ozone peaks on hot stagnant afternoons; TCEQ Ozone Action Days | static |
@@ -88,6 +90,15 @@ the card says "It forecasts the category, not a number" when no day has one.
 AirNow's `discussion` is linked only when it is an https address (for TCEQ, its
 forecast page). The forecast is page content: `/api/air` and MCP do not carry
 it. `scripts/test-air-forecast.mjs`.
+
+**Nearby sensors** come from PurpleAir through the cron only (KV `purpleair`,
+about hourly; a page request never calls PurpleAir). The median of the outdoor
+sensors within 15 miles whose two channels agree, each 1-hour average corrected
+with EPA's formula, needing at least three; method, licence, attribution and
+cost are in `docs/ops/purpleair.md`. The licence keeps the readings on this
+page: `/api/air`, `/api/weather`, MCP and the feeds do not carry them, and
+`scripts/test-purpleair.mjs` checks that they are the same with and without
+the key. A failed KV read drops only the card.
 
 **Endpoint retirement, already handled:** the legacy
 `/aq/observation/latLong/current/` endpoint retires 2026-09-30; we migrated to

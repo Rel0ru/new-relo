@@ -1,6 +1,6 @@
 ---
 name: kv
-description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the thirteen content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` + `sports` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /sports, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
+description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the fourteen content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` + `sports` + `purpleair` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /sports, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
 argument-hint: "[list | get <key> | put <key> <json> | delete <key>]  (key = weather | calendar | sports | water | fishing | tropics | pollen | traffic | burnban | news | mcp_metrics)"
 allowed-tools: Bash(npx wrangler kv key list *), Bash(npx wrangler kv key get *)
 ---
@@ -31,7 +31,7 @@ genuinely cold local cache, delete the state:
 rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
 ```
 
-## The thirteen content keys (different owners, different risk)
+## The fourteen content keys (different owners, different risk)
 - **`weather`** — NWS forecast + active alerts, shape
   `{ updated, place, periods, hourly, alerts, uv, aqi }`. `uv` is
   `{ hourly: [{date, hour, value}], daily?, degraded?, source? }`; `source:
@@ -125,6 +125,16 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   the `MaxPrepsFetcher` Durable Object in eastern North America (MaxPreps
   refuses European Cloudflare locations). Self-heals.
   Low risk.
+- **`purpleair`** — nearby PurpleAir sensors for `/air`, shape `{ attemptedAt,
+  sensors: [{ i, mi }], sensorsAt, reading: { pm25, n, of, at }, error,
+  backoffUntil?, updated }` (`src/features/purpleair.js`): sensor indexes and
+  distances only, never coordinates or names, and one EPA-corrected median.
+  Written by the cron about hourly while `PURPLEAIR_API_KEY` is set
+  (`purpleAirDue()`), never by a page request; `/air` hides a reading over
+  three hours old. **PurpleAir's licence: never paste its values into an
+  issue, a commit, a test fixture or chat, and never put them in an API
+  response** (`docs/ops/purpleair.md`). Deleting it is safe: the next due tick
+  lists the sensors again. Low risk.
 - **`burnban`** — Harris County outdoor-burning ban status from the Texas A&M
   Forest Service, shape `{ updated, status, startDate, neighbors,
   statusSince, trackingSince }`, plus `mapStatus`, `mapStartDate` and

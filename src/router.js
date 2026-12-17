@@ -19,6 +19,7 @@ import { SITE, UPSTREAM_TIMEOUT_MS } from "./config.js";
 import { linkHeader } from "./lib/http.js";
 import { centralStamp } from "./lib/format.js";
 import { airHtml, airMarkdown, apiAir, loadAirOutages } from "./features/air.js";
+import { loadPurpleAir } from "./features/purpleair.js";
 import { uvHtml, uvMarkdown } from "./features/uv.js";
 import { loadWeather, renderHtml, renderMarkdown, apiWeather, badgeSvg } from "./features/weather.js";
 import { aboutHtml, aboutMarkdown } from "./pages/about.js";
@@ -693,11 +694,11 @@ const PAGE_HANDLERS = {
   "/air": {
     source: "the air-quality monitors",
     load: async (c) => {
-      const [weather, outages] = await Promise.all([weatherData(c), loadAirOutages(c.env).catch(() => null)]);
-      return { weather, outages };
+      const [weather, outages, sensors] = await Promise.all([weatherData(c), loadAirOutages(c.env).catch(() => null), loadPurpleAir(c.env).catch(() => null)]);
+      return { weather, outages, sensors };
     },
-    html: (d, lang) => airHtml(d.weather, lang, d.outages),
-    md: (d, lang) => airMarkdown(d.weather, lang, d.outages),
+    html: (d, lang) => airHtml(d.weather, lang, d.outages, d.sensors),
+    md: (d, lang) => airMarkdown(d.weather, lang, d.outages, d.sensors),
   },
   "/uv": { source: "the EPA's UV forecast", load: weatherData, html: uvHtml, md: uvMarkdown },
   "/burn-ban": {

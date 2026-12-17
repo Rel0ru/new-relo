@@ -169,7 +169,7 @@ which would read as "just now".
 
 ## `lastAttempt` is an attempt, not a tick
 
-Seven feeds are throttled — `calendar` ~3h, `sports` (MaxPreps) ~1h, `tropics` ~1h all year, `severe` (the SPC outlook) and `tides` (Morgans Point) ~30 min, `climate` (Houston's record) once per Central date, `pollen` skipped on
+Eight feeds are throttled — `calendar` ~3h, `sports` (MaxPreps) ~1h, `purpleair` ~1h, `tropics` ~1h all year, `severe` (the SPC outlook) and `tides` (Morgans Point) ~30 min, `climate` (Houston's record) once per Central date, `pollen` skipped on
 Sat/Sun and otherwise attempted only once the cached count is no longer
 today's — so most cron ticks skip them. A skipped tick is **not** an attempt:
 it records nothing, and `recordCronRun()` carries the previous attempt
@@ -180,6 +180,16 @@ nothing reset it.
 Worker IPs, so that key is written out-of-band by a Claude routine; nothing in
 the Worker ever attempts that fetch, and reporting a fabricated attempt would be
 worse than reporting none. Its **content** is still tracked — see below.
+
+## `purpleair`: status only
+
+The nearby PurpleAir sensors on `/air` (`src/features/purpleair.js`) have their
+own key, written about hourly and only while `PURPLEAIR_API_KEY` is set; with
+no key the row stays `lastAttempt: null, ok: null`. A failure carries its
+reason ("PurpleAir request failed: 429") and the cron backs off an hour on a
+429 and six on a 402 or 403. `dataChangedAt` fingerprints only the stored
+reading, not the bookkeeping. The row never carries a value: PurpleAir's
+licence keeps its data on the pages (`docs/ops/purpleair.md`).
 
 ## `air` and `uv` are rows carved out of `weather`
 

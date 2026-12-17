@@ -181,9 +181,9 @@ export const PAGES = [
     path: "/air", section: "weather", maxAge: 600,
     name: { en: "Air Quality", es: "Calidad del aire" },
     nav: { en: "Air Quality", es: "Calidad del aire", desktop: false },
-    desc: { en: "Measured AQI for the Houston / Crosby area from EPA/AirNow, with a per-pollutant breakdown.", es: "AQI medido para la zona de Houston / Crosby de EPA/AirNow, con desglose por contaminante." },
-    llms: "Measured US Air Quality Index (AQI) for the Houston-Galveston-Brazoria reporting area that includes Crosby, from EPA/AirNow monitors, with a per-pollutant breakdown and health guidance (Open-Meteo modeled fallback when AirNow isn't reporting).",
-    feeds: ["air"],
+    desc: { en: "AQI for the Houston / Crosby area from EPA/AirNow monitors, or a model when they are not reporting, with nearby sensors and TCEQ's forecast.", es: "AQI para la zona de Houston / Crosby de monitores de EPA/AirNow, o de un modelo cuando no reportan, con sensores cercanos y el pronóstico de la TCEQ." },
+    llms: "US Air Quality Index (AQI) for the Houston-Galveston-Brazoria reporting area that includes Crosby, from EPA/AirNow monitors (Open-Meteo modeled fallback when AirNow isn't reporting), with a per-pollutant breakdown, health guidance, TCEQ's AQI forecast, and the median of nearby PurpleAir sensors corrected with EPA's formula (shown on the page only).",
+    feeds: ["air", "purpleair"],
   },
   {
     path: "/uv", section: "weather", maxAge: 900,

@@ -13,7 +13,8 @@
 // publishes none the hourly floor is the only thing that ends the retry),
 // calendar about every three hours (calendarDue(): the district adds and moves
 // events daily), MaxPreps sports about hourly (sportsDue(): scores land the
-// night of a game), and burnban every tick (one small ArcGIS query; on
+// night of a game), PurpleAir about hourly (purpleAirDue(): its readings are
+// 1-hour averages, and each call costs API points), and burnban every tick (one small ArcGIS query; on
 // 2026-11-16 the 4-hour gate it had added up to four hours to the map's own
 // lag behind the Fire Marshal's Office).
 //
@@ -40,6 +41,7 @@ import { fetchTides, tidesDue, TIDES_KV_KEY } from "./features/tides.js";
 import { fetchClimate, climateDue, CLIMATE_KV_KEY } from "./features/climate.js";
 import { fetchTraffic, TRAFFIC_KV_KEY } from "./features/traffic.js";
 import { fetchSportsFromUS, sportsDue, SPORTS_KV_KEY } from "./features/sports.js";
+import { refreshPurpleAir, purpleAirDue, PURPLEAIR_KV_KEY } from "./features/purpleair.js";
 import { fetchPollen, POLLEN_KV_KEY } from "./features/pollen.js";
 import { fetchBurnBan, fetchHcfmoLift, applyHcfmoLift, burnbanHistory, BURNBAN_KV_KEY } from "./features/burnban.js";
 import { ctDateStr, carryUvToday, uvNightlyGap } from "./features/air.js";
@@ -306,6 +308,26 @@ export async function scheduled(event, env, ctx) {
     } catch (e) {
       console.error("Cron sports refresh failed:", e && e.stack);
       run.failed("sports", e);
+    }
+    // Nearby PurpleAir sensors for /air, about hourly (purpleAirDue(),
+    // src/features/purpleair.js), only when PURPLEAIR_API_KEY is set. The
+    // state is stored even on a failure (its attempt time and any back-off,
+    // the last good reading kept), so a failing key is not retried every tick.
+    // The readings stay in this key and on the /air pages: never in the API,
+    // MCP or the feeds (PurpleAir's licence, docs/ops/purpleair.md).
+    try {
+      if (env.PURPLEAIR_API_KEY) {
+        const cur = await env.WEATHER.get(PURPLEAIR_KV_KEY, "json");
+        if (purpleAirDue(cur)) {
+          const { state, error } = await refreshPurpleAir(env, cur);
+          await env.WEATHER.put(PURPLEAIR_KV_KEY, JSON.stringify(state));
+          if (error) run.failed("purpleair", error);
+          else run.ok("purpleair");
+        }
+      }
+    } catch (e) {
+      console.error("Cron PurpleAir refresh failed:", e && e.stack);
+      run.failed("purpleair", e);
     }
     // File what this tick observed in the record (src/record.js). After every
     // cache write, so the record can never cost a live page its refresh.
