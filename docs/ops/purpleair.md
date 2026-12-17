@@ -30,7 +30,12 @@ What follows for this site:
 
 - **Written notice before the card goes live.** The owner sends it from the
   PurpleAir account's email to contact@purpleair.com, describing the use
-  below. Sent: not yet (2026-12-17). Record the date here when it is sent.
+  below. **Sent 2026-12-17, 6:48 AM CT**, by the owner from the account's
+  email, subject "Written notice of use of PurpleAir data: crosbynews.com". It
+  describes the card on `/air` and `/es/air` (and the page's Markdown
+  version), the hourly server-side fetch, that the data is not offered through
+  the API, feeds, downloads or AI tools, and the attribution below. A reply
+  from PurpleAir that asks for changes goes here.
 - **The readings stay on the `/air` pages**, HTML and Markdown. Never in
   `/api/*`, MCP, the RSS feeds, `llms.txt`, the D1 record, an issue, a commit
   or a test fixture (`scripts/fixtures/kv/purpleair.json` is invented). Never
