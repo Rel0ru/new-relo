@@ -17,7 +17,7 @@ bare "no alerts" page is thin content).
 | Block | Source |
 |---|---|
 | Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Below about 400 px it wraps to a second line rather than scrolling, so the current tab stays on screen (`test-layout` pins it at 320 and 375 px). Not in the Markdown version | static |
-| Status panel — active count, or an all-clear | `weather` KV `alerts` |
+| Status panel — active count, or an all-clear. With alerts its title is the `<h2>` above each alert's `<h3>`, so no heading level is skipped (`scripts/test-headings.mjs`) | `weather` KV `alerts` |
 | Emergency-resources row, directly under the status panel | static, links `/emergency` |
 | Full alert products — event, headline, description, instruction, effective/expires | `weather` KV `alerts`, verbatim NWS |
 | **Severe storm outlook** (`severeOutlookHtml()` / `severeOutlookMarkdown()`, `src/features/severe.js`): the Storm Prediction Center's day 1-3 categorical risk at Crosby's point, each period with its words ("Marginal risk (level 1 of 5)", "No thunderstorms forecast") and SPC's one-line meaning, a hand-written Spanish version, and a note that it is a forecast, not a warning. Periods that have ended are dropped. `data-nosnippet` on the list | `severe` KV (see Data) |

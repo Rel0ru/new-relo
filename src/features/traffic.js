@@ -272,11 +272,11 @@ export function trafficHtml(data, lang) {
     incidents === null
       ? `<p class="none">${T(lang, "Incident data is not available right now. TranStar's own map is linked below.", "Los datos de incidentes no están disponibles en este momento. El mapa de TranStar está enlazado más abajo.")}</p>`
       : incidents.length
-        ? `<div class="status status-inc" role="status"><span class="status-icon" aria-hidden="true">&#9888;</span><div><p class="status-title">${
+        ? `<div class="status status-inc" role="status"><span class="status-icon" aria-hidden="true">&#9888;</span><div><h2 class="status-title">${
             incidents.length === 1
               ? T(lang, "1 incident on Crosby-area roads", "1 incidente en los caminos del área de Crosby")
               : T(lang, `${incidents.length} incidents on Crosby-area roads`, `${incidents.length} incidentes en los caminos del área de Crosby`)
-          }</p><p class="status-sub">${T(lang, "Each one is listed below. Houston TranStar updates them about once a minute.", "Cada uno aparece abajo. Houston TranStar los actualiza más o menos cada minuto.")}</p></div></div>`
+          }</h2><p class="status-sub">${T(lang, "Each one is listed below. Houston TranStar updates them about once a minute.", "Cada uno aparece abajo. Houston TranStar los actualiza más o menos cada minuto.")}</p></div></div>`
         : `<div class="status status-ok" role="status"><span class="status-icon" aria-hidden="true">&#10004;</span><div><p class="status-title">${T(lang, "No incidents on Crosby-area roads", "Sin incidentes en los caminos del área de Crosby")}</p><p class="status-sub">${T(lang, "TranStar is reporting no monitored incidents on US-90, FM-2100, FM-1942, or the Crosby stretch of IH-10 East right now.", "TranStar no reporta incidentes en US-90, FM-2100, FM-1942 ni el tramo de Crosby de IH-10 East en este momento.")}</p></div></div>`;
 
   const incidentCards = (incidents ?? [])

@@ -15,7 +15,7 @@ Incidents and lane closures on the Crosby-area corridors, from Houston TranStar.
 
 | Block | Source |
 |---|---|
-| Incident cards — road, location, type, status, lanes affected | `traffic` KV `incidents` |
+| Incident cards — road, location, type, status, lanes affected. Each location is an `<h3>` under the status panel's title, an `<h2>` while there are incidents (`scripts/test-headings.mjs`) | `traffic` KV `incidents` |
 | **High-water incidents render red** (`trafficIsWater`) | type matching `/high water\|flood/i` |
 | Lane-closure cards — location, schedule, lanes, status | `traffic` KV `closures` |
 | Camera links (`TRAFFIC_CAMERAS` → `transtarCameraPage`) | static catalog → TranStar's own per-roadway camera pages |
