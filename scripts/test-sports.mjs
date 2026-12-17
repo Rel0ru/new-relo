@@ -146,7 +146,7 @@ const doBody = await doRes.json();
 check("one sport up: 200, its games, the rest named as failed", [doRes.status, doBody.snapshot.sports[0].games.length, doBody.failed.length, doBody.failed[0]], [200, 10, 7, "volleyball: MaxPreps volleyball: HTTP 403"]);
 globalThis.fetch = async () => new Response("<h1>403 - Forbidden</h1>", { status: 403 });
 const allDown = await new MaxPrepsFetcher({}, {}).fetch(new Request("https://maxpreps-fetcher/sports", { method: "POST", body: "null" }));
-check("every sport refused: 502 with the reason", [allDown.status, (await allDown.json()).error.slice(0, 68)], [502, "MaxPreps: every sport failed (football: MaxPreps football: HTTP 403;"]);
+check("every sport refused: 502 with the reason", [allDown.status, (await allDown.json()).error?.slice(0, 68)], [502, "MaxPreps: every sport failed (football: MaxPreps football: HTTP 403;"]);
 globalThis.fetch = realFetch;
 
 const calls = [];
@@ -162,10 +162,10 @@ const fakeNs = (answers) => ({
   }),
 });
 const good = { snapshot: { updated: "2026-12-17T05:00:00.000Z", sports: [] }, failed: [] };
-const viaDo = await fetchSportsFromUS({ MAXPREPS: fakeNs([new Error("internal error; reference = x"), Response.json(good)]) }, { updated: "prev" });
+const viaDo = await fetchSportsFromUS({ MAXPREPS: fakeNs([new Error("internal error; reference = x"), Response.json(good)]) }, { updated: "prev" }).catch((e) => ({ threw: e.message }));
 check("a first call that throws is tried once more", [calls.length, viaDo], [2, good]);
 check("the object is the named one, placed with the enam hint", [calls[0].id, calls[0].opts, MAXPREPS_DO_NAME], ["id:maxpreps-enam", { locationHint: "enam" }, "maxpreps-enam"]);
-check("the previous snapshot goes in the POST body", [calls[1].method, calls[1].body], ["POST", '{"updated":"prev"}']);
+check("the previous snapshot goes in the POST body", [calls[1]?.method, calls[1]?.body], ["POST", '{"updated":"prev"}']);
 threw = null;
 try { await fetchSportsFromUS({ MAXPREPS: fakeNs([Response.json({ error: "MaxPreps: every sport failed (…)" }, { status: 502 })]) }, null); } catch (e) { threw = e.message; }
 check("the object's 502 throws its reason, so the last snapshot stays", threw, "MaxPreps: every sport failed (…)");
