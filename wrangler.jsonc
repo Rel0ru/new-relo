@@ -49,6 +49,16 @@
   },
 
   // Refresh the cached weather every 15 minutes.
+  // /sports fetches MaxPreps from this object, placed in eastern North America:
+  // MaxPreps answers 403 to European Cloudflare locations, where a cron can run
+  // (src/features/sports.js, docs/pages/sports.md).
+  "durable_objects": {
+    "bindings": [{ "name": "MAXPREPS", "class_name": "MaxPrepsFetcher" }]
+  },
+  "migrations": [
+    { "tag": "v1-maxprepsfetcher", "new_sqlite_classes": ["MaxPrepsFetcher"] }
+  ],
+
   "triggers": {
     "crons": ["*/15 * * * *"]
   },

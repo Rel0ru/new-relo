@@ -24,6 +24,9 @@ paths:
   `scripts/check-fetch-timeouts.mjs` counts the calls.
 - `news` is written out-of-band by a routine, because Google News blocks
   Worker IPs (`docs/ops/news-pipeline.md`).
+- `sports` is fetched inside the `MaxPrepsFetcher` Durable Object, placed in
+  eastern North America, because MaxPreps answers 403 to European Cloudflare
+  locations and a cron can run in any (`docs/pages/sports.md`).
 - Keys, owners and cadence are in `.claude/skills/kv/SKILL.md`.
 
 ## D1 `crosby-record` (`env.DB`) holds everything after

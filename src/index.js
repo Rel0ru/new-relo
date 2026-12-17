@@ -15,6 +15,12 @@ import { PAGE_PATHS, ENDPOINTS } from "./registry.js";
 import { recordHit } from "./metrics.js";
 import { scheduled } from "./cron.js";
 
+import { MaxPrepsFetcher } from "./features/sports.js";
+
+// The Durable Object class that fetches MaxPreps from eastern North America
+// (src/features/sports.js); wrangler.jsonc binds it as MAXPREPS.
+export { MaxPrepsFetcher };
+
 // PAGE_PATHS (registry.js) is every content path in both languages. The
 // wrapper below stamps those responses with `Link: rel="canonical"`, so the
 // content-negotiated `?format=md` variants consolidate onto one URL for
