@@ -70,12 +70,22 @@ The page gives the concentration and the category, not an AQI number: EPA's
 PM2.5 index is a 24-hour (NowCast) value and this is a 1-hour average.
 
 **Checked 2026-12-17** against AirFire's export of the Fire and Smoke Map's
-corrected values (`airfire-data-exports…/pas.csv`, not used by the site): for
-34 sensors in the box, Eq. 4 on the 60-minute averages came within a few
-tenths of AirFire's hourly `epa_pm25`, the gap following the half hour between
-the two reads. The 10-minute averages did not match as well. Eq. 4's
-transcription is continuous at each breakpoint; `test-purpleair` pins values
-on both sides of each, worked out by hand.
+corrected values (`airfire-data-exports…/pas.csv`, not used by the site), for
+the 33 sensors in the box with humidity:
+
+- **The formula.** This code's Eq. 4 applied to AirFire's own hourly
+  `raw_pm25` (with each sensor's humidity from this site's read half an hour
+  later) gives AirFire's `epa_pm25` within 0.5 µg/m³ for 31 of 33 sensors,
+  within 1.04 for all (median gap 0.22).
+- **The inputs.** Eq. 4 on PurpleAir's 60-minute averages read at 03:34 UTC,
+  against AirFire's 03:00 hour: within 1 µg/m³ for 26 of 33 (median gap
+  0.56, largest 5.2, this site's value usually the lower). The two cover
+  different hours, and the largest gaps are where AirFire's raw value is far
+  higher (28.6 against 19.4 for one sensor), so the readings moved between
+  them. The 10-minute averages matched worse.
+
+Eq. 4's transcription is continuous at each breakpoint; `test-purpleair` pins
+values on both sides of each, worked out by hand.
 
 ## Cadence and cost
 
@@ -85,12 +95,15 @@ on both sides of each, worked out by hand.
 - A 429 backs off an hour; a 402 (out of points) or 403 six hours. The state
   is stored on a failure, so a failure is not retried every tick, and the last
   good reading is kept.
-- Points: PurpleAir charges a base cost of at most 5 points a call plus each
-  field's cost per row (1 point for a one-channel field, 2 for a two-channel
-  average, per its "API Pricing" article). The hourly call asks for 4 fields
-  of about 23 sensors: at most about 120 points, so about 2,900 a day and
-  88,000 a month, plus a daily list call of a few hundred. The account started
-  with 1,000,000 free points (999,895 left on 2026-12-17 after the canaries),
-  enough for about 11 months. After that, the smallest purchase is $10 for
-  1,000,000 points (100,000 per dollar), about $1 a month.
+- Points, computed from PurpleAir's "API Pricing" article, not yet observed
+  per call: a base cost of at most 5 points a call plus each field's cost per
+  row (1 point for a one-channel field, 2 for a two-channel average). The
+  hourly call asks for 4 fields of about 23 sensors: at most about 120
+  points, so about 2,900 a day and 88,000 a month, plus a daily list call of
+  a few hundred. The account started with 1,000,000 free points; the
+  organization endpoint read 999,715 after the 2026-12-17 canaries (its
+  balance lagged the calls, so no single call's cost could be read from it).
+  That lasts about 11 months. After that, the smallest purchase is $10 for
+  1,000,000 points (100,000 per dollar), about $1 a month. Read the balance
+  at develop.purpleair.com after the first live day to confirm.
 - `/api/health` row `purpleair` (`docs/endpoints/api/health.md`).

@@ -22,9 +22,9 @@
 //     Eq. 4) with the sensor's humidity. A negative result is 0.
 // The page shows the median over sensors within PA_RADIUS_MI of Crosby, and
 // where it falls on the AQI's PM2.5 scale (EPA-454/B-24-002, May 2026,
-// Table 6). Checked 2026-12-17 against AirFire's EPA-corrected export of the
-// same sensors: within a few tenths, the gap matching the half hour between
-// the two reads.
+// Table 6). Checked 2026-12-17 against AirFire's EPA-corrected export: this
+// Eq. 4 on AirFire's own hourly raw values gives its corrected values within
+// 0.5 µg/m³ for 31 of 33 sensors (docs/ops/purpleair.md, "Method").
 //
 // Cadence: the cron asks for readings about hourly and refreshes the list of
 // nearby sensors about daily (PurpleAir's guidelines: query only needed
