@@ -275,6 +275,10 @@ jobs:
       # MCP and feeds are the same with and without PurpleAir data).
       - name: Check PurpleAir sensors
         run: node scripts/test-purpleair.mjs
+      # No page skips a heading level, on a quiet day or a busy one (an active
+      # alert or traffic incident adds cards with their own headings).
+      - name: Check heading order
+        run: node scripts/test-headings.mjs
       # The app icons decide whether Chrome on Android installs a real WebAPK
       # and whether iOS Add to Home Screen shows the icon or a letter tile, and
       # both fail silently: every page still returns 200 and looks fine on a

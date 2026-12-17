@@ -124,7 +124,7 @@ export function alertsHtml(data, lang, burnban, severe) {
     ? `<section class="alerts" aria-label="${T(lang, "Active weather alerts", "Alertas meteorológicas activas")}">
     <div class="status status-alert">
       <span class="status-icon" aria-hidden="true">&#9888;</span>
-      <div><p class="status-title">${T(lang, `${alerts.length} active weather ${alerts.length === 1 ? "alert" : "alerts"}`, `${alerts.length} ${alerts.length === 1 ? "alerta meteorológica activa" : "alertas meteorológicas activas"}`)}</p>
+      <div><h2 class="status-title">${T(lang, `${alerts.length} active weather ${alerts.length === 1 ? "alert" : "alerts"}`, `${alerts.length} ${alerts.length === 1 ? "alerta meteorológica activa" : "alertas meteorológicas activas"}`)}</h2>
       <p class="status-sub">${T(lang, "for Crosby. The full text of each is below.", "para Crosby. El texto completo de cada una está abajo.")}</p></div>
     </div>${alerts
       .map(
