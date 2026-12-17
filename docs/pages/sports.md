@@ -82,10 +82,32 @@ stored with `games: null` and says "not available right now". The `sports`
 row on `/api/health` is `ok: false` naming the failed sports. Only when all
 eight fail does the fetch throw, leaving the whole last snapshot.
 
-The Worker reaches MaxPreps: a temporary canary on the deployed Worker fetched
-all eight pages and SI's page with HTTP 200 from two Cloudflare locations
-(ATL, CMH) on 2026-12-16. Both robots.txt files allow these paths
-(MaxPreps disallows `/*/schedule/all-time/`, which is not used).
+**The fetch runs in a Durable Object placed in eastern North America.**
+MaxPreps (itself behind Cloudflare) answers "403 - Forbidden" to requests that
+reach it through a European Cloudflare location, and a Cron Trigger can run in
+any location. The first production tick after this page shipped (2026-12-17
+03:30 UTC) got HTTP 403 for all eight sports. A throwaway Worker's
+every-minute cron then fetched the football page directly from MIA and DFW
+(200) and AMS and OTP (403), and through a Durable Object created with
+`locationHint: "enam"`, which ran in IAD and got 200 on every tick. So
+`fetchSportsFromUS(env, prev)` POSTs the previous snapshot to the
+`MaxPrepsFetcher` object named `maxpreps-enam` (binding `MAXPREPS` in
+`wrangler.jsonc`, exported from `src/index.js`), whose `fetch()` runs
+`fetchSports()` and answers `{ snapshot, failed }`, or a 502 with `{ error }`
+when every sport failed. The cron and `loadSports()`'s cold fetch both use it.
+A location hint applies when the object is first created, and it stays there.
+The first call to a new object once failed with an internal error, so a
+thrown call is tried once more. Without the binding (tests, a local run),
+`fetchSports()` runs in place.
+
+The class is a plain one with a `fetch()` handler rather than an RPC class
+extending `DurableObject`, so the module loads in Node without
+`cloudflare:workers`. It keeps no storage.
+
+Requests from a Worker's request path reach MaxPreps too: a temporary canary on
+the deployed Worker fetched all eight pages and SI's page with HTTP 200 from
+ATL and CMH on 2026-12-16. Both robots.txt files allow these paths (MaxPreps
+disallows `/*/schedule/all-time/`, which is not used).
 
 ## What a game says
 
@@ -118,5 +140,6 @@ season (`si-football-26-27.html`, read with a looser pattern of its own);
 neutral sites, deleted entries and a game to come (boys basketball 2026-27); a
 forfeit (girls soccer 2025-26); ties (boys soccer 2025-26); each validation
 throwing on a mutated entry; `fetchSports()` with one and with every sport
-failing; `sportsDue()`; and the page in both languages against
+failing; the Durable Object's handler and `fetchSportsFromUS()` (the `enam`
+hint, the one retry, a 502 throwing); `sportsDue()`; and the page in both languages against
 `scripts/fixtures/kv/sports.json`.

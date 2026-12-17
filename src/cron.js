@@ -39,7 +39,7 @@ import { fetchSevereOutlook, severeDue, SEVERE_KV_KEY } from "./features/severe.
 import { fetchTides, tidesDue, TIDES_KV_KEY } from "./features/tides.js";
 import { fetchClimate, climateDue, CLIMATE_KV_KEY } from "./features/climate.js";
 import { fetchTraffic, TRAFFIC_KV_KEY } from "./features/traffic.js";
-import { fetchSports, sportsDue, SPORTS_KV_KEY } from "./features/sports.js";
+import { fetchSportsFromUS, sportsDue, SPORTS_KV_KEY } from "./features/sports.js";
 import { fetchPollen, POLLEN_KV_KEY } from "./features/pollen.js";
 import { fetchBurnBan, fetchHcfmoLift, applyHcfmoLift, burnbanHistory, BURNBAN_KV_KEY } from "./features/burnban.js";
 import { ctDateStr, carryUvToday, uvNightlyGap } from "./features/air.js";
@@ -292,11 +292,13 @@ export async function scheduled(event, env, ctx) {
     // hourly (sportsDue(), src/features/sports.js). A sport whose page fails
     // keeps its last schedule inside the new snapshot, and the row reports the
     // failure; fetchSports() throws only when every sport fails, so a MaxPreps
-    // outage keeps the whole last snapshot.
+    // outage keeps the whole last snapshot. The fetch runs in a Durable Object
+    // placed in eastern North America: MaxPreps refuses European Cloudflare
+    // locations, and a cron can run in any (fetchSportsFromUS()).
     try {
       const cur = await env.WEATHER.get(SPORTS_KV_KEY, "json");
       if (sportsDue(cur)) {
-        const { snapshot, failed } = await fetchSports(cur);
+        const { snapshot, failed } = await fetchSportsFromUS(env, cur);
         await env.WEATHER.put(SPORTS_KV_KEY, JSON.stringify(snapshot));
         if (failed.length) run.failed("sports", new Error(`kept the last schedule for ${failed.join("; ")}`));
         else run.ok("sports");
