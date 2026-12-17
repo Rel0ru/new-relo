@@ -100,15 +100,17 @@ values on both sides of each, worked out by hand.
 - A 429 backs off an hour; a 402 (out of points) or 403 six hours. The state
   is stored on a failure, so a failure is not retried every tick, and the last
   good reading is kept.
-- Points, computed from PurpleAir's "API Pricing" article, not yet observed
-  per call: a base cost of at most 5 points a call plus each field's cost per
-  row (1 point for a one-channel field, 2 for a two-channel average). The
-  hourly call asks for 4 fields of about 23 sensors: at most about 120
-  points, so about 2,900 a day and 88,000 a month, plus a daily list call of
-  a few hundred. The account started with 1,000,000 free points; the
-  organization endpoint read 999,715 after the 2026-12-17 canaries (its
-  balance lagged the calls, so no single call's cost could be read from it).
-  That lasts about 11 months. After that, the smallest purchase is $10 for
-  1,000,000 points (100,000 per dollar), about $1 a month. Read the balance
-  at develop.purpleair.com after the first live day to confirm.
+- Points, measured on the first live day (2026-12-17, from the
+  organization endpoint's `remaining_points`): the hourly readings call cost
+  **125 points** (998,968 at 13:16 UTC, 998,843 at 14:02, with only the 14:00
+  call between). The balance fell 747 from the canaries (999,715) to 13:16,
+  covering the 13:00 tick's list and readings calls and possibly canary calls
+  counted late (the balance lagged the calls), so the daily list call costs
+  at most about 620. That is about 3,000 a day for readings and at most 620
+  for the list, at most about 110,000 a month. PurpleAir's
+  "API Pricing" article: a base cost of at most 5 a call plus each field's
+  cost per row. The 1,000,000 free points (998,843 left on 2026-12-17) last
+  at least about 9 months; after that the smallest purchase is $10 for 1,000,000
+  points (100,000 per dollar), about $1.10 a month. The balance is at
+  develop.purpleair.com.
 - `/api/health` row `purpleair` (`docs/endpoints/api/health.md`).
