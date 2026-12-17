@@ -58,7 +58,7 @@ export const MCP_SUPPORTED_VERSIONS = [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VER
 // Version moves in lockstep with `server.json`'s registry version on any
 // tool-set change — they drifted apart (1.2.0 vs 1.4.0) when `get_air_quality`
 // and `get_fishing` shipped without a bump, so both now carry the same number.
-export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.1", title: "Crosby, TX Weather" };
+export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.2", title: "Crosby, TX Weather" };
 // The official registry name (server.json `name`). serverInfo.name above is
 // the short name clients already see in initialize and stays as it is; the
 // discovery card carries both so a crawler can match the card to the listing.
@@ -120,7 +120,7 @@ export function mcpTools() {
       name: "get_current_conditions",
       title: "Current conditions",
       description:
-        "Current weather for Crosby, TX from the National Weather Service. The `current` block is the NWS hourly forecast period in effect at current.startTime: temperature (°F), sky, probabilityOfPrecipitation, feelsLike, dewpointF, humidityPercent, and wind speed as text in mph. Those are forecast values, not a station observation. `updated` is when this data was refreshed. Also the EPA UV index, a summary of measured air quality (for AQI detail use get_air_quality), and sunrise/sunset. For an AQI-only question, use get_air_quality.",
+        "Current weather for Crosby, TX from the National Weather Service. The `current` block is the NWS hourly forecast period in effect at current.startTime: temperature (°F), sky, probabilityOfPrecipitation, feelsLike, dewpointF, humidityPercent, and wind speed as text in mph. Those are forecast values, not a station observation. `updated` is when this data was refreshed. Also the EPA UV index, a summary of the air-quality index (measured by EPA/AirNow monitors, or modeled when they are not reporting; `measured` says which; for AQI detail use get_air_quality), and sunrise/sunset. For an AQI-only question, use get_air_quality.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
         type: "object",

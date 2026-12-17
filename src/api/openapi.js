@@ -360,7 +360,7 @@ export function openApiSpec() {
       "/api/air": {
         get: {
           operationId: "getAir",
-          summary: "Measured US Air Quality Index for the Houston / Crosby, TX area",
+          summary: "US Air Quality Index for the Houston / Crosby, TX area, measured or modeled",
           parameters: [{ $ref: "#/components/parameters/IfNoneMatch" }],
           responses: {
             "304": { $ref: "#/components/responses/NotModified" },
