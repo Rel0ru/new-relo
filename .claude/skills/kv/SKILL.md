@@ -1,7 +1,7 @@
 ---
 name: kv
-description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the twelve content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
-argument-hint: "[list | get <key> | put <key> <json> | delete <key>]  (key = weather | calendar | water | fishing | tropics | pollen | traffic | burnban | news | mcp_metrics)"
+description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the thirteen content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` + `sports` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /sports, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
+argument-hint: "[list | get <key> | put <key> <json> | delete <key>]  (key = weather | calendar | sports | water | fishing | tropics | pollen | traffic | burnban | news | mcp_metrics)"
 allowed-tools: Bash(npx wrangler kv key list *), Bash(npx wrangler kv key get *)
 ---
 
@@ -31,7 +31,7 @@ genuinely cold local cache, delete the state:
 rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
 ```
 
-## The twelve content keys (different owners, different risk)
+## The thirteen content keys (different owners, different risk)
 - **`weather`** — NWS forecast + active alerts, shape
   `{ updated, place, periods, hourly, alerts, uv, aqi }`. `uv` is
   `{ hourly: [{date, hour, value}], daily?, degraded?, source? }`; `source:
@@ -113,6 +113,16 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   broken (five occurrences Aug-Dec 2026, all silent at first; see `docs/pages/pollen.md`).
   `.github/workflows/pollen-watch.yml` now files a `pollen-watch` issue when
   HHD's index advertises a count newer than `/api/pollen` serves.
+- **`sports`** — Crosby High School varsity schedules and scores from MaxPreps,
+  shape `{ updated, sports: [{ key, season, record, games, stale? }] }`, one
+  entry per sport in `SPORTS` order (`src/features/sports.js`). `record` is
+  MaxPreps' own `{ overall, league, place, leagueName }` or null; each game is
+  `{ date, start, opponent, opponentCity, where, kind, result, us, them,
+  forfeit, url }` with Crosby's score in `us`. A sport whose page failed keeps
+  its previous games with `stale` (when they were fetched), or `games: null`
+  when there was nothing to keep. Written by the cron about hourly
+  (`sportsDue()`) and warmed by `loadSports()` on a cold cache. Self-heals.
+  Low risk.
 - **`burnban`** — Harris County outdoor-burning ban status from the Texas A&M
   Forest Service, shape `{ updated, status, startDate, neighbors,
   statusSince, trackingSince }`, plus `mapStatus`, `mapStartDate` and
@@ -232,10 +242,10 @@ npx wrangler kv key put    <key> '<json>' --binding WEATHER --remote
 npx wrangler kv key delete <key>          --binding WEATHER --remote
 ```
 - Deleting `weather`, `calendar`, `water`, `fishing`, `tides`, `tropics`, `severe`, `climate`, `pollen`,
-  `traffic`, or `burnban` is recoverable (next request/cron re-warms it).
+  `traffic`, `burnban` or `sports` is recoverable (next request/cron re-warms it).
 - To repopulate `news` properly, re-run the pipeline instead of hand-writing it:
   `CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/fetch-news.mjs`.
 
 ## Default (no args)
 List the keys, then report the `updated` / freshness of `weather`, `calendar`,
-`water`, `fishing`, `tropics`, `pollen`, `traffic`, `burnban`, and `news`.
+`water`, `fishing`, `tropics`, `pollen`, `traffic`, `burnban`, `sports`, and `news`.

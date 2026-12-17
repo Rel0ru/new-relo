@@ -133,6 +133,15 @@ const SECTIONS = [
       ["News headlines are gathered from Google News and filtered for relevance to Crosby and nearby towns. This site does not write or edit the stories; each links to its publisher.", "Los titulares se reúnen de Google News y se filtran por relevancia para Crosby y pueblos cercanos. Este sitio no escribe ni edita las notas; cada una enlaza a su medio."],
     ],
   },
+  {
+    id: "sports",
+    h: ["High school sports", "Deportes de preparatoria"],
+    pages: ["/sports"],
+    p: [
+      ["Crosby High School's varsity schedules, scores and season records come from MaxPreps, where coaches post them, read about once an hour. Every game on a team's MaxPreps schedule is listed, neutral-site tournament games included, with Crosby's score first. Each game is checked against MaxPreps' own one-line summary of it before it is shown, and a team whose page does not check out keeps its last good schedule.", "Los calendarios, marcadores y récords de los equipos varsity de Crosby High School vienen de MaxPreps, donde los entrenadores los publican, y se consultan más o menos cada hora. Se muestra cada partido del calendario de MaxPreps de un equipo, incluidos los de torneos en sede neutral, con el marcador de Crosby primero. Cada partido se compara con el resumen de una línea que MaxPreps publica de él antes de mostrarlo, y un equipo cuya página no coincide conserva su último calendario válido."],
+      ["Season and district records are MaxPreps' own, not counted here. A game nobody has posted a score for says so; it is never guessed from anything else. The site covers the eight sports MaxPreps keeps game by game: football, volleyball, boys and girls basketball, boys and girls soccer, baseball and softball.", "Los récords de la temporada y del distrito son los de MaxPreps, no se cuentan aquí. Un partido sin marcador publicado lo indica; nunca se deduce de otra cosa. El sitio cubre los ocho deportes que MaxPreps registra partido por partido: fútbol americano, voleibol, básquetbol varonil y femenil, fútbol varonil y femenil, béisbol y sóftbol."],
+    ],
+  },
 ];
 
 const t = (pair, lang) => (lang === "es" ? pair[1] : pair[0]);
@@ -141,7 +150,7 @@ const pageName = (p, lang) =>
     "/weather": ["Weather", "Clima"], "/hourly": ["Hourly", "Por hora"], "/alerts": ["Alerts", "Alertas"], "/water": ["Water levels", "Niveles de agua"],
     "/history": ["Warning history", "Historial de avisos"], "/rain": ["Rain totals", "Totales de lluvia"], "/air": ["Air quality", "Calidad del aire"], "/uv": ["UV index", "Índice UV"], "/pollen": ["Pollen", "Polen"],
     "/burn-ban": ["Burn ban", "Prohibición de quemas"], "/tropics": ["Tropics", "Trópicos"], "/traffic": ["Traffic", "Tráfico"],
-    "/fishing": ["Fishing", "Pesca"], "/calendar": ["School calendar", "Calendario escolar"], "/news": ["News", "Noticias"],
+    "/fishing": ["Fishing", "Pesca"], "/calendar": ["School calendar", "Calendario escolar"], "/news": ["News", "Noticias"], "/sports": ["Sports", "Deportes"],
     "/water/groundwater": ["Groundwater", "Agua subterránea"],
   })[p][lang === "es" ? 1 : 0];
 

@@ -232,6 +232,14 @@ export const PAGES = [
     feeds: ["calendar"],
   },
   {
+    path: "/sports", section: "community", maxAge: 900,
+    name: { en: "Sports", es: "Deportes" },
+    nav: { en: "Sports", es: "Deportes", desktop: false },
+    desc: { en: "Scores, schedules and season records for Crosby High School's varsity teams.", es: "Marcadores, calendarios y récords de los equipos varsity de Crosby High School." },
+    llms: "Crosby High School (Cougars) varsity sports from MaxPreps: every game of the current season in football, volleyball, boys and girls basketball, boys and girls soccer, baseball and softball, with Crosby's score first, home, away or neutral site, district records and placement as MaxPreps publishes them, and the next 7 days' games.",
+    feeds: ["sports"],
+  },
+  {
     path: "/emergency", section: "community", maxAge: 3600,
     name: { en: "Emergency Resources", es: "Recursos de emergencia" },
     nav: { en: "Emergency", es: "Emergencias", desktop: false },

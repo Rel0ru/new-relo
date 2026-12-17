@@ -27,7 +27,7 @@ nav restructure.
 | Alerts status card — count or "None" | `weather` KV `alerts` |
 | Water card — badge + `Updated` stamp, and the detail line from `hubWaterSummary`: the worst gauge when one is at action stage or above, "No gauge near Crosby is at flood stage" when all are normal, or why it is unavailable | `water` KV |
 | Local news card — three headlines and a "More headlines" link | `news` KV via `loadNews` (blocklist-filtered) |
-| Crosby ISD calendar card — three events and a "Full school calendar" link | `calendar` KV |
+| Crosby ISD calendar card — three events, a "Full school calendar" link and a "Sports scores" link to `/sports` | `calendar` KV |
 
 **Escaping is at render, not at construction.** `hubWaterSummary` returns
 `label` and `detail` as raw text; `homeHtml` applies `esc()` at the point of use

@@ -25,8 +25,8 @@ and the independence disclaimer.
    Open-Meteo modeled fallback, NOAA (river levels, tropical storms), USGS
    (rain, fishing waters), TCEQ (water samples), the Houston Health
    Department, the Texas A&M Forest Service and the Harris County Fire
-   Marshal's Office, Houston TranStar, Crosby ISD,
-   Google News, and the Iowa Environmental Mesonet (warnings before the site
+   Marshal's Office, Houston TranStar, Crosby ISD, MaxPreps (Crosby High
+   School sports), Google News, and the Iowa Environmental Mesonet (warnings before the site
    began recording), then links `/methods`. Adding an
    upstream anywhere on the site means adding it here — in **both** `ABOUT` and
    `ABOUT_ES`. (A missing Houston Health Department line in `ABOUT_ES` was a real
