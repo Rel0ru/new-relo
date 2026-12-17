@@ -491,6 +491,64 @@ export async function fetchAqiAirNow(key) {
   };
 }
 
+// --- TCEQ's AQI forecast, through AirNow ---------------------------------------
+// TCEQ forecasts the AQI category for the Houston-Galveston-Brazoria area each
+// day, for today and the next two or three days, and AirNow publishes it at
+// /aq/forecast/current/ziplatlong/ (canaried from the deployed Worker
+// 2026-12-17; the latLong and zipCode forecast services answer 410, retired
+// 2026-10-01). One row per pollutant per day: `categoryNumber` 1–6 in
+// AQI_BANDS order, `aqi` -1 when only a category is forecast (TCEQ's usual),
+// `actionDay`, and `discussion`, which for TCEQ is the address of its forecast
+// page. It reaches AirNow while TCEQ's monitors do not (its IT outage, Dec
+// 2026), so it is fetched on its own and rides along on `weather.aqi` like the
+// ozone cross-check. Failure-tolerant: null on any error.
+export async function fetchAqiForecast(env) {
+  if (!env?.AIRNOW_API_KEY) return null;
+  const res = await fetch(
+    `https://www.airnowapi.org/aq/forecast/current/ziplatlong/?format=application/json&latitude=${LAT}&longitude=${LON}&distance=50&API_KEY=${env.AIRNOW_API_KEY}`,
+    { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
+  );
+  if (!res.ok) throw new Error(`AirNow forecast request failed: ${res.status}`);
+  return parseAqiForecast(await res.json());
+}
+
+// AirNow's rows → { issued, agency, area, url, days: [{ date, category, aqi,
+// pollutants, actionDay }] }, oldest day first. A day keeps only its newest
+// issue. `category` is the day's highest across pollutants, `pollutants` the
+// ones forecast at it, `aqi` a number only when the agency forecast one.
+// Rows with a date or category this code does not recognise are dropped.
+export function parseAqiForecast(rows) {
+  if (!Array.isArray(rows)) return null;
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const byDay = new Map();
+  let agency = null, area = null, url = null;
+  for (const r of rows) {
+    const date = String(r?.dateValid ?? "").trim();
+    const issued = String(r?.dateIssue ?? "").trim();
+    const cat = r?.categoryNumber;
+    if (!DAY.test(date) || !DAY.test(issued) || !Number.isInteger(cat) || cat < 1 || cat > AQI_BANDS.length) continue;
+    const prev = byDay.get(date);
+    if (prev && prev.issued > issued) continue;
+    if (!prev || prev.issued < issued) byDay.set(date, { issued, rows: [] });
+    byDay.get(date).rows.push(r);
+    if (!agency && typeof r.forecastAgency === "string" && r.forecastAgency.trim()) agency = r.forecastAgency.trim();
+    if (!area && typeof r.reportingArea === "string" && r.reportingArea.trim()) area = r.reportingArea.trim();
+    if (!url && typeof r.discussion === "string" && /^https:\/\/\S+$/.test(r.discussion.trim())) url = r.discussion.trim();
+  }
+  if (!byDay.size) return null;
+  const days = [...byDay.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .slice(0, 4)
+    .map(([date, { issued, rows: rs }]) => {
+      const category = Math.max(...rs.map((r) => r.categoryNumber));
+      const top = rs.filter((r) => r.categoryNumber === category);
+      const toks = (list) => [...new Set(list.map((r) => AIRNOW_PARAM[r.parameterName]).filter(Boolean))];
+      const nums = top.map((r) => r.aqi).filter((v) => Number.isInteger(v) && v >= 0);
+      return { date, issued, category, aqi: nums.length ? Math.max(...nums) : null, pollutants: toks(top), actionDay: toks(rs.filter((r) => r.actionDay === true)) };
+    });
+  return { issued: days.reduce((m, d) => (d.issued > m ? d.issued : m), ""), agency, area, url, days };
+}
+
 // Open-Meteo modeled US AQI for Crosby's coordinates — the fallback.
 export async function fetchAqiOpenMeteo() {
   const fields = ["us_aqi", ...Object.keys(OPENMETEO_AQI_FIELDS), "pm2_5", "pm10", "ozone"].join(",");
@@ -830,6 +888,75 @@ export function nearbyOzoneCard(n, lang) {
   </section>`;
 }
 
+// The forecast card: one small card per day from today on, then who issued it.
+const TCEQ_NAME = "Texas Commission on Environmental Quality";
+const fcDay = (day, lang) => fmt(`${day}T18:00:00Z`, { weekday: "long", month: "short", day: "numeric" }, lang);
+const ctToday = (now) => new Date(now).toLocaleDateString("en-CA", { timeZone: TZ });
+export function aqiForecastDays(f, now = Date.now()) {
+  const today = ctToday(now);
+  return (f?.days || []).filter((d) => d.date >= today && AQI_BANDS[d.category - 1]);
+}
+const fcAgency = (f, lang) => (f.agency === TCEQ_NAME || !f.agency ? T(lang, "TCEQ", "la TCEQ") : f.agency);
+const fcAction = (tok, lang) => {
+  const name = aqiDominantLabel(tok, lang) || tok;
+  return tok === "ozone" ? T(lang, "Ozone Action Day", "Día de Acción por Ozono") : T(lang, `${name} Action Day`, `Día de Acción por ${name}`);
+};
+const fcWhat = (d, lang) => (d.category > 1 ? d.pollutants.map((t) => aqiDominantLabel(t, lang) || t).join(", ") : "");
+// "TCEQ's forecast for the Houston-Galveston-Brazoria area, issued …" — the
+// date goes in as markup in HTML and as text in Markdown.
+function fcIssued(f, issuedText, lang) {
+  const who = fcAgency(f, lang);
+  const area = f.area ? T(lang, ` for the ${f.area} area`, ` para el área de ${f.area}`) : "";
+  const kind = f.days.every((d) => d.aqi == null) ? T(lang, " It forecasts the category, not a number.", " Pronostica la categoría, no un número.") : "";
+  return T(
+    lang,
+    `${who === "TCEQ" ? "TCEQ's" : `${who}'s`} forecast${area}, issued ${issuedText}, through EPA's AirNow.${kind}`,
+    `Pronóstico de ${who}${area}, emitido el ${issuedText}, a través de AirNow de la EPA.${kind}`,
+  );
+}
+const fcLinkText = (f, lang) => T(lang, `${fcAgency(f, "en") === "TCEQ" ? "TCEQ's" : "The agency's"} forecast page`, `Página de pronóstico de ${fcAgency(f, "es")}`);
+export function aqiForecastCard(f, lang, now = Date.now()) {
+  const days = aqiForecastDays(f, now);
+  if (!days.length) return "";
+  const cards = days
+    .map((d) => {
+      const b = AQI_BANDS[d.category - 1];
+      const what = fcWhat(d, lang);
+      const action = d.actionDay.map((t) => fcAction(t, lang)).join(", ");
+      return `      <article class="pgroup ${b.cls}">
+        <h3>${dayTag(d.date, fcDay(d.date, lang))}</h3>
+        <p class="fcat">${esc(T(lang, b.en, b.es))}${d.aqi != null ? ` <span class="dom">AQI ${d.aqi}</span>` : ""}</p>${what ? `\n        <p class="pcount">${esc(what)}</p>` : ""}${action ? `\n        <p class="pcount fact">${esc(action)}</p>` : ""}
+      </article>`;
+    })
+    .join("\n");
+  const whoHtml = { ...f, agency: f.agency ? esc(f.agency) : f.agency, area: f.area ? esc(f.area) : f.area };
+  const link = f.url ? ` <a href="${esc(f.url)}">${esc(fcLinkText(f, lang))}</a>` : "";
+  return `<section class="fcast" data-nosnippet>
+    <h2 class="nearby-head">${T(lang, "Air quality forecast", "Pronóstico de calidad del aire")}</h2>
+    <div class="pgrid">
+${cards}
+    </div>
+    <p class="stamp">${fcIssued(whoHtml, dayTag(f.issued, outageDay(f.issued, lang)), lang)}${link}</p>
+  </section>`;
+}
+export function aqiForecastMd(f, lang, now = Date.now()) {
+  const days = aqiForecastDays(f, now);
+  if (!days.length) return [];
+  return [
+    `## ${T(lang, "Air quality forecast", "Pronóstico de calidad del aire")}`,
+    "",
+    ...days.map((d) => {
+      const b = AQI_BANDS[d.category - 1];
+      const what = fcWhat(d, lang);
+      const action = d.actionDay.map((t) => fcAction(t, lang)).join(", ");
+      return `- ${fcDay(d.date, lang)}: ${T(lang, b.en, b.es)}${d.aqi != null ? ` (AQI ${d.aqi})` : ""}${what ? `, ${what}` : ""}${action ? `. ${action}` : ""}`;
+    }),
+    "",
+    `${fcIssued(f, outageDay(f.issued, lang), lang)}${f.url ? ` ${fcLinkText(f, lang)}: ${f.url}` : ""}`,
+    "",
+  ];
+}
+
 export function airHtml(weather, lang, outages = null) {
   const aqi = weather.aqi;
   const has = aqi?.usAqi != null;
@@ -909,6 +1036,12 @@ ${JSONLD_SITE}
   .infox[open] > summary { color:inherit; border-color:currentColor; }
   .infox > p { margin:0.5rem 0 0; font-size:0.85rem; font-weight:400; color:var(--muted); line-height:1.5; max-width:56ch; }
   .outage { margin:0.8rem 0 0; background:var(--card); border-left:5px solid #b58900; border-radius:12px; padding:0.8rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); font-size:0.95rem; line-height:1.5; }
+  .fcast { margin-top:1.2rem; }
+  .fcast .pgrid { grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); }
+  .fcast h3 { margin:0; font-size:0.95rem; }
+  .fcat { margin:0.25rem 0 0; font-size:1.05rem; font-weight:800; }
+  .fcat .dom { white-space:nowrap; }
+  .fact { font-weight:700; color:inherit; }
   .outages { margin-top:1.6rem; }
   .outages h2 { font-size:1.15rem; }
   .outages ul { margin:0.5rem 0 0; padding-left:1.1rem; }
@@ -943,6 +1076,7 @@ ${topbar("/air", lang)}
   </section>`
       : `<p class="stamp">${T(lang, "The air quality reading is not available right now. Try again in a few minutes.", "La lectura de calidad del aire no está disponible en este momento. Inténtalo de nuevo en unos minutos.")}</p>`
   }
+  ${aqiForecastCard(aqi?.forecast, lang)}
   <section class="guide">
     <h2>${T(lang, "How to read the AQI", "Cómo leer el AQI")}</h2>
     ${scrollBox(T(lang, "How to read the AQI", "Cómo leer el AQI"), "scale-wrap")}<table class="scale">
@@ -1010,6 +1144,7 @@ export function airMarkdown(weather, lang, outages = null) {
   } else {
     out.push(T(lang, "The air quality reading is not available right now.", "La lectura de calidad del aire no está disponible en este momento."), "");
   }
+  out.push(...aqiForecastMd(aqi?.forecast, lang));
   out.push(...airOutageHistoryMd(outages, lang));
   out.push(
     "---",
