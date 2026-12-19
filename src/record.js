@@ -447,7 +447,9 @@ export async function recordAqi(env, weather) {
   const a = weather?.aqi;
   if (!env?.DB || !a || !Number.isFinite(a.usAqi)) return 0;
   // AirNow stamps its reading in local time ("2026-11-10 22:00 CST"); the
-  // modeled fallback carries only our fetch time.
+  // modeled fallback carries Open-Meteo's step as an ISO instant (openMeteoInstant()
+  // in features/air.js), which ctDay() files under its Central day. A zone-less
+  // time would be read as UTC here (2026-12-19 audit, DATA-11).
   const local = typeof a.observed === "string" && /^\d{4}-\d{2}-\d{2}/.test(a.observed) ? a.observed : null;
   const day = local ? local.slice(0, 10) : ctDay(a.time || weather.updated || Date.now());
   const at = local || a.time || weather.updated || null;

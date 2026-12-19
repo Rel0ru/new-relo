@@ -550,11 +550,18 @@ export function parseAqiForecast(rows) {
   return { issued: days.reduce((m, d) => (d.issued > m ? d.issued : m), ""), agency, area, url, days };
 }
 
+// Open-Meteo's `current.time`, asked for in GMT ("2026-12-19T03:00"), as an
+// ISO instant. Until 2026-12-19 the request asked for America/Chicago, and the
+// zone-less Central time was later read as UTC by recordAqi(), which filed
+// every modeled reading from midnight to 6 AM Central under the day before
+// (2026-12-19 audit, DATA-11). Null for anything not in that shape.
+export const openMeteoInstant = (t) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(t ?? "")) ? `${t}:00Z` : null);
+
 // Open-Meteo modeled US AQI for Crosby's coordinates — the fallback.
 export async function fetchAqiOpenMeteo() {
   const fields = ["us_aqi", ...Object.keys(OPENMETEO_AQI_FIELDS), "pm2_5", "pm10", "ozone"].join(",");
   const res = await fetch(
-    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=${fields}&timezone=America%2FChicago`,
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=${fields}&timezone=GMT`,
     { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
   );
   if (!res.ok) throw new Error(`Open-Meteo AQI request failed: ${res.status}`);
@@ -584,7 +591,7 @@ export async function fetchAqiOpenMeteo() {
     measured: false,
     reportingArea: null,
     observed: null,
-    time: c.time || null,
+    time: openMeteoInstant(c.time),
   };
 }
 
