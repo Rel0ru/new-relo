@@ -61,6 +61,11 @@ function fakeKv(seed = {}) {
     WEATHER: {
       get: async (key, type) => {
         ops.get++;
+        // Bulk form, as in Workers KV: up to 100 keys, a Map back, one operation.
+        if (Array.isArray(key)) {
+          if (key.length > 100) throw new Error("KV bulk get: more than 100 keys");
+          return new Map(key.map((k) => [k, store.get(k) === undefined ? null : type === "json" ? JSON.parse(store.get(k)) : store.get(k)]));
+        }
         const raw = store.get(key);
         if (raw === undefined) return null;
         return type === "json" ? JSON.parse(raw) : raw;
@@ -315,6 +320,23 @@ console.log("\nrollup:\n");
   await mcpRollUp(env);
   assert("a quiet tick writes nothing", env.ops.put - puts, 0);
   assert("a quiet tick changes nothing", env.store.get(MCP_METRICS_KV_KEY), before);
+}
+
+{
+  // The roll-up's KV cost does not grow one-for-one with traffic (2026-12-19
+  // audit, LIVE-8). 250 closed shards, each one call: every call is counted,
+  // in 1 list + 1 record get + 3 bulk gets + 1 put + at most 100 deletes, not
+  // the 2 operations per shard it used to spend. The rest of the folded
+  // shards stay for the next tick or their TTL, and are not folded again.
+  const b = bucketEndingAgo(30 * 60000);
+  const seed = {};
+  for (let i = 0; i < 250; i++) seed[`${MCP_SHARD_PREFIX}${b}:${String(i).padStart(8, "0")}`] = shard({ [day()]: oneDay({ total: 1, outcomes: { ok: 1 } }) });
+  const env = fakeKv(seed);
+  await mcpRollUp(env);
+  assert("250 shards: every call counted", JSON.parse(env.store.get(MCP_METRICS_KV_KEY)).days[day()].total, 250);
+  assert("250 shards: KV operations", { list: env.ops.list, get: env.ops.get, put: env.ops.put, del: env.ops.del }, { list: 1, get: 4, put: 1, del: 100 });
+  await mcpRollUp(env);
+  assert("250 shards: the next tick deletes more and counts nothing twice", [JSON.parse(env.store.get(MCP_METRICS_KV_KEY)).days[day()].total, env.ops.del], [250, 200]);
 }
 
 {
