@@ -306,16 +306,20 @@ export const uvAttributionMd = (lang, src = "uvindexapi") =>
         `Pronóstico UV de [uvindexapi.com](${UVINDEX_SITE}), mostrado mientras el pronóstico por hora de la EPA no está disponible.`,
       );
 
-// EPA's hourly product answers 404 every night from about local midnight until
-// the new forecast day posts, around 3:15 AM Central (seen Nov 13 and Nov 17,
-// 2026, and nightly through the week between). In those hours fetchUv() asks
-// uvindexapi.com first and shows its hourly rows whenever it answers (EPA's
-// daily peak only when it does not), and UV is 0 at night anyway, so a 404
-// before 4 AM Central is the product's schedule, not an outage.
+// EPA's hourly product answers 404 every night until the new forecast day
+// posts, around 3:15 AM Central (seen after midnight on Nov 13 and Nov 17,
+// 2026, and nightly through the week between). The gap starts in the evening,
+// not at midnight: on Dec 18, 2026 the site switched to uvindexapi.com at the
+// 6:15 PM tick and EPA still answered 404 at 9:54 PM (2026-12-19 audit,
+// LIVE-7). In those hours fetchUv() shows uvindexapi.com's hourly rows whenever
+// it answers (EPA's daily peak only when it does not), so a 404 from 6 PM to
+// 4 AM Central is the product's schedule, not an outage.
+export const UV_GAP_FROM_HOUR = 18;
+export const UV_GAP_UNTIL_HOUR = 4;
 export function uvNightlyGap(degraded, ms = Date.now()) {
   if (!degraded || !/\b404\b/.test(String(degraded))) return false;
   const hour = Number(new Date(ms).toLocaleString("en-US", { timeZone: TZ, hour: "2-digit", hour12: false })) % 24;
-  return hour < 4;
+  return hour >= UV_GAP_FROM_HOUR || hour < UV_GAP_UNTIL_HOUR;
 }
 
 // Current-hour and peak-of-today UV from the stored entries, matched on the

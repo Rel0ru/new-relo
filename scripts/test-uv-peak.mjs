@@ -113,6 +113,12 @@ check("a 404 at 12:18 AM CST is the nightly gap", uvNightlyGap(MSG, Date.parse("
 check("a 404 at 3:59 AM CST is still the gap", uvNightlyGap(MSG, Date.parse("2026-11-17T09:59:00Z")), true);
 check("a 404 at 4:00 AM CST is an outage", uvNightlyGap(MSG, Date.parse("2026-11-17T10:00:00Z")), false);
 check("a 404 at 2 PM CST is an outage", uvNightlyGap(MSG, Date.parse("2026-11-10T20:00:00Z")), false);
+// The evening half of the gap (2026-12-19 audit, LIVE-7): seen from the 6:15 PM
+// tick on Dec 18, 2026, through 9:54 PM.
+check("a 404 at 5:59 PM CST is an outage", uvNightlyGap(MSG, Date.parse("2026-12-18T23:59:00Z")), false);
+check("a 404 at 6:00 PM CST is the nightly gap", uvNightlyGap(MSG, Date.parse("2026-12-19T00:00:00Z")), true);
+check("a 404 at 9:54 PM CST is the nightly gap", uvNightlyGap(MSG, Date.parse("2026-12-19T03:54:00Z")), true);
+check("in summer (CDT) a 404 at 6:30 PM local is the gap", uvNightlyGap(MSG, Date.parse("2026-07-04T23:30:00Z")), true);
 check("a 500 at 1 AM CST is an outage", uvNightlyGap("EPA UV request failed: 500", Date.parse("2026-11-17T07:00:00Z")), false);
 check("no degradation is no gap", uvNightlyGap(undefined, Date.parse("2026-11-17T07:00:00Z")), false);
 check("in summer (CDT, UTC-5) 1 AM local is still the gap", uvNightlyGap(MSG, Date.parse("2026-07-04T06:00:00Z")), true);
