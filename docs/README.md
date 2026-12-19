@@ -89,8 +89,9 @@ operational config and `ops/`. See CLAUDE.md, "Where the rest is written down."
 
 ## Not deployed
 
-Nothing here reaches production. `wrangler.jsonc` declares no `assets`, no
-`site`, and no `rules` block, so the only artifact uploaded is the esbuild bundle
-rooted at `main` (`src/index.js`), and no file under `docs/` is reachable by
-import from it. There is nothing to exclude — the path is already outside every
-upload surface.
+Nothing here reaches production. `wrangler.jsonc` uploads two things: the
+esbuild bundle rooted at `main` (`src/index.js`) and Workers static assets from
+`./public` (the icons and `og:image`, `assets.directory`). It declares no
+`site` and no `rules` block. No file under `docs/` is reachable by import from
+the bundle or sits under `public/`, so there is nothing to exclude: the path is
+already outside every upload surface.
