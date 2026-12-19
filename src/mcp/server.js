@@ -58,7 +58,7 @@ export const MCP_SUPPORTED_VERSIONS = [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VER
 // Version moves in lockstep with `server.json`'s registry version on any
 // tool-set change — they drifted apart (1.2.0 vs 1.4.0) when `get_air_quality`
 // and `get_fishing` shipped without a bump, so both now carry the same number.
-export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.2", title: "Crosby, TX Weather" };
+export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.3", title: "Crosby, TX Weather" };
 // The official registry name (server.json `name`). serverInfo.name above is
 // the short name clients already see in initialize and stays as it is; the
 // discovery card carries both so a crawler can match the card to the listing.
@@ -427,7 +427,7 @@ export function mcpTools() {
       name: "get_river_levels",
       title: "River & bayou levels",
       description:
-        "Current water levels at the NWS gauges near Crosby, TX (Cedar Bayou, San Jacinto River, Luce Bayou, Goose Creek, East Fork San Jacinto). Each gauge reports stage in feet, flow in cfs (often null), its NWS flood category (no_flooding, action, minor, moderate, major, or not_defined), and flood-stage thresholds in feet. Gauges come in a fixed order, not by severity, each with its own validTime. For flooding now use this; for past crests use get_flood_history; for fishing-water conditions use get_fishing.",
+        "Current water levels at the NWS gauges near Crosby, TX (Cedar Bayou, San Jacinto River, Luce Bayou, Goose Creek, East Fork San Jacinto). Each gauge reports stage in feet, flow in cfs (often null), its NWS flood category (no_flooding, action, minor, moderate, major, not_defined where NWS defines no flood stages, or unknown when the gauge has no current reading), and flood-stage thresholds in feet. Gauges come in a fixed order, not by severity, each with its own validTime. For flooding now use this; for past crests use get_flood_history; for fishing-water conditions use get_fishing.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       outputSchema: {
         type: "object",
@@ -444,7 +444,7 @@ export function mcpTools() {
                 name: { type: "string" },
                 stage: { type: ["number", "null"], description: "Observed gauge height in ft." },
                 flow: { type: ["number", "null"], description: "Observed discharge in cfs." },
-                category: { type: "string", description: "no_flooding/action/minor/moderate/major, or not_defined where NWS defines no flood stages." },
+                category: { type: "string", enum: ["no_flooding", "action", "minor", "moderate", "major", "not_defined", "unknown"], description: "no_flooding/action/minor/moderate/major, not_defined where NWS defines no flood stages, or unknown when the gauge has no current reading." },
                 thresholds: { type: "object", description: "NWS flood-stage thresholds in ft, keyed action/minor/moderate/major." },
                 officialUrl: { type: "string" },
               },

@@ -48,6 +48,21 @@ be read — and the pages built on it do not change between a crawler's visits.
 | `burnban_periods` | burn ban: start day, end day, where each date came from | on each burn-ban refresh, and hourly from the cache | the `burnban` snapshot |
 | `source_outages` | outage at an agency the site reads from: the feed it affected, the start dated by the agency's own notice, its page on the outage, the first day this site's record shows the effect, the end and where it came from (`migrations/0010_source_outages.sql`) | by hand, `scripts/seed-source-outages.mjs` (dry run by default, `--apply`); the cron's "air outages" step closes an open air outage on the first day AirNow answers with measured readings again | the agency's notices; this site's own observation for an end (`end_source = 'observed'`) |
 
+### `aqi_daily`: modeled rows before 2026-12-19
+
+Until the fix for the 2026-12-19 audit's DATA-11, a modeled reading
+(Open-Meteo, `measured = 0`) was filed by a Central wall-clock time read as
+UTC, so each modeled row covers 6 AM to 6 AM Central (5 AM to 5 AM in CDT),
+not the calendar day. At the audit that was 19 rows, 2026-11-23 and every
+day from 2026-12-01 to 2026-12-18; the row for the Central day the fix
+deployed also holds readings filed the old way until the deploy. In five of them the maximum is a reading from the next
+morning (`max_at` on the following date): Dec 4, 7, 8, 9 and 15. Their
+`max_at` is a zone-less Central time ("2026-12-16T05:00"); later modeled rows
+carry an ISO instant ("2026-12-16T11:00:00Z"), and measured rows AirNow's own
+local stamp ("2026-11-10 22:00 CST"). Open-Meteo's readings are not kept, so
+these rows cannot be re-derived; a page that shows them must state the
+window. Measured rows were always filed by AirNow's own local date.
+
 ### `nws_events.scope` — how an event covered Crosby
 
 | Scope | Meaning | From |

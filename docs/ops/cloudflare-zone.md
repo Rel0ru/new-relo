@@ -106,6 +106,17 @@ for the mechanism and everything ruled out,
 `docs/investigations/2026-09-11-dcv-resolution-and-ca-switch.md` for how it
 ended and what the CA switch cost.
 
+## Two hostnames on the zone are not this Worker's
+
+`stem.crosbynews.com` and `latin-bridge.crosbynews.com` are proxied CNAMEs to a
+Cloudflare Tunnel: the owner's services on their own VM (the DNS records'
+comments say which), created 2026-09-05 and 2026-11-05, outside this
+repository. They are not cruft: don't delete them while cleaning DNS. A
+zone-wide change (HSTS with `includeSubDomains`, a WAF or rate-limit rule
+without a host condition, a Transform rule) reaches them too, so check what it
+does to them before applying it. Found undocumented by the 2026-12-19 audit
+(DOC-5).
+
 ## Changes that would break documented behaviour
 
 Do not make these, and re-read this list before "improving" the zone's security

@@ -219,12 +219,16 @@ part of every day from Dec 1 to Dec 15, 2026 with the row reading `ok`
 (2026-12-15 audit, DATA-8). The reason never carries the key: an `API_KEY=`
 value is scrubbed before it is stored.
 
-Except before 4 AM Central: EPA's hourly product answers 404 every night from
-about midnight until the new forecast day posts, around 3:15 AM (observed
-nightly from 2026-11-10 to 2026-11-17, issue #285). A 404 in that window is
-the product's schedule, so `uvNightlyGap()` keeps the row `ok: true` while the
-page shows the daily peak. A 404 at any other hour, or any other error, still
-reports `ok: false`.
+Except from 6 PM to 4 AM Central: EPA's hourly product answers 404 every
+night until the new forecast day posts, around 3:15 AM (observed after
+midnight from 2026-11-10 to 2026-11-17, issue #285). The gap starts in the
+evening: on 2026-12-18 the site switched to uvindexapi.com at the 6:15 PM
+tick, and EPA still answered 404 at 9:54 PM (2026-12-19 audit, LIVE-7; until
+then the window began at midnight and the row read `ok: false` every
+evening). A 404 in that window is the product's schedule, so
+`uvNightlyGap()` keeps the row `ok: true` while the page shows
+uvindexapi.com's hourly rows, or EPA's daily peak when that fails too. A 404
+at any other hour, or any other error, still reports `ok: false`.
 
 So each gets its own row, defined in `FEEDS` with `part: "aqi"` / `part: "uv"`:
 

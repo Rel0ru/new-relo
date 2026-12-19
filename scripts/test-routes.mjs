@@ -53,6 +53,9 @@ function busy(v) {
   }];
   v.water.gauges[0].category = "moderate";
   v.water.gauges[0].stage = 56.1;
+  // A gauge NWPS has no current reading for, as GMKT2 since 2026-12-15: its
+  // own word for that is "obs_not_current", which no public contract lists.
+  Object.assign(v.water.gauges.find((g) => g.lid === "GMKT2"), { stage: null, flow: null, validTime: null, category: "obs_not_current" });
   v.tropics.storms = [{ id: "al142026", name: "Testa", classification: "HU", intensityKt: 90, pressureMb: 970, lat: 25.1, lon: -88.4, movementDeg: 330, lastUpdate: iso(-1), advisoryUrl: "https://www.nhc.noaa.gov/" }];
   v.tropics.disturbances = [{ area: "Central Tropical Atlantic", id: "AL95", chance48: 30, category48: "low", chance7: 60, category7: "medium" }];
   v.traffic.incidents = [{ location: "US-90 Eastbound at FM-2100", type: "Accident", status: "Verified", lanes: "Right Lane" }];
@@ -192,6 +195,24 @@ for (const [label, mutate] of [["quiet", undefined], ["busy", busy]]) {
   for (const e of ENDPOINTS) {
     const { r } = await text(e.path);
     if (r.status !== 200) fail(`[${label}] ${e.path}: status ${r.status}`);
+  }
+
+  // --- /api/water and MCP get_river_levels publish only the categories the
+  // contracts list (2026-12-19 audit, API-6). The values are written out by
+  // hand; the spec's own enum is read separately, so either drifting fails.
+  {
+    const published = ["no_flooding", "action", "minor", "moderate", "major", "not_defined", "unknown"];
+    const specEnum = openApiSpec().components?.schemas?.Gauge?.properties?.category?.enum ?? [];
+    if (JSON.stringify(specEnum) !== JSON.stringify(published)) fail(`[${label}] /openapi.json Gauge.category enum is ${JSON.stringify(specEnum)}`);
+    const api = JSON.parse((await text("/api/water")).body);
+    const rpc = await text("/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_river_levels", arguments: {} } }) });
+    const mcp = JSON.parse(rpc.body).result?.structuredContent;
+    for (const [where, body] of [["/api/water", api], ["MCP get_river_levels", mcp]]) {
+      for (const g of body?.gauges ?? []) if (!published.includes(g.category)) fail(`[${label}] ${where}: ${g.id} category ${JSON.stringify(g.category)} is not a published value`);
+      const goose = (body?.gauges ?? []).find((g) => g.id === "GMKT2");
+      if (label === "busy" && goose?.category !== "unknown") fail(`[${label}] ${where}: GMKT2 with no current reading has category ${JSON.stringify(goose?.category)}, want "unknown"`);
+      if (label === "quiet" && goose?.category !== "no_flooding") fail(`[${label}] ${where}: GMKT2 category ${JSON.stringify(goose?.category)}, want "no_flooding"`);
+    }
   }
 
   // --- generated lists agree with the registry ---

@@ -3,9 +3,9 @@
 # Read this file with one fact in mind: **nothing here ships to production.**
 # package-lock.json is 92 entries, 91 of them dev-flagged and ZERO non-dev — the
 # only direct dependency is wrangler, and the other 90 are its transitive tree.
-# wrangler.jsonc declares no `assets` and no `site`, so the deployed artifact is
-# the esbuild bundle rooted at src/index.js and nothing else. A CVE in this tree
-# therefore cannot reach crosbynews.com.
+# wrangler.jsonc uploads the esbuild bundle rooted at src/index.js and the
+# static files in public/ (icons, og:image), and nothing from node_modules/. A CVE
+# in this tree therefore cannot reach crosbynews.com.
 #
 # The exposure runs the other way. The deploy job (.github/workflows/deploy.yml)
 # runs `npm ci` and wrangler with CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID

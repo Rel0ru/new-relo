@@ -372,6 +372,13 @@ export function waterMarkdown(data, lang) {
   return out.join("\n");
 }
 
+// The categories /openapi.json and MCP get_river_levels publish. NWPS sends
+// others, "obs_not_current" when a gauge has no current reading (GMKT2 from
+// 2026-12-15); those go out as "unknown", which the pages show as
+// "Unavailable" (2026-12-19 audit, API-6).
+export const WATER_API_CATS = [...WATER_CAT_ORDER, "not_defined", "unknown"];
+export const apiWaterCategory = (cat) => (WATER_API_CATS.includes(cat) ? cat : "unknown");
+
 // JSON shape served at /api/water — the same NWPS data behind /water.
 export function apiWater(data) {
   return {
@@ -386,7 +393,7 @@ export function apiWater(data) {
       stageUnit: g.stageUnit || "ft",
       flow: waterFlowCfs(g.flow),
       flowUnit: "cfs",
-      category: g.category,
+      category: apiWaterCategory(g.category),
       validTime: g.validTime,
       thresholds: g.thresholds,
       thresholdUnit: "ft",

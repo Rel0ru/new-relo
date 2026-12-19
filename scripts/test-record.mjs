@@ -8,6 +8,8 @@
 //
 // Run: node scripts/test-record.mjs
 
+// Workers run in UTC, which is where a zone-less time is misread (DATA-11).
+process.env.TZ = "UTC";
 import { createHarness } from "./lib/harness.mjs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -111,6 +113,28 @@ await R.recordAqi(h.env, aqi(112, "2026-11-10 15:00 CST", true, "ozone"));
 await R.recordAqi(h.env, aqi(80, "2026-11-10 23:00 CST"));
 eq(await one("SELECT max_aqi, max_at, dominant, measured, readings FROM aqi_daily WHERE day = '2026-11-10'"), { max_aqi: 112, max_at: "2026-11-10 15:00 CST", dominant: "ozone", measured: 1, readings: 3 }, "the day's highest index keeps its own time and pollutant");
 eq(await R.recordAqi(h.env, { aqi: null }), 0, "no AQI, nothing recorded");
+
+// The modeled fallback, from the request to the row (2026-12-19 audit,
+// DATA-11). The stub answers like Open-Meteo: `current.time` in whatever zone
+// the request asked for. 11:00 GMT and 05:00 Central on Dec 16 are one hour,
+// 5 AM Central, so the row is Dec 16's, whichever zone the code asks for, as
+// long as it reads the answer in that zone.
+{
+  const { fetchAqiOpenMeteo } = await import(pathToFileURL(join(SRC, "features/air.js")).href);
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (u) => {
+    const url = new URL(String(u?.url ?? u));
+    asked.push(url.searchParams.get("timezone"));
+    const time = { GMT: "2026-12-16T11:00", "America/Chicago": "2026-12-16T05:00" }[url.searchParams.get("timezone")];
+    return new Response(JSON.stringify({ current: { time, us_aqi: 77, us_aqi_pm2_5: 77 } }));
+  };
+  let early;
+  try { early = await fetchAqiOpenMeteo(); } finally { globalThis.fetch = realFetch; }
+  eq(asked.length, 1, "one Open-Meteo request");
+  await R.recordAqi(h.env, { updated: "2026-12-16T11:15:00Z", aqi: early });
+  eq(await one("SELECT day, max_aqi, max_at, measured FROM aqi_daily WHERE max_aqi = 77"), { day: "2026-12-16", max_aqi: 77, max_at: "2026-12-16T11:00:00Z", measured: 0 }, "a modeled 5 AM Central reading is filed under its own Central day, its time an ISO instant");
+}
 
 // A past ban whose end no source dates is not an open ban: lifting must not
 // close it, and it must not stop a new ban from opening.

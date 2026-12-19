@@ -306,16 +306,20 @@ export const uvAttributionMd = (lang, src = "uvindexapi") =>
         `Pronóstico UV de [uvindexapi.com](${UVINDEX_SITE}), mostrado mientras el pronóstico por hora de la EPA no está disponible.`,
       );
 
-// EPA's hourly product answers 404 every night from about local midnight until
-// the new forecast day posts, around 3:15 AM Central (seen Nov 13 and Nov 17,
-// 2026, and nightly through the week between). In those hours fetchUv() asks
-// uvindexapi.com first and shows its hourly rows whenever it answers (EPA's
-// daily peak only when it does not), and UV is 0 at night anyway, so a 404
-// before 4 AM Central is the product's schedule, not an outage.
+// EPA's hourly product answers 404 every night until the new forecast day
+// posts, around 3:15 AM Central (seen after midnight on Nov 13 and Nov 17,
+// 2026, and nightly through the week between). The gap starts in the evening,
+// not at midnight: on Dec 18, 2026 the site switched to uvindexapi.com at the
+// 6:15 PM tick and EPA still answered 404 at 9:54 PM (2026-12-19 audit,
+// LIVE-7). In those hours fetchUv() shows uvindexapi.com's hourly rows whenever
+// it answers (EPA's daily peak only when it does not), so a 404 from 6 PM to
+// 4 AM Central is the product's schedule, not an outage.
+export const UV_GAP_FROM_HOUR = 18;
+export const UV_GAP_UNTIL_HOUR = 4;
 export function uvNightlyGap(degraded, ms = Date.now()) {
   if (!degraded || !/\b404\b/.test(String(degraded))) return false;
   const hour = Number(new Date(ms).toLocaleString("en-US", { timeZone: TZ, hour: "2-digit", hour12: false })) % 24;
-  return hour < 4;
+  return hour >= UV_GAP_FROM_HOUR || hour < UV_GAP_UNTIL_HOUR;
 }
 
 // Current-hour and peak-of-today UV from the stored entries, matched on the
@@ -550,11 +554,18 @@ export function parseAqiForecast(rows) {
   return { issued: days.reduce((m, d) => (d.issued > m ? d.issued : m), ""), agency, area, url, days };
 }
 
+// Open-Meteo's `current.time`, asked for in GMT ("2026-12-19T03:00"), as an
+// ISO instant. Until 2026-12-19 the request asked for America/Chicago, and the
+// zone-less Central time was later read as UTC by recordAqi(), which filed
+// every modeled reading from midnight to 6 AM Central under the day before
+// (2026-12-19 audit, DATA-11). Null for anything not in that shape.
+export const openMeteoInstant = (t) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(t ?? "")) ? `${t}:00Z` : null);
+
 // Open-Meteo modeled US AQI for Crosby's coordinates — the fallback.
 export async function fetchAqiOpenMeteo() {
   const fields = ["us_aqi", ...Object.keys(OPENMETEO_AQI_FIELDS), "pm2_5", "pm10", "ozone"].join(",");
   const res = await fetch(
-    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=${fields}&timezone=America%2FChicago`,
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LAT}&longitude=${LON}&current=${fields}&timezone=GMT`,
     { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: { "User-Agent": "crosbynews.com", Accept: "application/json" } }
   );
   if (!res.ok) throw new Error(`Open-Meteo AQI request failed: ${res.status}`);
@@ -584,7 +595,7 @@ export async function fetchAqiOpenMeteo() {
     measured: false,
     reportingArea: null,
     observed: null,
-    time: c.time || null,
+    time: openMeteoInstant(c.time),
   };
 }
 

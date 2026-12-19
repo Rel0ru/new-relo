@@ -25,6 +25,7 @@
 import { mcpTools } from "./server.js";
 import { centralStamp, esc } from "../lib/format.js";
 import { ctDateStr } from "../features/air.js";
+import { getJsonBulk } from "../push.js";
 
 // The one durable key, flat alongside `cron_status`.
 export const MCP_METRICS_KV_KEY = "mcp_metrics";
@@ -568,6 +569,9 @@ function trimDays(rec) {
   }
 }
 
+export const ROLLUP_BULK_GET = 100; // KV's limit for one bulk get()
+export const ROLLUP_MAX_DELETES = 100;
+
 // Fold every closed shard into the durable record. Called once per cron tick.
 //
 // Correctness rests on `rolledUpThrough`, not on the delete. A KV delete is
@@ -599,22 +603,27 @@ export async function mcpRollUp(env) {
     foldable.push({ name, b });
   }
 
+  // Shards are read ROLLUP_BULK_GET to a bulk get(), which KV counts as one
+  // operation. One get() per shard made the roll-up's cost grow with MCP
+  // traffic inside a tick limited to 1,000 KV operations, ahead of the health
+  // write (2026-12-19 audit, LIVE-8). getJsonBulk() falls back to one read per
+  // key for a batch holding a value that is not JSON, which then reads as null.
   let folded = 0;
   let newest = mark;
-  for (const { name, b } of foldable) {
-    let v = null;
-    try {
-      v = await env.WEATHER.get(name, "json");
-    } catch {
-      v = null;
+  for (let i = 0; i < foldable.length; i += ROLLUP_BULK_GET) {
+    const batch = foldable.slice(i, i + ROLLUP_BULK_GET);
+    const values = await getJsonBulk(env.WEATHER, batch.map((s) => s.name));
+    for (let j = 0; j < batch.length; j++) {
+      const { name, b } = batch[j];
+      const v = values[j]?.[1] ?? null;
+      deletable.push(name);
+      if (!v || typeof v !== "object" || !v.days) continue; // corrupt: skip it, do not abort the fold
+      mergeInto(rec.days, v.days);
+      for (const d of Object.values(v.days)) mergeDay(rec.lifetime, d);
+      if (!rec.firstSeen && v.at) rec.firstSeen = v.at;
+      if (b > newest) newest = b;
+      folded += 1;
     }
-    deletable.push(name);
-    if (!v || typeof v !== "object" || !v.days) continue; // corrupt: skip it, do not abort the fold
-    mergeInto(rec.days, v.days);
-    for (const d of Object.values(v.days)) mergeDay(rec.lifetime, d);
-    if (!rec.firstSeen && v.at) rec.firstSeen = v.at;
-    if (b > newest) newest = b;
-    folded += 1;
   }
 
   if (folded > 0) {
@@ -631,9 +640,11 @@ export async function mcpRollUp(env) {
     await env.WEATHER.put(MCP_METRICS_KV_KEY, JSON.stringify(rec));
   }
 
-  // Only after the record is safely written. Best-effort: the TTL is what
-  // guarantees a shard eventually disappears.
-  for (const name of deletable) {
+  // Only after the record is safely written. Best-effort and capped: the TTL
+  // is what guarantees a shard eventually disappears, and `rolledUpThrough`
+  // keeps one left behind from being folded twice, so the rest wait for the
+  // next tick or the TTL.
+  for (const name of deletable.slice(0, ROLLUP_MAX_DELETES)) {
     try {
       await env.WEATHER.delete(name);
     } catch {

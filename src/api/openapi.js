@@ -213,7 +213,7 @@ export function openApiSpec() {
       stageUnit: { type: "string" },
       flow: { type: ["number", "null"], description: "Observed discharge in cubic feet per second." },
       flowUnit: { type: "string" },
-      category: { type: "string", description: "NWS flood category. no_flooding/action/minor/moderate/major where NWS defines flood stages; not_defined for gauges without them (e.g. reservoir levels).", enum: ["no_flooding", "action", "minor", "moderate", "major", "not_defined", "unknown"] },
+      category: { type: "string", description: "NWS flood category. no_flooding/action/minor/moderate/major where NWS defines flood stages; not_defined for gauges without them (e.g. reservoir levels); unknown when NWS has no current reading for the gauge (stage is then null).", enum: ["no_flooding", "action", "minor", "moderate", "major", "not_defined", "unknown"] },
       validTime: { type: ["string", "null"], format: "date-time" },
       thresholds: { type: "object", description: "NWS flood-stage thresholds in thresholdUnit; only the categories NWS defines for this gauge are present.", additionalProperties: { type: "number" } },
       thresholdUnit: { type: "string" },

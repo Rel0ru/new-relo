@@ -196,8 +196,11 @@ rollup}`, where each day holds `{total, batches, methods, tools, outcomes,
 codes, clients, toolMs}`. 90 days of daily detail; older days collapse into
 `months`; `lifetime` is never trimmed. Alongside it, transient
 **`mcpm:<bucket>:<shard>`** entries — one per isolate per 10-minute UTC bucket,
-written by the request path, folded by the cron and deleted, with a 6h
-`expirationTtl` as the backstop. `list` shows these alongside the content keys.
+written by the request path, folded by the cron (read 100 to a bulk `get`)
+and deleted, at most 100 a tick, with a 6h `expirationTtl` as the backstop.
+After a burst of MCP traffic, folded shards can stay listed for a few ticks;
+`rolledUpThrough` keeps them from being counted twice. `list` shows these
+alongside the content keys.
 
 **Never hand-edit `mcp_metrics`.** `rolledUpThrough` is the high-water mark that
 makes the fold idempotent — KV deletes are eventually consistent, so a folded
