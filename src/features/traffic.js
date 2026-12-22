@@ -384,7 +384,7 @@ ${topbar("/traffic", lang)}
       <li><a href="${lang === "es" ? "/es/water" : "/water"}">${T(lang, "River & bayou levels", "Niveles de ríos y arroyos")}</a>: ${T(lang, "current readings from the gauges on the water that floods Crosby", "lecturas actuales de los medidores del agua que inunda Crosby")}</li>
       <li><a href="${lang === "es" ? "/es/alerts" : "/alerts"}">${T(lang, "Weather alerts", "Alertas del clima")}</a>: ${T(lang, "where a flash flood warning for Crosby shows up", "donde aparece un aviso de inundación repentina para Crosby")}</li>
       <li><a href="${TRANSTAR_CLOSURES_URL}" target="_blank" rel="noopener">${T(lang, "TranStar incidents & road closures", "Incidentes y cierres de TranStar")}</a>: ${T(lang, "the full regional list, all roads", "la lista regional completa, todos los caminos")}</li>
-      <li><a href="https://www.drivetexas.org/" target="_blank" rel="noopener">DriveTexas</a>: ${T(lang, "TxDOT statewide highway conditions, for trips beyond Houston", "condiciones de carreteras de TxDOT en todo el estado, para viajes fuera de Houston")}</li>
+      <li><a href="https://drivetexas.org/" target="_blank" rel="noopener">DriveTexas</a>: ${T(lang, "TxDOT statewide highway conditions, for trips beyond Houston", "condiciones de carreteras de TxDOT en todo el estado, para viajes fuera de Houston")}</li>
       <li><a href="${lang === "es" ? "/es/emergency" : "/emergency"}">${T(lang, "Emergency resources", "Recursos de emergencia")}</a>: ${T(lang, "flood tools, outage reporting, and numbers to save", "herramientas de inundación, reporte de apagones y números para guardar")}</li>
     </ul>
   </section>

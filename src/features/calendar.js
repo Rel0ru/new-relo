@@ -167,7 +167,7 @@ export function centralWallClock(now = Date.now()) {
 // The feed as a reader needs it. The district posts a two-week break as one
 // all-day entry a day, from three calendars at once, each worded its own way:
 // on 2026-12-22 the front page's three rows were all that day's winter break,
-// MCP's default fifteen covered five days, and 41 of the 60 entries /calendar
+// MCP's default fifteen covered five days, and 39 of the 60 entries /calendar
 // can show were the break (audit UI-15). Three steps, none of which drops a
 // date:
 //   * an entry repeated exactly (same title, time and venue) is kept once;
