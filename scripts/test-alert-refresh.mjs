@@ -14,6 +14,7 @@ import { fetchWeatherParts, loadWeather } from "../src/features/weather.js";
 import { alertEnd, alertInEffect, alertUntil, alertsChecked } from "../src/lib/alert-status.js";
 import { scheduled } from "../src/cron.js";
 import { pushKeyFor } from "../src/push.js";
+import { HOME_SCRIPT } from "../src/assets/client-scripts.js";
 
 const failures = [];
 const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(`${what}\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`); };
@@ -112,7 +113,7 @@ eq(calls.points, 1, "a 404 is an answer: not retried");
 }
 
 // --- the pages ---------------------------------------------------------------
-const noScript = (html) => html.replace(/<script[\s\S]*?<\/script>/g, ""); // the inline script holds both wordings
+const noScript = (html) => html.split(HOME_SCRIPT).join(""); // the page's own script holds both wordings
 const mutateAlerts = (alerts, over = {}) => createHarness({ mutate: (v) => Object.assign(v.weather, { alerts, ...over }) });
 {
   const fx = await loadFixtures();
