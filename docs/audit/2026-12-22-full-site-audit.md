@@ -28,7 +28,7 @@ Started Tuesday 2026-12-22 09:45 UTC (3:45 AM CST), on branch
 **Two high-severity findings, both in how the site handles an active warning.**
 No warning was in effect during this or the last three audits, so none of them
 saw the pages in that state. The rest of the site is healthy: all 49 local
-checks pass, all 68 pages and 45 other routes answer as documented, every API
+checks pass, all 68 pages and 39 other routes answer as documented, every API
 and MCP body matches its schema, axe and the Nu checker report nothing, and the
 Worker logged 0 errors in 30,371 invocations since the last deploy. The five
 fixes of 2026-12-19 hold.
