@@ -18,14 +18,15 @@ Shared contract: `docs/endpoints/api/README.md`.
 |---|---|
 | `location`, `coordinates` | `data.place` or "Crosby, TX"; `{lat: 29.9119, lon: -95.0608}` |
 | `source` | `"U.S. National Weather Service (api.weather.gov)"` |
-| `updated` | KV refresh stamp — when *we* refreshed, not a period start |
+| `updated` | when the forecast was last read from NWS, not a period start |
+| `alertsUpdated` | when the alerts were last read. The two are fetched apart, so they can differ; an empty `alerts` with a stamp over an hour old means "could not be checked" |
 | `sun` | `{sunrise, sunset}` ISO, from `sunTimesForCtDate()`. Derived in-Worker, not an NWS field. |
 | `uv` | `{current, currentCategory, peakToday, peakCategory, source}`. EPA-sourced, so it is a separate object rather than folded into `current`. `null` when the EPA fetch failed or the current hour is outside the product's ~6am–8pm window. Raw `0`s are kept for `current`. `peakToday` is the day's highest forecast UV all day, midnight to midnight CT. EPA's product rolls to tomorrow around 7 PM CT and a fresh fetch then carries none of today's daytime hours, so the cron (`carryUvToday()`, `src/features/air.js`) keeps today's rows from the previous `weather` snapshot until CT midnight. `uvPeakOn()` reports a peak only for a date whose rows include hours 12 and 13, so a cache cold-warmed after the rollover (no snapshot to carry from) gives `null`, never 0. |
 | `airQuality` | `aqiApiObject(data.aqi)` — shared with `/api/air`, so the two cannot drift. `null` when both AirNow and Open-Meteo failed. |
 | `current` | `currentHourly(data)` with `feelsLike` added. **Never `hourly[0]`** — see below. |
 | `hourly` | `nextHours(data, 12)`: 12 periods from the one covering the clock (not from `hourly[0]`), each with `feelsLike` |
 | `forecast` | `data.periods` — NWS 7-day, verbatim |
-| `alerts` | `data.alerts` — verbatim NWS products |
+| `alerts` | `data.alerts` — verbatim NWS products, without any whose event has ended. `ends` is when the event ends (null when NWS gives no end), `expires` only when the message goes stale |
 
 `feelsLike` comes from `feelsLikeRawF()` (unconditional), not the gated
 `feelsLikeF()` used on prominent single-value spots. It is `null` when neither

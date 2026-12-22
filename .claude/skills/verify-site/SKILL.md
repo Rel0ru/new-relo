@@ -100,10 +100,11 @@ Report anything off:
   field says why.
 - `hoursSinceCronRun` well past **0.25** — the cron itself has stopped. Check
   this first: it explains every other field at once.
-- `hoursSinceAttempt` large for `weather`/`air`/`uv`/`water`/`fishing`/`traffic`/`burnban`
+- `hoursSinceAttempt` large for `weather`/`alerts`/`air`/`uv`/`water`/`fishing`/`traffic`/`burnban`
   (every tick, so expect ≤0.25) means that feed stopped being attempted.
-  `air` and `uv` are attempted with `weather` and stored inside its entry, but
-  report their own `ok` and content changes.
+  `alerts`, `air` and `uv` are attempted with `weather` and stored inside its
+  entry, but report their own `ok` and content changes. `alerts: ok: false` is
+  the one to act on first: new warnings are not reaching the site or its push.
   `calendar` (~3h), `sports` and `tropics` (~1h), `pollen`
   (weekday mornings only) are throttled, so lagging is
   normal for them; `news` is `null` by design (written out-of-band).
