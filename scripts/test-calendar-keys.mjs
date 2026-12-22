@@ -129,6 +129,23 @@ for (const [path, accept, wants] of [
   eq(C.centralWallClock(Date.parse("2027-05-05T05:01:00Z")), Date.parse("2027-05-05T00:01:00Z"), "Central wall clock in CDT, past midnight");
 }
 
+// --- the district's repeats (2026-12-22 audit, UI-15) ---
+// As the feed had it on Dec 22, 2026: three calendars each post the winter
+// break one day at a time, one of them ending a weekday sooner.
+{
+  const run = (title, from, n) => Array.from({ length: n }, (_, i) => allDay(ymd(day(from) + i * 86400000), title));
+  const bb = { summary: "Boys BB @ Conroe", location: "", start: Date.parse("2026-12-28T16:00:00Z"), allDay: false, end: null };
+  const feed = [...run("Winter Break", "2026-12-22", 11), ...run("NO SCHOOL-WINTER BREAK!", "2026-12-22", 14), ...run("No School/Winter Break", "2026-12-22", 14), ...run("Girls Soccer @ Humble ISD Tournament (JV/V)", "2026-12-29", 3), ...run("Girls Soccer @ Humble ISD Tournament (JV/V)", "2026-12-29", 3), bb, { ...bb }, allDay("2027-01-18", "No School"), allDay("2027-01-18", "MLK Day of Service")];
+  const got = C.upcomingEvents(feed, Date.parse("2026-12-22T16:00:00Z")).map((e) => [e.summary, ymd(e.start), e.end == null ? null : ymd(e.end)]);
+  eq(got, [["No School/Winter Break", "2026-12-22", "2027-01-05"], ["Boys BB @ Conroe", "2026-12-28", null], ["Girls Soccer @ Humble ISD Tournament (JV/V)", "2026-12-29", "2027-01-01"], ["No School", "2027-01-18", null], ["MLK Day of Service", "2027-01-18", null]], "one entry per thing: the break once with its last day, the tournament once, different titles apart");
+  const kept = C.upcomingEvents(feed, Date.parse("2027-01-04T16:00:00Z"))[0];
+  eq([kept.summary, C.eventWhen(kept), C.eventWhen(kept, "es")], ["No School/Winter Break", "Tue, Dec 22 to Mon, Jan 4", "mar 22 de dic al lun 4 de ene"], "the break stays listed through its last day");
+  eq([C.eventWhenShort(kept), C.eventWhenShort(bb)], ["Dec 22–Jan 4", "Dec 28"], "the front page's short dates");
+  eq(C.apiCalendar({ updated: null, events: feed }).events.length > 0, true, "the API still lists events");
+  const apart = C.tidyEvents([allDay("2027-03-08", "Spring Break"), allDay("2027-03-10", "Spring Break")]);
+  eq(apart.length, 2, "days that are not consecutive are not joined");
+}
+
 // --- refresh cadence: about every three hours (2026-12-01 audit, DATA-6) ---
 {
   const stored = { updated: "2026-12-01T06:00:00.000Z", events: [] };

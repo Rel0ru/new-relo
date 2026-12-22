@@ -23,7 +23,7 @@ export const DEVELOPERS = {
   sections: [
     {
       h: "JSON API",
-      p: ["Every dataset behind the site is a plain JSON endpoint with open CORS (Access-Control-Allow-Origin: *) and no rate limits. The polled endpoints also support conditional GET (ETag / If-None-Match → 304):"],
+      p: ["The live data behind these pages is plain JSON with open CORS (Access-Control-Allow-Origin: *) and no rate limits. The polled endpoints also support conditional GET (ETag / If-None-Match → 304):"],
       links: [
         { href: "/api/weather", label: "/api/weather", note: "current conditions, hourly, 7-day forecast, alerts, plus feels-like and sun times" },
         { href: "/api/water", label: "/api/water", note: "river/bayou stage, flow, and NWS flood stages" },
@@ -109,7 +109,7 @@ export const DEVELOPERS_ES = {
   sections: [
     {
       h: "API JSON",
-      p: ["Cada conjunto de datos del sitio es un endpoint JSON con CORS abierto (Access-Control-Allow-Origin: *) y sin límites de tasa. Los endpoints consultados con frecuencia también admiten GET condicional (ETag / If-None-Match → 304):"],
+      p: ["Los datos en vivo de estas páginas son JSON simple con CORS abierto (Access-Control-Allow-Origin: *) y sin límites de tasa. Los endpoints consultados con frecuencia también admiten GET condicional (ETag / If-None-Match → 304):"],
       links: [
         { href: "/api/weather", label: "/api/weather", note: "condiciones actuales, por hora, pronóstico a 7 días, alertas, sensación térmica y horas de sol" },
         { href: "/api/water", label: "/api/water", note: "nivel y caudal de ríos/arroyos y etapas de inundación del NWS" },

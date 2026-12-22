@@ -79,7 +79,8 @@ export function openApiSpec() {
       severity: { type: "string" },
       description: { type: "string" },
       instruction: { type: "string" },
-      expires: { type: "string", format: "date-time" },
+      ends: { type: ["string", "null"], format: "date-time", description: "When the event is expected to end. Null when NWS gives no end: until further notice, or a product that carries only `expires`." },
+      expires: { type: "string", format: "date-time", description: "When this message goes stale and NWS will have replaced it, often hours before the event itself ends. Use `ends` for how long the alert lasts." },
     },
   };
   const NewsItem = {
@@ -101,7 +102,10 @@ export function openApiSpec() {
         type: "string",
         description: "All-day events: a date (YYYY-MM-DD). Timed events: zone-less ISO 8601 local time (America/Chicago wall-clock, as authored by the district).",
       },
-      end: { type: ["string", "null"] },
+      end: {
+        type: ["string", "null"],
+        description: "Timed events: when it ends, in the same local form. All-day events lasting more than one day: the day AFTER the last one (exclusive, as in iCal); null for a single day. Consecutive days the district posts under one title are one event here.",
+      },
       allDay: { type: "boolean" },
     },
   };
@@ -224,7 +228,7 @@ export function openApiSpec() {
     openapi: "3.1.0",
     info: {
       title: "crosbynews.com API",
-      version: "1.7.0",
+      version: "1.8.0",
       description:
         "Crosby, Texas community data: current conditions, hourly and 7-day forecast, active alerts, the EPA UV index, and a measured air-quality index (EPA/AirNow monitors, with an Open-Meteo modeled fallback) from the U.S. National Weather Service, EPA/AirNow, and Open-Meteo; river/bayou flood levels; the Atlantic tropical outlook; the Houston Health Department's measured daily pollen and mold count; the Harris County burn-ban status from the Texas A&M Forest Service; road incidents and lane closures from Houston TranStar; recent local news headlines; and the Crosby ISD school calendar. Public, no authentication.",
       contact: { url: `${SITE}/` },
@@ -426,7 +430,8 @@ export function openApiSpec() {
             location: { type: "string" },
             coordinates: { type: "object", properties: { lat: { type: "number" }, lon: { type: "number" } } },
             source: { type: "string" },
-            updated: { type: "string", format: "date-time" },
+            updated: { type: "string", format: "date-time", description: "When the forecast was last read from NWS." },
+            alertsUpdated: { type: ["string", "null"], format: "date-time", description: "When the alerts were last read from NWS. They are fetched apart from the forecast, so the two times can differ. An empty `alerts` more than an hour older than now means they could not be checked, not that none are in effect." },
             sun: {
               type: ["object", "null"],
               description: "Today's sunrise/sunset for Crosby, computed astronomically in-Worker (standard sunrise equation) — not an NWS field.",

@@ -219,6 +219,10 @@ jobs:
       # text, at fixed clocks either side of the season. Pure node.
       - name: Check tropical outlook cadence and date
         run: node scripts/test-tropics.mjs
+      # Active warnings: refreshed whatever the forecast does, shown until the
+      # event itself ends, and never "none" when nobody could check. Pure node.
+      - name: Check alert refresh and end times
+        run: node scripts/test-alert-refresh.mjs
       # The only public route that writes to KV: push-service hosts only, the
       # endpoint and a date stored, and the cron waking every subscriber past
       # the first list() page. Pure node.

@@ -89,6 +89,15 @@ async function eventYear(env, v, a, nowIso) {
   return rows.some((r) => r.year === y - 1 && (!r.expires || r.expires >= weekBefore)) ? y - 1 : y;
 }
 
+// When NWS issued an event, from one message about it. The VTEC line's first
+// time is when the event BEGINS, which for a watch or a river flood forecast is
+// hours or days after it was issued; a new event is issued when its message is
+// sent. The earlier of the two is right for both, and for a continuation that
+// says only when the event began. Until 2026-12-22 the begin time was filed as
+// the issue time (audit DATA-12), so a warning cancelled before its flood
+// arrived "ended" before it was "issued".
+const issuedAt = (...times) => new Date(Math.min(...times.map((t) => Date.parse(t ?? "")).filter(Number.isFinite))).toISOString();
+
 // File the alerts active right now. `alerts` are NWS alert property objects as
 // the weather cache holds them.
 export async function recordAlerts(env, alerts, nowIso = new Date().toISOString()) {
@@ -113,7 +122,6 @@ export async function recordAlerts(env, alerts, nowIso = new Date().toISOString(
     if (!a || typeof a.id !== "string" || typeof a.event !== "string") continue;
     const raw = firstVtec(a);
     const v = parseVtec(raw);
-    const issued = v?.begins || a.onset || a.effective || a.sent || nowIso;
     const year = v ? await eventYear(env, v, a, nowIso) : null;
     stmts.push(
       alertStmt.bind(
@@ -128,11 +136,25 @@ export async function recordAlerts(env, alerts, nowIso = new Date().toISOString(
       // the earlier messages said.
       const ended = v.action === "CAN" || v.action === "EXP";
       const expires = ended ? (a.sent ?? nowIso) : (v.ends || a.ends || a.expires || null);
-      stmts.push(eventStmt.bind(year, v.wfo, v.phenomena, v.significance, v.etn, scopeOf(v, a), a.event, new Date(issued).toISOString(), expires ? new Date(expires).toISOString() : null, ended ? 1 : 0));
+      stmts.push(eventStmt.bind(year, v.wfo, v.phenomena, v.significance, v.etn, scopeOf(v, a), a.event, issuedAt(v.begins, a.sent ?? nowIso), expires ? new Date(expires).toISOString() : null, ended ? 1 : 0));
     }
   }
   if (stmts.length) await env.DB.batch(stmts);
   return stmts.length;
+}
+
+// File messages no tick saw while they were active, oldest first, so a
+// cancellation lands after the message it cancels. `alerts` is NWS's list of
+// the last seven days; a message already filed keeps its own first_seen and
+// last_seen, so only new ones go through recordAlerts().
+export async function recordMissedAlerts(env, alerts, nowIso = new Date().toISOString()) {
+  if (!env?.DB || !Array.isArray(alerts) || !alerts.length) return 0;
+  const since = new Date(Date.parse(nowIso) - 9 * 86400000).toISOString();
+  const filed = new Set(((await env.DB.prepare("SELECT id FROM alerts WHERE last_seen >= ?").bind(since).all()).results || []).map((r) => r.id));
+  const missed = alerts
+    .filter((a) => typeof a?.id === "string" && !filed.has(a.id))
+    .sort((a, b) => Date.parse(a.sent ?? "") - Date.parse(b.sent ?? ""));
+  return recordAlerts(env, missed, nowIso);
 }
 
 // --- river flood warnings ---------------------------------------------------
@@ -217,7 +239,7 @@ export async function recordRiverWarnings(env, gauges, { fetchJson = nwsJson, no
         if (vtec.phenomena !== "FL" || vtec.significance !== "W" || !gauges.has(nwsli)) continue;
         const ended = vtec.action === "CAN" || vtec.action === "EXP";
         const year = await eventYear(env, vtec, { sent }, nowIso);
-        const issued = new Date(vtec.begins || sent).toISOString();
+        const issued = issuedAt(vtec.begins, sent);
         const expires = ended ? new Date(sent).toISOString() : vtec.ends ? new Date(vtec.ends).toISOString() : null;
         stmts.push(stmt.bind(year, vtec.wfo, vtec.etn, issued, expires, nwsli, ended ? 1 : 0));
       }

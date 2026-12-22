@@ -615,7 +615,7 @@ const PAGE_HANDLERS = {
     source: "a data source",
     load: async ({ env }) => {
       const [wRes, water, news, cal, tropics, burnban] = await Promise.all([
-        loadWeather(env).catch(() => ({ data: { hourly: [], periods: [], alerts: [], updated: null }, cache: "miss-warmfail" })),
+        loadWeather(env).catch(() => ({ data: { hourly: [], periods: [], alerts: [], updated: null } /* no stamp: the page says the alerts are unavailable, not "none" */, cache: "miss-warmfail" })),
         loadWater(env).catch(() => ({ gauges: [] })),
         loadNews(env).catch(() => ({ items: [] })),
         loadCalendar(env).catch(() => ({ events: [] })),

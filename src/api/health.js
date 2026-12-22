@@ -62,6 +62,10 @@ export const CRON_STATUS_KV_KEY = "cron_status";
 // failed or frozen air/UV feed visible on its own.
 export const FEEDS = [
   { name: "weather", kvKey: KV_KEY },
+  // The alerts share the weather entry but are fetched apart from the forecast
+  // and carry their own stamp (fetchWeatherParts()), so either can be current
+  // while the other is not.
+  { name: "alerts", kvKey: KV_KEY, part: "alerts", stamp: "alertsUpdated" },
   { name: "air", kvKey: KV_KEY, part: "aqi" },
   { name: "uv", kvKey: KV_KEY, part: "uv" },
   { name: "water", kvKey: WATER_KV_KEY },
@@ -87,13 +91,13 @@ export const FEEDS = [
 ];
 
 // A cheap content fingerprint (FNV-1a over the JSON) with the entry's own
-// `updated` write-stamp removed — the entire point is that re-storing identical
+// `updated` write-stamp (and the weather entry's `alertsUpdated`) removed — the entire point is that re-storing identical
 // content must NOT read as a change. Deliberately not a cryptographic hash and
 // it does not need to be: a collision costs one missed change stamp, nothing
 // more.
 function fingerprint(value) {
   if (!value || typeof value !== "object") return null;
-  const { updated, ...content } = value;
+  const { updated, alertsUpdated, ...content } = value;
   const json = JSON.stringify(content);
   let h = 0x811c9dc5;
   for (let i = 0; i < json.length; i++) {
@@ -262,7 +266,7 @@ export async function recordCronRun(env, recorder) {
           // can be up to a tick earlier than we noticed. On the very first run
           // there is no prior fingerprint, so this seeds from the same stamp
           // and becomes exact from the next change onward.
-          changedAt: changed ? (value.updated ?? at) : (was.changedAt ?? null),
+          changedAt: changed ? ((feed.stamp && value[feed.stamp]) ?? value.updated ?? at) : (was.changedAt ?? null),
           hash,
         };
       }),

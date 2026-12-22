@@ -14,6 +14,7 @@ import { esc, iconUrl, fullTime, clockTime, clockStamp, hourLabel } from "../lib
 import { pop, feelsLikeRawF, feelsLikeF, currentHourly, nextHours, sunTimesForCtDate, periodPop } from "../lib/derived.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { alertsBanner, ALERT_BANNER_CSS } from "./alerts.js";
+import { alertInEffect, alertUntil, alertsChecked, alertsUncheckedText, alertsStamp } from "../lib/alert-status.js";
 import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, weatherTabs, linkRow, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -25,27 +26,58 @@ import { climateHtml, climateMarkdown } from "./climate.js";
 export async function getJson(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), headers: NWS_HEADERS });
   if (!res.ok) {
-    throw new Error(`NWS request failed: ${res.status} ${res.statusText} (${url})`);
+    throw Object.assign(new Error(`NWS request failed: ${res.status} ${res.statusText} (${url})`), { status: res.status });
   }
   return res.json();
 }
 
+// One more try when NWS was slow or broken (a timeout, a network error, a 5xx
+// or a 429). Its API stalls for a moment most often at the top of the hour: in
+// the five days after the 10-second timeout shipped, 18 refreshes were lost to
+// a single slow answer (2026-12-22 audit, LIVE-9). Any other 4xx is an answer.
+const nwsJson = (url) =>
+  getJson(url).catch((e) => {
+    if (e?.status && e.status < 500 && e.status !== 429) throw e;
+    return getJson(url);
+  });
+const settle = (p) => p.then((value) => ({ value }), (error) => ({ error }));
+
 // Pull the daily + hourly forecast and active alerts for Crosby, TX.
 // `cron`: only the cron may spend OpenUV.io's daily quota (fetchUv).
-export async function fetchWeather(env, { cron = false } = {}) {
-  // 1. Resolve the point to its forecast endpoints.
-  const points = await getJson(`https://api.weather.gov/points/${LAT},${LON}`);
-  const { forecast: forecastUrl, forecastHourly: hourlyUrl } = points.properties;
-  const place = points.properties.relativeLocation?.properties;
-
-  // 2. Daily forecast, hourly forecast, active alerts, the EPA UV forecast,
-  // and the air-quality index (AirNow measured, Open-Meteo modeled fallback)
-  // are independent. UV and AQI are each failure-tolerant (null on error) so a
-  // third-party hiccup can never block the NWS refresh.
-  let [forecast, hourly, alertsData, uv, aqi, nearbyOzone, aqiForecast] = await Promise.all([
-    getJson(forecastUrl),
-    getJson(hourlyUrl),
-    getJson(`https://api.weather.gov/alerts/active?point=${LAT},${LON}`),
+//
+// The forecast and the alerts succeed or fail apart. They were one Promise.all
+// until 2026-12-22, so a slow forecast call threw away the alerts fetched
+// beside it, and with them the pages' warnings and the push (audit LIVE-9).
+// Now a failed half keeps `prev`'s copy, under its own stamp: `updated` is the
+// forecast's, `alertsUpdated` the alerts'. Without a `prev` to keep, either
+// failure throws, as before: a snapshot never says "no alerts" unasked.
+// Returns { data, forecastError, alertsError }.
+export async function fetchWeatherParts(env, { cron = false, prev = null } = {}) {
+  const forecastJob = async () => {
+    // Resolve the point to its forecast endpoints, then both forecasts.
+    const points = await nwsJson(`https://api.weather.gov/points/${LAT},${LON}`);
+    const { forecast: forecastUrl, forecastHourly: hourlyUrl } = points.properties;
+    const [forecast, hourly] = await Promise.all([nwsJson(forecastUrl), nwsJson(hourlyUrl)]);
+    const place = points.properties.relativeLocation?.properties;
+    return {
+      gridUrl: points.properties.forecastGridData,
+      place: place ? `${place.city}, ${place.state}` : "Crosby, TX",
+      periods: forecast.properties.periods ?? [],
+      // Keep 48 hours: the homepage shows the first 12, /hourly shows them all.
+      hourly: (hourly.properties.periods ?? []).slice(0, 48),
+    };
+  };
+  const alertsJob = async () => {
+    const { features } = await nwsJson(`https://api.weather.gov/alerts/active?point=${LAT},${LON}`);
+    if (!Array.isArray(features)) throw new Error("NWS alerts answered without a list");
+    return features.map((f) => f.properties);
+  };
+  // The EPA UV forecast and the air-quality index (AirNow measured, Open-Meteo
+  // modeled fallback) are independent of both and failure-tolerant (null on
+  // error), so a third-party hiccup can never block the NWS refresh.
+  let [fc, al, uv, aqi, nearbyOzone, aqiForecast] = await Promise.all([
+    settle(forecastJob()),
+    settle(alertsJob()),
     fetchUv({ env, allowOpenUvFetch: cron }).catch((e) => {
       console.error("EPA UV fetch failed:", e && e.message);
       return null;
@@ -66,7 +98,8 @@ export async function fetchWeather(env, { cron = false } = {}) {
   // OpenUV.io's numbers are clear-sky; lower each hour for NWS's forecast sky
   // cover with OpenUV's own factors. Fetched only when OpenUV is the source.
   if (uv?.source === "openuv") {
-    const grid = await getJson(points.properties.forecastGridData).catch((e) => {
+    const gridUrl = fc.value?.gridUrl;
+    const grid = gridUrl && await getJson(gridUrl).catch((e) => {
       console.error("NWS sky cover fetch failed:", e && e.message);
       return null;
     });
@@ -79,17 +112,24 @@ export async function fetchWeather(env, { cron = false } = {}) {
   // TCEQ's forecast rides along the same way (the /air card reads it there).
   if (aqi && aqiForecast) aqi.forecast = aqiForecast;
 
-  return {
-    updated: new Date().toISOString(),
-    place: place ? `${place.city}, ${place.state}` : "Crosby, TX",
-    periods: forecast.properties.periods ?? [],
-    // Keep 48 hours: the homepage shows the first 12, /hourly shows them all.
-    hourly: (hourly.properties.periods ?? []).slice(0, 48),
-    alerts: (alertsData.features ?? []).map((f) => f.properties),
+  const havePrev = Array.isArray(prev?.hourly) && Array.isArray(prev?.alerts);
+  if (fc.error && (al.error || !havePrev)) throw fc.error;
+  if (al.error && !havePrev) throw al.error;
+  const now = new Date().toISOString();
+  const { updated, place, periods, hourly } = fc.error ? prev : { ...fc.value, updated: now };
+  const data = {
+    updated,
+    place,
+    periods: periods ?? [],
+    hourly,
+    alertsUpdated: al.error ? (prev.alertsUpdated ?? prev.updated) : now,
+    alerts: al.error ? prev.alerts : al.value,
     uv,
     aqi,
   };
+  return { data, forecastError: fc.error ?? null, alertsError: al.error ?? null };
 }
+export const fetchWeather = async (env, opts) => (await fetchWeatherParts(env, opts)).data;
 
 // --- the /weather page ---------------------------------------------------------
 //
@@ -423,12 +463,12 @@ export function renderMarkdown(data, lang, burnban, pollen, climate = null) {
   const alerts = data.alerts ?? [];
   if (alerts.length) {
     for (const a of alerts) {
-      out.push(`- **${a.event}**${a.headline ? `: ${a.headline}` : ""}${a.expires ? ` (${T(lang, "until", "hasta")} ${fullTime(a.expires, lang)} CT)` : ""}`);
+      out.push(`- **${a.event}**${a.headline ? `: ${a.headline}` : ""}${alertUntil(a, lang) ? ` (${alertUntil(a, lang)})` : ""}`);
       if (a.instruction) out.push(`  - ${T(lang, "What to do:", "Qué hacer:")} ${cell(a.instruction)}`);
     }
     out.push("", `${T(lang, "Full official text:", "Texto oficial completo:")} ${canonicalFor("/alerts", lang)}`);
   } else {
-    out.push(T(lang, "None.", "Ninguna."));
+    out.push(alertsChecked(data) ? T(lang, "None.", "Ninguna.") : alertsUncheckedText(data, lang));
   }
   out.push("");
 
@@ -489,7 +529,8 @@ export async function loadWeather(env) {
       cache = "miss-warmfail";
     }
   }
-  return { data, cache };
+  // An alert whose event has ended is not active, however old the stored list is.
+  return { data: { ...data, alerts: (data.alerts ?? []).filter((a) => alertInEffect(a)) }, cache };
 }
 
 // JSON shape served at /api/weather. `feelsLike` (heat index / wind chill)
@@ -504,6 +545,7 @@ export function apiWeather(data) {
     coordinates: { lat: LAT, lon: LON },
     source: "U.S. National Weather Service (api.weather.gov)",
     updated: data.updated ?? null,
+    alertsUpdated: alertsStamp(data),
     sun: sun ? { sunrise: new Date(sun.sunrise).toISOString(), sunset: new Date(sun.sunset).toISOString() } : null,
     // UV is EPA-sourced (not NWS), or uvindexapi.com's while EPA's hourly
     // product is down, so it's a separate object labeled with its source (and,
@@ -547,13 +589,13 @@ export function badgeSvg(data) {
   const alerts = (data?.alerts ?? []).length;
   // Top-right status flag: end-anchored text (no pill rect, so no width math).
   // "No alerts" is worth stating — same philosophy as the hub's status card.
-  const flag = !data
+  const flag = !data || (!alerts && !alertsChecked(data))
     ? ""
     : alerts
       ? `<text x="288" y="24" text-anchor="end" font-size="12" font-weight="800" fill="#ffa294">&#9888; ${alerts} ALERT${alerts === 1 ? "" : "S"}</text>`
       : `<text x="288" y="24" text-anchor="end" font-size="11" font-weight="700" fill="#7fd39b">&#10004; NO ALERTS</text>`;
   const title = data
-    ? `Crosby, TX weather: ${temp} ${cur?.shortForecast || "unavailable"}${feels != null ? `, feels like ${feels}°` : ""}${alerts ? ` — ${alerts} active alert${alerts === 1 ? "" : "s"}` : " — no active alerts"} — crosbynews.com`
+    ? `Crosby, TX weather: ${temp} ${cur?.shortForecast || "unavailable"}${feels != null ? `, feels like ${feels}°` : ""}${alerts ? ` — ${alerts} active alert${alerts === 1 ? "" : "s"}` : alertsChecked(data) ? " — no active alerts" : ""} — crosbynews.com`
     : "Crosby, TX weather — data not available right now — crosbynews.com";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80" viewBox="0 0 300 80" role="img" aria-labelledby="bt">
 <title id="bt">${esc(title)}</title>

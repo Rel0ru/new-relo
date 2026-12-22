@@ -230,6 +230,44 @@ listing.FLW = [{ id: "p4", issuanceTime: "2026-11-16T10:00:00+00:00" }];
 await R.recordRiverWarnings(h.env, tracked, { fetchJson, nowIso: "2026-11-16T10:10:00Z" });
 eq(await one("SELECT scope, nwsli FROM nws_events WHERE etn = 110"), { scope: "gauge", nwsli: "SHLT2" }, "reading the product then files it under its gauge");
 
+// --- issued is when NWS issued it, not when the event begins (2026-12-22 audit, DATA-12) ---
+// San Jacinto River near Sheldon, Flood Warning 101 of 2018: issued 3:00 AM CST
+// Dec 9 for a flood forecast to begin at 6 PM Dec 10, cancelled 10:04 AM Dec 9.
+{
+  const w = await createHarness();
+  const list = { FLW: [], FLS: [] };
+  const text = new Map([
+    ["n", { issuanceTime: "2018-12-09T09:00:00+00:00", productText: "/O.NEW.KHGX.FL.W.0101.181211T0000Z-181212T1200Z/\n/SHLT2.1.ER.181211T0000Z.181211T0900Z.181212T0000Z.NO/\n" }],
+    ["c", { issuanceTime: "2018-12-09T16:04:00+00:00", productText: "/O.CAN.KHGX.FL.W.0101.181211T0000Z-181212T1200Z/\n/SHLT2.0.ER.181211T0000Z.181211T0900Z.181212T0000Z.NO/\n" }],
+  ]);
+  const read = async (url) => (url.includes("/types/FLW/") ? { "@graph": list.FLW } : url.includes("/types/FLS/") ? { "@graph": list.FLS } : text.get(url.split("/").at(-1)));
+  list.FLW = [{ id: "n", issuanceTime: "2018-12-09T09:00:00+00:00" }];
+  list.FLS = [{ id: "c", issuanceTime: "2018-12-09T16:04:00+00:00" }];
+  await R.recordRiverWarnings(w.env, new Set(["SHLT2"]), { fetchJson: read, nowIso: "2018-12-09T16:10:00Z" });
+  eq(await w.env.DB.prepare("SELECT issued, expires FROM nws_events").first(), { issued: "2018-12-09T09:00:00.000Z", expires: "2018-12-09T16:04:00.000Z" }, "a river warning cancelled before its flood: issued when sent, ended when cancelled");
+  // A freeze watch sent in the morning for the next night.
+  await R.recordAlerts(w.env, [{ id: "urn:fz", event: "Freeze Watch", sent: "2026-12-14T10:57:00-06:00", geocode: { UGC: ["TXZ213"] }, parameters: { VTEC: ["/O.NEW.KHGX.FZ.A.0001.261215T0600Z-261215T1500Z/"] } }], "2026-12-14T17:00:00Z");
+  eq(await w.env.DB.prepare("SELECT issued FROM nws_events WHERE phenomena = 'FZ'").first("issued"), "2026-12-14T16:57:00.000Z", "a watch: issued when sent, not when the freeze begins");
+  // First seen as a continuation: the event began before this message.
+  await R.recordAlerts(w.env, [{ id: "urn:wi", event: "Wind Advisory", sent: "2026-12-14T13:14:00Z", geocode: { UGC: ["TXZ213"] }, parameters: { VTEC: ["/O.CON.KHGX.WI.Y.0009.261214T1200Z-261215T0000Z/"] } }], "2026-12-14T13:15:00Z");
+  eq(await w.env.DB.prepare("SELECT issued FROM nws_events WHERE phenomena = 'WI'").first("issued"), "2026-12-14T12:00:00.000Z", "first seen midway: no later than it began");
+}
+
+// --- messages no tick saw (2026-12-22 audit, DATA-13) ---
+// Dense Fog Advisory 28 of 2026: issued 8:08 AM Dec 13, cancelled five minutes later.
+{
+  const w = await createHarness();
+  const fog = (id, action, sent, etn) => ({ id, event: "Dense Fog Advisory", sent, geocode: { UGC: ["TXZ213"] }, parameters: { VTEC: [`/O.${action}.KHGX.FG.Y.${etn}.261214T0900Z-261214T1500Z/`] } });
+  const seen = fog("urn:29", "NEW", "2026-12-13T14:15:00Z", "0029");
+  await R.recordAlerts(w.env, [seen], "2026-12-13T14:30:00Z");
+  const week = [fog("urn:28c", "CAN", "2026-12-13T14:13:00Z", "0028"), seen, fog("urn:28n", "NEW", "2026-12-13T14:08:00Z", "0028")];
+  await R.recordMissedAlerts(w.env, week, "2026-12-13T15:00:00Z");
+  eq(await w.env.DB.prepare("SELECT issued, expires, source FROM nws_events WHERE etn = 28").first(), { issued: "2026-12-13T14:08:00.000Z", expires: "2026-12-13T14:13:00.000Z", source: "observed" }, "an advisory between two ticks is filed with its cancellation");
+  eq((await w.env.DB.prepare("SELECT id, last_seen FROM alerts ORDER BY id").all()).results, [{ id: "urn:28c", last_seen: "2026-12-13T15:00:00Z" }, { id: "urn:28n", last_seen: "2026-12-13T15:00:00Z" }, { id: "urn:29", last_seen: "2026-12-13T14:30:00Z" }], "one already filed keeps the time it was last seen active");
+  const n = await R.recordMissedAlerts(w.env, week, "2026-12-13T16:00:00Z");
+  eq(n, 0, "nothing is filed twice");
+}
+
 // --- the cron, end to end ---------------------------------------------------
 // Real scheduled() with stubbed upstreams: the cache is refreshed AND the same
 // tick lands in the record; then the database fails and the cache still does.

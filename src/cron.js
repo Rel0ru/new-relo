@@ -27,8 +27,8 @@
 // there, which is what lets /api/health report when the data on the page
 // actually changed rather than when it was last rewritten.
 
-import { KV_KEY, TZ } from "./config.js";
-import { fetchWeather } from "./features/weather.js";
+import { KV_KEY, LAT, LON, TZ } from "./config.js";
+import { fetchWeatherParts, getJson } from "./features/weather.js";
 import { fetchCalendar, calendarDue, CALENDAR_KV_KEY } from "./features/calendar.js";
 import { fetchWaterFull, fetchUsgsPeaks, WATER_KV_KEY, WATER_GAUGES } from "./features/water.js";
 import { fetchRainReadings, RAIN_STATION } from "./features/rain.js";
@@ -49,7 +49,7 @@ import { pushSevereAlerts, countPushSubscriptions, PUSH_MAX_SUBSCRIPTIONS } from
 import { cronRunRecorder, recordCronRun } from "./api/health.js";
 import { mcpRollUp } from "./mcp/metrics.js";
 import { pruneHits } from "./metrics.js";
-import { recordAlerts, recordAqi, closeAirOutages, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater, recordStationPeaks, hasStationPeaks } from "./record.js";
+import { recordAlerts, recordMissedAlerts, recordAqi, closeAirOutages, recordGauges, recordGaugeHistory, hasGaugeHistory, recordPollen, recordBurnBan, recordRiverWarnings, recordUsgsPeaks, hasUsgsPeaks, recordRain, recordWaterSamples, hasWaterSamples, recordGroundwater, hasGroundwater, recordStationPeaks, hasStationPeaks } from "./record.js";
 
 // The `air` row on /api/health, judged on the fresh fetch. A modeled reading
 // that stands in for AirNow is a failure of the measured source, not a success
@@ -69,11 +69,14 @@ export async function scheduled(event, env, ctx) {
     // What this tick observed, kept for the record written at the end.
     const seen = {};
     try {
-      const data = await fetchWeather(env, { cron: true });
+      // The previous snapshot stands in for whichever half of NWS fails, the
+      // forecast or the alerts, and lends today's UV hours below. A failed
+      // read only loses that, never the refresh.
+      const prev = await env.WEATHER.get(KV_KEY, "json").catch(() => null);
+      const { data, forecastError, alertsError } = await fetchWeatherParts(env, { cron: true, prev });
       // EPA's UV product drops today's daytime hours at its ~7 PM rollover;
       // keep them from the previous snapshot so "peak today" lasts until
-      // midnight. A failed read only loses the carry, never the refresh.
-      const prev = await env.WEATHER.get(KV_KEY, "json").catch(() => null);
+      // midnight.
       // AQI and UV ride inside the weather fetch and come back null when their
       // upstream fails, so they need their own health rows to be seen. Judged on
       // the fresh fetch, before the UV carry-over can fill in yesterday's rows.
@@ -81,25 +84,33 @@ export async function scheduled(event, env, ctx) {
       data.uv = carryUvToday(data.uv, prev?.uv);
       await env.WEATHER.put(KV_KEY, JSON.stringify(data));
       seen.weather = data;
-      run.ok("weather");
+      if (forecastError) run.failed("weather", forecastError);
+      else run.ok("weather");
+      if (alertsError) run.failed("alerts", alertsError);
+      else {
+        seen.alerts = data.alerts;
+        run.ok("alerts");
+      }
       const air = airVerdict(data.aqi);
       if (air.ok) run.ok("air");
       else run.failed("air", air.error);
       if (uvOk && (!data.uv.degraded || uvNightlyGap(data.uv.degraded))) run.ok("uv");
       else if (uvOk) run.failed("uv", `EPA's hourly UV product is unavailable (${data.uv.degraded}); ${{ uvindexapi: "showing uvindexapi.com's hourly forecast instead", openuv: "showing OpenUV.io's hourly forecast instead (uvindexapi.com is down too)" }[data.uv.source] || "showing EPA's daily peak forecast only"}`);
       else run.failed("uv", "EPA UV fetch returned nothing (see Worker logs)");
-      // After a fresh forecast, wake push subscribers for any NEW severe
-      // warning. Independent of the writes below; a push failure is logged and
+      // With freshly read alerts, wake push subscribers for any NEW severe
+      // warning, whether or not the forecast beside them came back. Independent of the writes below; a push failure is logged and
       // never blocks the cache refresh (own try/catch inside).
       try {
-        await pushSevereAlerts(env, data.alerts);
+        if (!alertsError) await pushSevereAlerts(env, data.alerts);
       } catch (e) {
         console.error("Cron push dispatch failed:", e && e.stack);
       }
     } catch (e) {
       console.error("Cron weather refresh failed:", e && e.stack);
       run.failed("weather", e);
-      // AQI and UV are fetched inside the same call, so they were not stored either.
+      // The alerts, AQI and UV are fetched in the same call, so they were not
+      // stored either.
+      run.failed("alerts", e);
       run.failed("air", e);
       run.failed("uv", e);
     }
@@ -376,8 +387,19 @@ async function recordTick(env, seen, run) {
   const now = new Date();
   const topOfHour = now.getUTCMinutes() < 15;
 
+  if (seen.alerts) await step("alerts", () => recordAlerts(env, seen.alerts));
+  // A tick sees only what is active at that moment, so an alert issued and
+  // cancelled between two ticks was never filed: Dense Fog Advisory 28 lasted
+  // five minutes on 2026-12-13 (2026-12-22 audit, DATA-13). NWS lists every
+  // message of the last seven days for a point; once an hour, file the ones no
+  // tick saw, cancellations included.
+  if (topOfHour) {
+    await step("missed alerts", async () => {
+      const week = await getJson(`https://api.weather.gov/alerts?point=${LAT},${LON}`);
+      await recordMissedAlerts(env, (week.features ?? []).map((f) => f.properties));
+    });
+  }
   if (seen.weather) {
-    await step("alerts", () => recordAlerts(env, seen.weather.alerts));
     await step("air quality", () => recordAqi(env, seen.weather));
     await step("air outages", () => closeAirOutages(env, seen.weather.aqi));
   }
