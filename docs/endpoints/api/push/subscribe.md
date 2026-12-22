@@ -91,7 +91,15 @@ invocation and the dispatch runs mid-tick with the feed writes after it; one
 `get()` per subscription spent up to 800 of them at the cap, and now the
 dispatch costs at most 1 list, 8 bulk gets and 100 deletes (2026-12-15 audit,
 SEC-6).
-`scripts/test-push.mjs` pins the hosts, the stored shape, the paging, the
+
+A warning wakes subscribers once, not once per NWS message. Every update of a
+warning has a new alert id, so the dedupe key (`pushEventKey()`, kept in
+`push_notified`) is the VTEC office, type and event number, plus the tornado or
+flash flood damage threat, so a warning raised to "considerable" or
+"catastrophic" notifies again. Until 2026-12-22 it was the alert id, and each
+update would have woken everyone (audit LIVE-10).
+
+`scripts/test-push.mjs` pins the once-per-warning key, the hosts, the stored shape, the paging, the
 wake-up check for each push-service answer, the cap and the health count.
 
 ## Not documented publicly

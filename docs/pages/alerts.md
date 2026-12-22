@@ -17,9 +17,9 @@ bare "no alerts" page is thin content).
 | Block | Source |
 |---|---|
 | Tab row (`weatherTabs()` in `src/chrome.js`), first in `<main>`: Weather, Hourly, Radar, Rain, UV, Alerts, with this page marked current. Below about 400 px it wraps to a second line rather than scrolling, so the current tab stays on screen (`test-layout` pins it at 320 and 375 px). Not in the Markdown version | static |
-| Status panel — active count, or an all-clear. With alerts its title is the `<h2>` above each alert's `<h3>`, so no heading level is skipped (`scripts/test-headings.mjs`) | `weather` KV `alerts` |
+| Status panel — active count, an all-clear, or, when the list is empty and was last read over an hour ago, a grey "Alerts have not been checked since …" with a link to NWS (`alertsChecked()`; the front page card, the footer, `/weather`, the badge, MCP and the page script follow the same rule). With alerts its title is the `<h2>` above each alert's `<h3>`, so no heading level is skipped (`scripts/test-headings.mjs`) | `weather` KV `alerts` |
 | Emergency-resources row, directly under the status panel | static, links `/emergency` |
-| Full alert products — event, headline, description, instruction, effective/expires | `weather` KV `alerts`, verbatim NWS |
+| Full alert products — event, headline, description, instruction, and when it ends: "In effect until" the event's own end (`ends`), "until further notice" when NWS's VTEC line has no end, and `expires` only for a product that has nothing else (`alertUntil()`, `src/lib/alert-status.js`). `expires` is when the NWS *message* goes stale, often hours before the event ends, and the page printed it until 2026-12-22 (audit UI-14) | `weather` KV `alerts`, verbatim NWS |
 | **Severe storm outlook** (`severeOutlookHtml()` / `severeOutlookMarkdown()`, `src/features/severe.js`): the Storm Prediction Center's day 1-3 categorical risk at Crosby's point, each period with its words ("Marginal risk (level 1 of 5)", "No thunderstorms forecast") and SPC's one-line meaning, a hand-written Spanish version, and a note that it is a forecast, not a warning. Periods that have ended are dropped. `data-nosnippet` on the list | `severe` KV (see Data) |
 | **Severe-alert push opt-in** (`#push-optin`) | `/api/push/vapid-key`; hidden without support or a key |
 | Evergreen severe-weather guide (`ALERT_GUIDE` / `ALERT_GUIDE_ES`) — watch vs warning, what each product means, what to do | static |
@@ -74,7 +74,12 @@ subscriber from `/es/alerts` is notified in Spanish and sent to `/es/alerts`
 
 ## Data
 
-`loadWeather(env)` → `weather` KV `alerts`. On throw: `renderError`, 502.
+`loadWeather(env)` → `weather` KV `alerts`, minus any whose event has ended. On
+throw: `renderError`, 502. The cron fetches the alerts apart from the forecast
+(`fetchWeatherParts()`), so a failed forecast neither hides a new warning nor
+stops its push; they carry their own stamp, `alertsUpdated`, which is the
+"Updated" time on this page (2026-12-22 audit, LIVE-9; pinned by
+`scripts/test-alert-refresh.mjs`).
 
 The severe storm outlook comes from `loadSevere(env)` → `severe` KV, written by
 the cron about every 30 minutes (`severeDue()`). `fetchSevereOutlook()` reads

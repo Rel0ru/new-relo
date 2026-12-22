@@ -67,11 +67,24 @@ const iso = (s) => {
 };
 const yearOf = (e) => Number((String(e.url || "").match(/year=(\d{4})/) || [])[1]) || new Date(iso(e.issue)).getUTCFullYear();
 
+// When NWS issued the event. IEM's `issue` is the VTEC begin time, which for a
+// watch or a river flood forecast is after the product went out; `product_id`
+// opens with the time of the product that issued it (202612131408-KHGX-...).
+// The polygon list carries no product_id, and a polygon warning begins when it
+// is issued. Until 2026-12-22 `issue` was filed as the issue time
+// (docs/audit/2026-12-22-full-site-audit.md, DATA-12).
+export function issuedOf(e) {
+  const begins = iso(e.issue);
+  const m = String(e.product_id || "").match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)-/);
+  const sent = m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00.000Z` : null;
+  return begins && sent && sent < begins ? sent : begins;
+}
+
 // key -> row; the same event can be listed more than once (an extension, or
 // one entry per product), so keep the earliest start and the latest end.
 const rows = new Map();
 function add(e, scope, extra = {}) {
-  const issued = iso(e.issue);
+  const issued = issuedOf(e);
   if (!issued || !e.phenomena || !e.significance || !Number.isFinite(Number(e.eventid))) return;
   const key = [yearOf(e), e.wfo, e.phenomena, e.significance, Number(e.eventid)].join("|");
   const prev = rows.get(key);

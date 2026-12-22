@@ -22,8 +22,10 @@
 // (so an endpoint no push service issued is never stored), and new ones are
 // refused past PUSH_MAX_SUBSCRIPTIONS.
 
+import { parseVtec } from "./record.js";
+
 export const PUSH_PREFIX = "push:";
-export const PUSH_NOTIFIED_KEY = "push_notified"; // alert IDs already pushed (dedupe)
+export const PUSH_NOTIFIED_KEY = "push_notified"; // pushEventKey()s already pushed (dedupe)
 // Warnings that earn a push — warnings only, never watches/advisories. Kept in
 // sync with PUSH_EVENTS in SW_SCRIPT.
 export const SEVERE_PUSH_EVENTS = new Set([
@@ -151,21 +153,37 @@ export async function pushKeyFor(endpoint) {
   return PUSH_PREFIX + [...new Uint8Array(buf)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// One key per warning, not per message. NWS gives every update of a warning a
+// new alert id, and the dedupe went by id until 2026-12-22, so a tropical storm
+// warning updated every few hours for two days would have woken every
+// subscriber each time (audit LIVE-10). The VTEC line's office, type and event
+// number stay the same for the warning's whole life. A tornado or flash flood
+// warning raised to "considerable" or "catastrophic" is worth a second
+// notification, so the damage threat is part of the key. An alert with no VTEC
+// falls back to its id. The service worker tags notifications the same way.
+export function pushEventKey(a) {
+  const v = parseVtec(a?.parameters?.VTEC?.[0]);
+  if (!v) return a?.id ?? null;
+  const threat = a.parameters.tornadoDamageThreat?.[0] || a.parameters.flashFloodDamageThreat?.[0];
+  return [v.wfo, v.phenomena, v.significance, v.etn, threat].filter(Boolean).join(".");
+}
+
 // Cron hook: if any NEW severe warning is active (not already notified), wake
-// every subscriber once, then remember the alert IDs so ongoing warnings don't
-// re-notify every 15 minutes. Prunes dead subscriptions and stale notified IDs.
+// every subscriber once, then remember the warnings so an ongoing one does not
+// re-notify every 15 minutes or on every NWS update. Prunes dead subscriptions
+// and warnings no longer active.
 export async function pushSevereAlerts(env, alerts) {
   if (!env.VAPID_PRIVATE_KEY) return; // feature not configured
   const severe = (alerts ?? []).filter((a) => SEVERE_PUSH_EVENTS.has(a.event));
-  const activeIds = severe.map((a) => a.id).filter(Boolean);
+  const activeKeys = [...new Set(severe.map(pushEventKey).filter(Boolean))];
   let notified = [];
   try {
     notified = (await env.WEATHER.get(PUSH_NOTIFIED_KEY, "json")) || [];
   } catch {}
-  const fresh = activeIds.filter((id) => !notified.includes(id));
-  // Always reconcile the notified set to only-currently-active IDs (so an alert
-  // that clears and later reissues under a new ID can notify again).
-  const nextNotified = activeIds.slice();
+  const fresh = activeKeys.filter((k) => !notified.includes(k));
+  // Always reconcile the notified set to the warnings active now, so one that
+  // clears and is later issued again can notify again.
+  const nextNotified = activeKeys.slice();
   if (JSON.stringify(nextNotified.sort()) !== JSON.stringify([...notified].sort())) {
     await env.WEATHER.put(PUSH_NOTIFIED_KEY, JSON.stringify(nextNotified));
   }

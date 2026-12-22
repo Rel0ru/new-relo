@@ -89,6 +89,20 @@ window. Measured rows were always filed by AirNow's own local date.
   holds the event (`eventYear()`), not the year the message was sent.
 - A cancellation or expiration ends an event when that message was sent,
   whatever end time earlier messages stated.
+- `issued` is when NWS sent the product that issued the event, or when the
+  event began if that is earlier (an event first seen midway). The VTEC line's
+  first time is when the event *begins*, which for a watch or a river flood
+  forecast is hours or days later; it was filed as `issued` until 2026-12-22,
+  so 25 of the 51 river flood warnings carried the wrong day and one "ended"
+  the day before it was "issued" (2026-12-22 audit, DATA-12). The archive's
+  issue time is the stamp in IEM's `product_id` (`issuedOf()` in
+  `scripts/backfill-nws-events.mjs`).
+- A tick files only what is active at that moment. Once an hour the cron also
+  reads NWS's list of the last seven days for Crosby's point and files the
+  messages no tick saw, cancellations included (`recordMissedAlerts()`); their
+  `first_seen` and `last_seen` are the time they were filed. Before 2026-12-22
+  an alert that lasted under 15 minutes could be missed: Dense Fog Advisory 28
+  of 2026 was, and came from the archive (audit DATA-13).
 - River flood warnings: products read are remembered in KV `river_products`
   (`{ seen: [product ids], tries: {id: n}, at }`, last 300) and marked read
   only after their rows are written, so a failed tick is retried. At most 20

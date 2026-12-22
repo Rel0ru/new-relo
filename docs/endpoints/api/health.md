@@ -191,6 +191,14 @@ reason ("PurpleAir request failed: 429") and the cron backs off an hour on a
 reading, not the bookkeeping. The row never carries a value: PurpleAir's
 licence keeps its data on the pages (`docs/ops/purpleair.md`).
 
+## `alerts` is a row of its own
+
+The active alerts live in the `weather` entry but are fetched apart from the
+forecast (`fetchWeatherParts()`), each tried twice, so either can fail alone: a
+failed forecast reads `weather: ok: false` beside `alerts: ok: true`, and the
+warnings and their push still go out. Until 2026-12-22 one slow forecast call
+failed both (audit LIVE-9). `dataChangedAt` takes the entry's `alertsUpdated`.
+
 ## `air` and `uv` are rows carved out of `weather`
 
 Air quality (AirNow, falling back to Open-Meteo) and the EPA UV index have no

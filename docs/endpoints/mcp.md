@@ -131,7 +131,7 @@ also `houstonRecord`, today's normals and records in Houston's record, #96; its
 line closes the daily text and stays out of the hourly text), `get_alerts` (since 1.11.0 also
 the Storm Prediction Center's day 1-3 severe outlook at Crosby, `outlook`; #94), `get_tropical_outlook`, `get_pollen`,
 `get_burn_ban`, `get_air_quality`, `get_crosby_news`, `get_school_events`,
-`get_river_levels` (since 1.12.3 its `category` is one of the seven values its description and `outputSchema` list; NWPS's `obs_not_current` and anything else unknown goes out as `unknown`, 2026-12-19 audit API-6), `get_traffic`, `get_fishing`, `get_emergency_contacts`,
+`get_river_levels` (since 1.12.3 its `category` is one of the seven values its description and `outputSchema` list; NWPS's `obs_not_current` and anything else unknown goes out as `unknown`, 2026-12-19 audit API-6; since 1.12.4 `get_alerts` gives each alert's `ends` and `checkedAt`, when the list was last read, and `get_school_events` lists a break once, 2026-12-22 audit), `get_traffic`, `get_fishing`, `get_emergency_contacts`,
 `get_radar`, and three that read the D1 record instead of KV:
 `get_flood_history` (`src/mcp/history-tools.js`, built on `loadGaugePage`),
 `get_warning_history` (built on `loadHistory`; since 1.12.1 its

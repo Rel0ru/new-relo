@@ -14,7 +14,7 @@
 // Registered from HOME_SCRIPT (its CSP hash recomputes automatically).
 export const SW_SCRIPT = `// crosbynews.com service worker - offline cache of storm-critical pages
 // plus severe-alert Web Push (empty wake-up + local composition).
-var CACHE = "crosby-v4";
+var CACHE = "crosby-v5";
 // The push opt-in on /alerts writes the subscriber's language here ("en" or
 // "es", key /push-lang). Kept apart from CACHE, and kept by activate.
 var PREFS = "crosby-push";
@@ -152,6 +152,14 @@ var PUSH_TEXT = {
   }
 };
 
+// One notification per warning: NWS gives each update of a warning a new id,
+// and the VTEC office, type and event number stay the same, so an update
+// replaces the notification already on the screen instead of adding another.
+function alertTag(a) {
+  var vtec = a.parameters && a.parameters.VTEC && a.parameters.VTEC[0];
+  return vtec ? String(vtec).split(".").slice(2, 6).join(".") : (a.id || a.event);
+}
+
 self.addEventListener("push", function (e) {
   e.waitUntil(pushLang().then(function (lang) {
     var t = PUSH_TEXT[lang];
@@ -174,7 +182,7 @@ self.addEventListener("push", function (e) {
           return self.registration.showNotification("\\u26A0\\uFE0F " + name + " - Crosby, TX", {
             body: body, lang: t.lang,
             icon: "/icon-192.png", badge: "/notification-badge.png",
-            tag: a.id || a.event, renotify: true, requireInteraction: true,
+            tag: alertTag(a), renotify: true, requireInteraction: true,
             data: { url: t.url },
           });
         }));

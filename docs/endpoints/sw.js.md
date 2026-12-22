@@ -12,10 +12,11 @@ is at its flakiest exactly when the site matters most.
 
 ## Cache version
 
-`CACHE = "crosby-v4"`. **Bump it when changing this script's behavior** — the
+`CACHE = "crosby-v5"`. **Bump it when changing this script's behavior** — the
 `activate` handler sweeps every cache whose name is not the current one. Bumped
 from `crosby-v3` when the precached tab icon changed from `/favicon.svg` to
-`/favicon-32.png`, so the orphaned SVG entry is swept.
+`/favicon-32.png`, so the orphaned SVG entry is swept, and from `crosby-v4` when
+notification tags changed.
 
 `PRECACHE`: `/`, `/alerts`, `/es`, `/es/alerts`, `/manifest.json`,
 `/favicon-32.png` — the storm-critical set. `addAll` rejects wholesale if any
@@ -62,6 +63,10 @@ that case said "A severe weather alert may be active", which a subscribe-time
 wake-up would have turned into a false alarm (audit SEC-5). The
 fetch-failure path keeps the "may be active" prompt rather than a silent,
 penalized push.
+
+Each notification's `tag` is the warning's VTEC event (`KHGX.TO.W.0042`,
+`alertTag()`), or the alert id when there is none, so an NWS update replaces the
+notification on the screen instead of adding another.
 
 `PUSH_EVENTS` here is **kept in sync by hand with `SEVERE_PUSH_EVENTS` in the
 Worker.** Changing one means changing both.

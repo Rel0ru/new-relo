@@ -2,6 +2,7 @@
 // One markup, two layouts — the desktop bar is a flat inline row, and the same
 // links become a grouped hamburger menu at <=920px.
 
+import { alertsChecked } from "./lib/alert-status.js";
 import { T, esPath } from "./i18n.js";
 import { esc, fullTime, dateStamp } from "./lib/format.js";
 import { PAGES, SECTIONS } from "./registry.js";
@@ -96,7 +97,7 @@ export function footer({ page, lang = "en", source, data }) {
   const mdHref = (es ? esPath(page) : page) + "?format=md";
 
   const weatherLine = WEATHER_PAGES.has(page) && data
-    ? `${!(data.alerts ?? []).length ? T(lang, "No active weather alerts. ", "Sin alertas meteorológicas activas. ") : ""}${source}<br>
+    ? `${!(data.alerts ?? []).length && alertsChecked(data) ? T(lang, "No active weather alerts. ", "Sin alertas meteorológicas activas. ") : ""}${source}<br>
   ${T(lang, "Updated", "Actualizado")} ${dateStamp(data.updated, lang)}. ${T(lang, "Refreshed every 15 minutes.", "Se actualiza cada 15 minutos.")}`
     : source;
 

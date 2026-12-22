@@ -9,7 +9,7 @@
 // Run: node scripts/test-push.mjs
 
 import { createHarness } from "./lib/harness.mjs";
-import { pushEndpointAllowed, pushSevereAlerts, pushKeyFor, countPushSubscriptions, PUSH_PREFIX, PUSH_MAX_SUBSCRIPTIONS, PUSH_MAX_PRUNES } from "../src/push.js";
+import { pushEndpointAllowed, pushSevereAlerts, pushKeyFor, countPushSubscriptions, PUSH_PREFIX, PUSH_MAX_SUBSCRIPTIONS, PUSH_MAX_PRUNES, pushEventKey } from "../src/push.js";
 import { healthReport, cronRunRecorder, recordCronRun } from "../src/api/health.js";
 import { SW_SCRIPT } from "../src/assets/sw-script.js";
 import { PUSH_CLIENT_SCRIPT } from "../src/assets/client-scripts.js";
@@ -146,6 +146,25 @@ for (const [url, want] of [
   eq(store.has(`${PUSH_PREFIX}legacy`), false, "a stored entry on a refused host is dropped");
 }
 
+// --- one wake-up per warning, not per NWS message (2026-12-22 audit, LIVE-10) ---
+{
+  const h = await createHarness();
+  Object.assign(h.env, VAPID);
+  mockPush();
+  const endpoint = "https://web.push.apple.com/one";
+  h.kv.store.set(await pushKeyFor(endpoint), JSON.stringify({ endpoint, added: "2026-12-01T00:00:00.000Z" }));
+  const wake = async (alerts) => { sent.length = 0; await pushSevereAlerts(h.env, alerts); return sent.length; };
+  const tor = (id, action, etn = "0042", over = {}) => ({ id, event: "Tornado Warning", parameters: { VTEC: [`/O.${action}.KHGX.TO.W.${etn}.261111T0358Z-261111T0430Z/`], ...over } });
+  eq(await wake([tor("urn:a", "NEW")]), 1, "a new tornado warning wakes the subscriber");
+  eq(await wake([tor("urn:b", "CON")]), 0, "NWS updates it under a new id: no second wake-up");
+  eq(await wake([tor("urn:c", "CON", "0042", { tornadoDamageThreat: ["CONSIDERABLE"] })]), 1, "raised to a considerable damage threat: one more");
+  eq(await wake([tor("urn:d", "CON", "0042", { tornadoDamageThreat: ["CONSIDERABLE"] }), tor("urn:e", "NEW", "0043")]), 1, "a second warning beside it wakes the subscriber once");
+  eq(await wake([]), 0, "both over");
+  eq(await wake([{ id: "urn:plain", event: "Tornado Warning" }]), 1, "an alert with no VTEC goes by its id");
+  eq(JSON.parse(h.kv.store.get("push_notified")), ["urn:plain"], "only active warnings are remembered");
+  eq(pushEventKey(tor("urn:a", "NEW")), "HGX.TO.W.42", "the key: office, type, event number");
+}
+
 // --- the dispatch's KV budget at the cap (2026-12-15 audit, SEC-6) ---
 // KV allows 1,000 operations per invocation and the dispatch runs mid-tick.
 // One get() per subscription spent 800 of them; bulk reads of 100 make it 8,
@@ -231,12 +250,22 @@ function cacheStub(initial = {}) {
   eq(await notify("offline", es()), [{ title: "Alerta del clima de Crosby, TX", body: "Puede haber una alerta de clima severo vigente. Toca para ver los detalles.", url: "/es/alerts", lang: "es-MX" }], "es: the fetch fails, in Spanish");
   eq((await notify({ alerts: [] }, cacheStub()))[0].url, "/alerts", "nothing stored (an older subscription): English, /alerts");
   eq((await notify({ alerts: [{ id: "t", event: "Tornado Warning", headline: "H" }] }, cacheStub({ "crosby-push/push-lang": "en" })))[0], { title: "⚠️ Tornado Warning - Crosby, TX", body: "H", url: "/alerts", lang: "en-US" }, "en stored: English with the NWS headline");
+  // An update of a warning (new id, same VTEC event) replaces its notification.
+  {
+    const listeners = {};
+    const tags = [];
+    const self = { addEventListener: (type, fn) => { listeners[type] = fn; }, registration: { showNotification: async (t, o) => { tags.push(o.tag); } }, clients: {}, skipWaiting: async () => {} };
+    const alerts = [{ id: "urn:b", event: "Tornado Warning", parameters: { VTEC: ["/O.CON.KHGX.TO.W.0042.000000T0000Z-261111T0430Z/"] } }, { id: "urn:plain", event: "Flash Flood Warning" }];
+    new Function("self", "fetch", "caches", SW_SCRIPT)(self, async () => new Response(JSON.stringify({ alerts })), cacheStub());
+    let wait; listeners.push({ waitUntil: (p) => { wait = p; } }); await wait;
+    eq(tags, ["KHGX.TO.W.0042", "urn:plain"], "a notification is tagged by the warning's VTEC event, or by id without one");
+  }
   // activate keeps the language: it clears every cache but the page cache and this one.
-  const all = cacheStub({ "crosby-push/push-lang": "es", "crosby-v3/x": "old", "crosby-v4/y": "page" });
+  const all = cacheStub({ "crosby-push/push-lang": "es", "crosby-v3/x": "old", "crosby-v5/y": "page" });
   const listeners = {};
   new Function("self", "fetch", "caches", SW_SCRIPT)({ addEventListener: (t, fn) => { listeners[t] = fn; }, clients: { claim: async () => {} }, skipWaiting: async () => {} }, async () => new Response(""), all);
   let wait; listeners.activate({ waitUntil: (p) => { wait = p; } }); await wait;
-  eq([...all.m.keys()].sort(), ["crosby-push/push-lang", "crosby-v4/y"], "activate drops old page caches and keeps the stored language");
+  eq([...all.m.keys()].sort(), ["crosby-push/push-lang", "crosby-v5/y"], "activate drops old page caches and keeps the stored language");
 }
 
 // --- the service worker's answer to a wake-up, run from the real /sw.js text ---

@@ -98,6 +98,18 @@ before's events stayed overnight (audit DATA-5). The same list feeds
 `/api/calendar`, the home card and MCP `get_school_events`.
 `test-calendar-keys` pins it at fixed clocks in standard and daylight time.
 
+## Repeats
+
+The district posts a break as one all-day entry a day, from several calendars
+at once, each worded its own way. `tidyEvents()` runs before the upcoming list:
+an entry repeated exactly is kept once; one all-day title on consecutive days is
+one entry, shown as "All day, through Mon, Jan 4"; of no-school entries naming
+the same break, the one covering the most days stands for those it covers.
+Entries that name different things stay apart, and no date is dropped. Until
+2026-12-22 the front page's three rows were one day's winter break three times,
+and most of the 60 entries here were the same break (audit UI-15). Key dates
+read the raw feed.
+
 ## Key dates
 
 A "Key dates" box above the event list (and a `## Key dates` section in the

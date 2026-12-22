@@ -49,7 +49,7 @@ if ("serviceWorker" in navigator) {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: async function () {
         var w = await weather();
-        var text = (w.alerts && w.alerts.length) ? w.alerts.map(function (a) { return a.event; }).join(", ") : "No active weather alerts.";
+        var text = (w.alerts && w.alerts.length) ? w.alerts.map(function (a) { return a.event; }).join(", ") : (Date.now() - Date.parse(w.alertsUpdated || w.updated) <= 3600000) ? "No active weather alerts." : "The alerts could not be checked in the last hour. See https://www.weather.gov/hgx.";
         return { content: [{ type: "text", text: text }] };
       },
     },

@@ -7,6 +7,7 @@
 import { SITE } from "../config.js";
 import { T, canonicalFor, hreflangTags, inEnglish } from "../i18n.js";
 import { esc, fullTime, nl2br, rssDate, timeTag } from "../lib/format.js";
+import { alertUntil, alertsChecked, alertsStamp, alertsUncheckedText } from "../lib/alert-status.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, weatherTabs, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -134,10 +135,15 @@ export function alertsHtml(data, lang, burnban, severe) {
       ${a.headline ? `<p class="headline">${inEnglish(lang, esc(a.headline))}</p>` : ""}
       ${a.description ? `<p>${inEnglish(lang, nl2br(a.description))}</p>` : ""}
       ${a.instruction ? `<p class="instruction"><strong>${T(lang, "What to do:", "Qué hacer:")}</strong> ${inEnglish(lang, nl2br(a.instruction))}</p>` : ""}
-      ${a.expires ? `<p class="meta">${T(lang, "In effect until", "Vigente hasta")} ${timeTag(a.expires, fullTime(a.expires, lang))}</p>` : ""}
+      ${alertUntil(a, lang) ? `<p class="meta">${T(lang, "In effect", "Vigente")} ${alertUntil(a, lang, (iso) => timeTag(iso, `${fullTime(iso, lang)} CT`))}</p>` : ""}
     </article>`
       )
       .join("")}</section>`
+    : !alertsChecked(data)
+    ? `<div class="status status-unknown" role="status">
+    <div><p class="status-title">${esc(alertsUncheckedText(data, lang))}</p>
+    <p class="status-sub">${T(lang, `This site could not reach the National Weather Service. See <a href="https://www.weather.gov/hgx/">NWS Houston/Galveston</a> for what is in effect now.`, `Este sitio no pudo conectarse con el Servicio Meteorológico Nacional. Consulta <a href="https://www.weather.gov/hgx/">NWS Houston/Galveston</a> para ver qué está vigente ahora.`)}</p></div>
+  </div>`
     : `<div class="status status-ok" role="status">
     <span class="status-icon" aria-hidden="true">&#10004;</span>
     <div><p class="status-title">${T(lang, "No alerts for Crosby", "Sin alertas para Crosby")}</p>
@@ -179,6 +185,8 @@ ${JSONLD_SITE}
   .status-sub { margin:0.35rem 0 0; font-size:1rem; }
   .status-ok { background:linear-gradient(135deg,#15693a,#1e8649); color:#fff; }
   .status-alert { background:linear-gradient(135deg,#a3271b,#d44230); color:#fff; }
+  .status-unknown { background:#5b6470; color:#fff; }
+  .status-unknown a { color:#fff; }
 
   /* Active-alert detail cards (only shown when alerts exist). */
   .alerts { display:grid; gap:0.6rem; margin-top:0.5rem; }
@@ -245,7 +253,7 @@ ${topbar("/alerts", lang)}
   <div class="ref-grid">${guide}</div>
   </div>
 </main>
-${footer({ page: "/alerts", lang, source: T(lang, `Data from the U.S. National Weather Service (<a href="https://weather.gov">weather.gov</a>).`, `Datos del Servicio Meteorológico Nacional de EE. UU. (<a href="https://weather.gov">weather.gov</a>).`), data })}
+${footer({ page: "/alerts", lang, source: T(lang, `Data from the U.S. National Weather Service (<a href="https://weather.gov">weather.gov</a>).`, `Datos del Servicio Meteorológico Nacional de EE. UU. (<a href="https://weather.gov">weather.gov</a>).`), data: { ...data, updated: alertsStamp(data) } })}
 <script>${PUSH_CLIENT_SCRIPT}</script>
 </body>
 </html>`;
@@ -253,7 +261,7 @@ ${footer({ page: "/alerts", lang, source: T(lang, `Data from the U.S. National W
 
 export function alertsMarkdown(data, lang, burnban, severe) {
   const alerts = data.alerts ?? [];
-  const out = [`# ${T(lang, "Crosby, TX Weather Alerts", "Alertas meteorológicas de Crosby, TX")}`, "", `_${T(lang, `Active NWS alerts for Crosby, Texas. Updated ${fullTime(data.updated)} CT.`, `Alertas activas del NWS para Crosby, Texas. Actualizado ${fullTime(data.updated, lang)} CT.`)}_`, ""];
+  const out = [`# ${T(lang, "Crosby, TX Weather Alerts", "Alertas meteorológicas de Crosby, TX")}`, "", `_${T(lang, `Active NWS alerts for Crosby, Texas. Updated ${fullTime(alertsStamp(data))} CT.`, `Alertas activas del NWS para Crosby, Texas. Actualizado ${fullTime(alertsStamp(data), lang)} CT.`)}_`, ""];
   if (burnban?.status === "Yes") {
     out.push(`**${T(lang, "Harris County burn ban in effect.", "Prohibición de quemas vigente en el condado de Harris.")}** [${T(lang, "Details", "Detalles")}](${canonicalFor("/burn-ban", lang)})`, "");
   }
@@ -264,10 +272,10 @@ export function alertsMarkdown(data, lang, burnban, severe) {
       if (a.headline) out.push(`**${a.headline}**`, "");
       if (a.description) out.push(String(a.description).replace(/\s*\n\s*/g, " "), "");
       if (a.instruction) out.push(`${T(lang, "What to do:", "Qué hacer:")} ${String(a.instruction).replace(/\s*\n\s*/g, " ")}`, "");
-      if (a.expires) out.push(`_${T(lang, "In effect until", "Vigente hasta")} ${fullTime(a.expires, lang)} CT_`, "");
+      if (alertUntil(a, lang)) out.push(`_${T(lang, "In effect", "Vigente")} ${alertUntil(a, lang)}_`, "");
     }
   } else {
-    out.push(T(lang, "None right now.", "Ninguna en este momento."), "");
+    out.push(alertsChecked(data) ? T(lang, "None right now.", "Ninguna en este momento.") : alertsUncheckedText(data, lang), "");
   }
   if (severe) out.push(...severeOutlookMarkdown(severe, lang));
   out.push(T(lang, "## Severe-weather guide (Texas Gulf Coast)", "## Guía de clima severo (costa del Golfo de Texas)"), "");
@@ -302,7 +310,7 @@ export function alertsRss(data) {
   <description>Active National Weather Service alerts for Crosby, Texas. The feed is empty until the NWS issues an alert. Not a substitute for official warning channels.</description>
   <language>en-us</language>
   <ttl>15</ttl>
-  <lastBuildDate>${rssDate(data.updated)}</lastBuildDate>${items}
+  <lastBuildDate>${rssDate(alertsStamp(data))}</lastBuildDate>${items}
 </channel>
 </rss>
 `;

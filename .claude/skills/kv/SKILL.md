@@ -33,7 +33,9 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
 
 ## The fourteen content keys (different owners, different risk)
 - **`weather`** — NWS forecast + active alerts, shape
-  `{ updated, place, periods, hourly, alerts, uv, aqi }`. `uv` is
+  `{ updated, place, periods, hourly, alertsUpdated, alerts, uv, aqi }`.
+  `updated` is the forecast's stamp and `alertsUpdated` the alerts': they are
+  fetched apart, and a failed half keeps the previous copy. `uv` is
   `{ hourly: [{date, hour, value}], daily?, degraded?, source? }`; `source:
   "uvindexapi"` or `"openuv"` marks a fallback forecast, stored while EPA's
   hourly product is down (`hourly` is the array
@@ -163,7 +165,7 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   next routine run (up to ~a day).** Treat writes/deletes here as destructive.
 
 Also present (Web Push, don't hand-edit): `push_notified` (cron dedupe list of
-already-pushed alert IDs — first created when a severe warning actually pushes,
+already-pushed warnings, by VTEC event such as `HGX.TO.W.42`, not alert id — first created when a severe warning actually pushes,
 so it's absent until then; that's the normal quiet state, not a bug) and one
 entry per subscriber under the `push:` prefix (anonymous push subscriptions,
 stored only after the push service accepts a wake-up, capped at 800; the

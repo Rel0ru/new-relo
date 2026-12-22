@@ -22,8 +22,9 @@ import { uvPeakOn, uvCategory, aqiCategory, uvAltSource, uvAttributionHtml, uvAt
 import { waterCatLabel, waterCatClass, WATER_FLOOD_CATS, WATER_CAT_ORDER } from "./water.js";
 import { tropicsStormLine, tropicsDisturbanceLine, tropicsDisturbanceLineHtml, tropicsWatchPeak, tropicsWatchAreas } from "./tropics.js";
 import { alertsBanner, ALERT_BANNER_CSS, alertRank, alertSummaryLine } from "./alerts.js";
+import { alertsChecked, alertsStamp, alertsUncheckedText } from "../lib/alert-status.js";
 import { newsList } from "./news.js";
-import { upcomingEvents, translateEvent, eventTitleHtml } from "./calendar.js";
+import { upcomingEvents, translateEvent, eventTitleHtml, eventWhen, eventWhenShort } from "./calendar.js";
 
 // The root (/ and /es) is the "front page of Crosby": current conditions up
 // top (kept prominent so the root retains its weather relevance) plus at-a-
@@ -287,8 +288,7 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
   const calList = events.length
     ? events
         .map((e) => {
-          const when = new Date(e.start).toLocaleDateString(lang === "es" ? "es-MX" : "en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-          return `<li><span class="pk-label">${esc(when)}</span><span class="pk-val">${eventTitleHtml(e.summary, lang)}</span></li>`;
+          return `<li><span class="pk-label">${esc(eventWhenShort(e, lang))}</span><span class="pk-val">${eventTitleHtml(e.summary, lang)}</span></li>`;
         })
         .join("")
     : `<li class="muted">${T(lang, "The district has no upcoming events posted.", "El distrito no tiene eventos próximos publicados.")}</li>`;
@@ -299,7 +299,12 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
   const glanceTodayRows = glanceList(glance.today);
   const glanceNowRows = glanceList(glance.now);
   const glanceSrc = glanceSourceLine(weather, lang, true);
-  const alertsUpdated = weather.updated ? `${T(lang, "Updated", "Actualizado")} ${clockStamp(weather.updated, lang)}` : "";
+  const alertsAt = alertsStamp(weather);
+  const alertsUpdated = alertsAt && (alerts.length || alertsChecked(weather)) ? `${T(lang, "Updated", "Actualizado")} ${clockStamp(alertsAt, lang)}` : "";
+  // An empty list nobody has refreshed for an hour is not "None".
+  const alertsNone = alertsChecked(weather)
+    ? { cls: "w-normal", label: T(lang, "None", "Ninguna"), detail: T(lang, "No active weather alerts", "Sin alertas meteorológicas activas") }
+    : { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible"), detail: esc(alertsUncheckedText(weather, lang)) };
   const waterUpdated = water.updated ? `${T(lang, "Updated", "Actualizado")} ${clockStamp(water.updated, lang)}` : "";
   const bb = hubBurnBanSummary(burnban, lang);
   const bbUpdated = burnban?.updated ? `${T(lang, "Checked", "Verificado")} ${clockStamp(burnban.updated, lang)}` : "";
@@ -320,8 +325,8 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
       </section>
       <section class="hub-card" data-nosnippet>
         <h2><a href="${lk("/alerts")}">${T(lang, "Alerts", "Alertas")}</a></h2>
-        <p class="hub-water ${alerts.length ? "w-moderate" : "w-normal"}"><span class="hub-water-badge">${alerts.length ? `${alerts.length} ${T(lang, "active", alerts.length === 1 ? "activa" : "activas")}` : T(lang, "None", "Ninguna")}</span></p>
-        <p class="hub-water-detail">${alerts.length ? esc(alertTypes.slice(0, 3).join(", ")) + (alertTypes.length > 3 ? " …" : "") : T(lang, "No active weather alerts", "Sin alertas meteorológicas activas")}</p>
+        <p class="hub-water ${alerts.length ? "w-moderate" : alertsNone.cls}"><span class="hub-water-badge">${alerts.length ? `${alerts.length} ${T(lang, "active", alerts.length === 1 ? "activa" : "activas")}` : alertsNone.label}</span></p>
+        <p class="hub-water-detail">${alerts.length ? esc(alertTypes.slice(0, 3).join(", ")) + (alertTypes.length > 3 ? " …" : "") : alertsNone.detail}</p>
         ${alertsUpdated ? `<p class="hub-stamp">${alertsUpdated}</p>` : ""}
       </section>
       <section class="hub-card" data-nosnippet>
@@ -473,6 +478,8 @@ export function homeMarkdown(weather, water, news, cal, tropics, burnban, lang) 
     const primary = alerts.reduce((x, y) => (alertRank(y) > alertRank(x) ? y : x));
     const summary = alertSummaryLine(primary);
     out.push(`**${alerts.length} ${T(lang, alerts.length === 1 ? "active alert" : "active alerts", alerts.length === 1 ? "alerta activa" : "alertas activas")}:** ${[...new Set(alerts.map((a) => a.event))].join("; ")}${summary ? ` — ${summary}` : ""}. [${T(lang, "View all alerts", "Ver todas las alertas")}](${canonicalFor("/alerts", lang)})`, "");
+  } else if (!alertsChecked(weather)) {
+    out.push(`**${alertsUncheckedText(weather, lang)}** [${T(lang, "Alerts", "Alertas")}](${canonicalFor("/alerts", lang)})`, "");
   }
   const storms = tropics?.storms ?? [];
   if (storms.length) {
@@ -521,8 +528,7 @@ export function homeMarkdown(weather, water, news, cal, tropics, burnban, lang) 
   if (events.length) {
     out.push("", `## ${T(lang, "Upcoming Crosby ISD events", "Próximos eventos de Crosby ISD")}`, "");
     for (const e of events) {
-      const when = new Date(e.start).toLocaleDateString(lang === "es" ? "es-MX" : "en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
-      out.push(`- ${when}: ${translateEvent(e.summary, lang)}`);
+      out.push(`- ${eventWhen(e, lang)}: ${translateEvent(e.summary, lang)}`);
     }
   }
   out.push("", "---", `[${T(lang, "Weather", "Clima")}](${canonicalFor("/weather", lang)}) · [${T(lang, "Water", "Agua")}](${canonicalFor("/water", lang)}) · [${T(lang, "News", "Noticias")}](${canonicalFor("/news", lang)}) · [${T(lang, "Calendar", "Calendario")}](${canonicalFor("/calendar", lang)})`);

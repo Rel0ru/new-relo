@@ -164,6 +164,64 @@ export function centralWallClock(now = Date.now()) {
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
 }
 
+// The feed as a reader needs it. The district posts a two-week break as one
+// all-day entry a day, from three calendars at once, each worded its own way:
+// on 2026-12-22 the front page's three rows were all that day's winter break,
+// MCP's default fifteen covered five days, and 39 of the 60 entries /calendar
+// can show were the break (audit UI-15). Three steps, none of which drops a
+// date:
+//   * an entry repeated exactly (same title, time and venue) is kept once;
+//   * one all-day title on consecutive days becomes one entry with a last day;
+//   * of several no-school entries that name the same break, the one covering
+//     the most days stands for the others it covers.
+// Entries that name different things stay apart. `end` of a merged entry is
+// exclusive, as an iCal all-day DTEND is (eventDays()).
+const eventTitleKey = (e) => String(e.summary ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+export function tidyEvents(events) {
+  const seen = new Set();
+  const runs = new Map(); // title and venue -> the latest run
+  const out = [];
+  for (const e of [...(events ?? [])].filter((x) => typeof x?.start === "number").sort((a, b) => a.start - b.start)) {
+    const what = `${eventTitleKey(e)}|${String(e.location ?? "").trim().toLowerCase()}`;
+    const id = `${what}|${e.start}|${e.end ?? ""}|${!!e.allDay}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (!e.allDay) { out.push(e); continue; }
+    const days = eventDays(e);
+    const run = runs.get(what);
+    if (run && days[0] <= run.end) {
+      run.end = Math.max(run.end, days.at(-1) + DAY_MS);
+      continue;
+    }
+    const kept = { ...e, start: days[0], end: days.at(-1) + DAY_MS };
+    runs.set(what, kept);
+    out.push(kept);
+  }
+  const breakOf = (e) => (e.allDay && keyDateKind(e.summary) === "noSchool" ? (e.summary.match(BREAK_RE) || [])[1]?.toLowerCase() : null);
+  // The best stand-in: most days, then one that says "no school", then one not
+  // in capitals, then the first posted.
+  const rank = (e) => [e.end - e.start, /no school/i.test(e.summary) ? 1 : 0, e.summary === e.summary.toUpperCase() ? 0 : 1, -out.indexOf(e)];
+  const better = (a, b) => { const [x, y] = [rank(a), rank(b)]; const i = x.findIndex((v, k) => v !== y[k]); return i >= 0 && x[i] > y[i]; };
+  const breaks = out.filter(breakOf);
+  return out
+    .filter((e) => !breakOf(e) || !breaks.some((b) => b !== e && breakOf(b) === breakOf(e) && b.start <= e.start && b.end >= e.end && better(b, e)))
+    .map((e) => (e.allDay && e.end - e.start === DAY_MS ? { ...e, end: null } : e));
+}
+// "Tue, Dec 22" / "Tue, Dec 22 to Mon, Jan 4"
+const eventDayText = (ms, lang) => new Date(ms).toLocaleDateString(lang === "es" ? "es-MX" : "en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+export function eventWhen(e, lang = "en") {
+  const last = eventDays(e).at(-1);
+  const first = eventDayText(e.start, lang);
+  return e.allDay && last > e.start ? `${first} ${T(lang, "to", "al")} ${eventDayText(last, lang)}` : first;
+}
+
+// The same without weekdays, for the front page's narrow card: "Dec 22–Jan 4".
+export function eventWhenShort(e, lang = "en") {
+  const md = (ms) => new Date(ms).toLocaleDateString(lang === "es" ? "es-MX" : "en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  const last = eventDays(e).at(-1);
+  return e.allDay && last > e.start ? `${md(e.start)}–${md(last)}` : md(e.start);
+}
+
 // Today's and later events, soonest first, capped. Compared in the feed's own
 // clock: an all-day entry stays through its last day (the feed sends no DTEND,
 // so that is its start date), and a timed one until its end, or an hour after
@@ -176,8 +234,8 @@ export function upcomingEvents(events, now = Date.now()) {
     const end = typeof e.end === "number" && e.end > e.start ? e.end : e.start + 3600000;
     return end > wall;
   };
-  return (events ?? [])
-    .filter((e) => typeof e.start === "number" && stillOn(e))
+  return tidyEvents(events)
+    .filter(stillOn)
     .sort((a, b) => a.start - b.start)
     .slice(0, 60);
 }
@@ -362,7 +420,8 @@ export function calendarHtml(data, lang) {
         body += `<section class="cal-month"><h2>${esc(month.charAt(0).toUpperCase() + month.slice(1))}</h2><ul class="cal-list">`;
       }
       const meta = [];
-      if (e.allDay) meta.push(T(lang, "All day", "Todo el día"));
+      const lastDay = eventDays(e).at(-1);
+      if (e.allDay) meta.push(lastDay > e.start ? `${T(lang, "All day, through", "Todo el día, hasta el")} <time datetime="${new Date(lastDay).toISOString().slice(0, 10)}">${esc(eventDayText(lastDay, lang))}</time>` : T(lang, "All day", "Todo el día"));
       else meta.push(esc(calTime(e.start, lang)) + (e.end && e.end > e.start ? "&ndash;" + esc(calTime(e.end, lang)) : ""));
       if (e.location) meta.push(esc(e.location));
       body += `<li class="cal-item">
@@ -461,7 +520,7 @@ export function calendarMarkdown(data, lang) {
         curMonth = month;
         out.push("", `## ${month.charAt(0).toUpperCase() + month.slice(1)}`, "");
       }
-      const when = `${calDow(e.start, lang)} ${calDayNum(e.start)}` + (e.allDay ? ` (${T(lang, "all day", "todo el día")})` : ` ${calTime(e.start, lang)}`);
+      const when = `${calDow(e.start, lang)} ${calDayNum(e.start)}` + (e.allDay ? ` (${eventDays(e).at(-1) > e.start ? `${T(lang, "all day, through", "todo el día, hasta el")} ${eventDayText(eventDays(e).at(-1), lang)}` : T(lang, "all day", "todo el día")})` : ` ${calTime(e.start, lang)}`);
       const loc = e.location ? ` — ${e.location}` : "";
       out.push(`- **${when}** ${translateEvent(e.summary, lang)}${loc}`);
     }
