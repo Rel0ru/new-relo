@@ -19,7 +19,7 @@ Remove a stored push subscription.
 | Status | Body | When |
 |---|---|---|
 | 200 | `{"ok": true}` | deleted, or already absent |
-| 400 | `{"error": "invalid_request"}` | body unparseable or `endpoint` not a string |
+| 400 | `{"error": "invalid_request"}` | body unparseable or over 64 KB, or `endpoint` not a string |
 
 **Deliberately idempotent and non-revealing.** The KV delete is wrapped in its
 own `try {} catch {}` and a missing key is not an error, so the endpoint cannot

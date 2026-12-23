@@ -79,6 +79,16 @@ try {
     // Batches are legacy-only, even when a member looks modern.
     const r = await post([{ jsonrpc: "2.0", id: 1, method: "ping", params: { _meta: META() } }, { jsonrpc: "2.0", id: 2, method: "tools/list" }]);
     check("a batch is served on the legacy path", r.status === 200 && Array.isArray(r.json) && r.json.length === 2 && JSON.stringify(r.json[0]) === '{"jsonrpc":"2.0","id":1,"result":{}}', r.text.slice(0, 200));
+    // One POST can carry only so much work (2026-12-23 audit, SEC-10).
+    const pings = (n) => Array.from({ length: n }, (_, i) => ({ jsonrpc: "2.0", id: i, method: "ping" }));
+    const full = await post(pings(20));
+    check("a batch of 20 is served whole", full.status === 200 && full.json?.length === 20, `${full.status} ${full.text.slice(0, 200)}`);
+    const over = await post(pings(21));
+    check("a batch of 21 is refused, none of it run", over.status === 400 && over.text === '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request: a batch may hold at most 20 messages"}}', `${over.status} ${over.text.slice(0, 200)}`);
+    const big = await post({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(65536) } });
+    check("a body over 64 KB is refused", big.status === 413 && big.json?.error?.code === -32600 && big.json?.id === null, `${big.status} ${big.text.slice(0, 200)}`);
+    const near = await post({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(65000) } });
+    check("a body just under 64 KB is served", near.status === 200, `${near.status} ${near.text.slice(0, 200)}`);
   }
   {
     const r = await post({ jsonrpc: "2.0", id: 9, method: "server/discover" });

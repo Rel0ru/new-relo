@@ -59,7 +59,11 @@ import { notFoundHtml } from "./pages/notfound.js";
 import { llmsTxt, robotsTxt, securityTxt, sitemapXml, CROSBY_WEATHER_SKILL, agentSkillsIndex } from "./discovery.js";
 import { pushKeyFor, subscribePush } from "./push.js";
 import { PAGES, pageFor } from "./registry.js";
+import { readJson } from "./lib/body.js";
 import { siteUsageReport, siteUsageText } from "./metrics.js";
+
+// The most messages one POST to /mcp may batch.
+const MCP_MAX_BATCH = 20;
 
 export async function routeRequest(request, env, ctx) {
     const url = new URL(request.url);
@@ -290,9 +294,16 @@ export async function routeRequest(request, env, ctx) {
       }
       let body;
       try {
-        body = await request.json();
-      } catch {
+        body = await readJson(request);
+      } catch (e) {
+        if (e instanceof RangeError) return mcpJson(rpcError(null, -32600, "Invalid Request: the body may hold at most 64 KB"), 413);
         return mcpJson(rpcError(null, -32700, "Parse error"), 400);
+      }
+      // Each message of a batch can read KV and D1, so one POST may carry only
+      // so many (2026-12-23 audit, SEC-10). In the 90 days before, one request
+      // in 481,795 held more than one message.
+      if (Array.isArray(body) && body.length > MCP_MAX_BATCH) {
+        return mcpJson(rpcError(null, -32600, `Invalid Request: a batch may hold at most ${MCP_MAX_BATCH} messages`), 400);
       }
       // A single message carrying a modern _meta version is served by the
       // 2026-07-28 rules, with its own HTTP status codes. Everything else,
@@ -449,7 +460,7 @@ export async function routeRequest(request, env, ctx) {
       const json = (obj, status) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
       if (!env.VAPID_PRIVATE_KEY) return json({ error: "push_unavailable" }, 503);
       let sub = null;
-      try { sub = await request.json(); } catch {}
+      try { sub = await readJson(request); } catch {}
       try {
         const r = await subscribePush(env, sub);
         return json(r.body, r.status);
@@ -460,7 +471,7 @@ export async function routeRequest(request, env, ctx) {
     // Remove a subscription. Body: {endpoint}.
     if (path === "/api/push/unsubscribe" && request.method === "POST") {
       let body = null;
-      try { body = await request.json(); } catch {}
+      try { body = await readJson(request); } catch {}
       if (!body || typeof body.endpoint !== "string") {
         return new Response(JSON.stringify({ error: "invalid_request" }), { status: 400, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
       }
@@ -476,7 +487,7 @@ export async function routeRequest(request, env, ctx) {
       const jsonRes = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { "content-type": "application/json" } });
       if (!env.ADMIN_KEY) return jsonRes({ error: "admin_unavailable" }, 503);
       let body = null;
-      try { body = await request.json(); } catch {}
+      try { body = await readJson(request); } catch {}
       if (!body || !isAdmin(env, body.key)) return jsonRes({ error: "unauthorized" }, 401);
       if (typeof body.link !== "string" || !body.link) return jsonRes({ error: "invalid_request" }, 400);
       const restoring = path === "/api/news/restore";
