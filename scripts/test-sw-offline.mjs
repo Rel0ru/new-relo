@@ -84,6 +84,8 @@ async function main() {
   // CI-10). load*() judge freshness by shape, not age, so the fixtures serve.
   const state = mkdtempSync(join(tmpdir(), "sw-state-"));
   const fixtures = await loadFixtures();
+  // An alert list read a moment ago, so the saved pages hold a real all-clear.
+  fixtures.alerts = { updated: new Date().toISOString(), alerts: [] };
   const bulk = join(state, "kv.json");
   writeFileSync(bulk, JSON.stringify(Object.entries(fixtures).map(([key, v]) => ({ key, value: JSON.stringify(v) }))));
   execFileSync("npx", ["wrangler", "kv", "bulk", "put", bulk, "--binding", "WEATHER", "--local", "--persist-to", state], { stdio: "ignore" });
@@ -147,9 +149,10 @@ async function main() {
     // (2026-12-23 audit, LIVE-11).
     const old = async (path, words) => {
       const note = await page.locator("main > .page-old:first-child").innerText().catch(() => "");
-      const clear = await page.locator(".status-ok, .all-clear, .hub-water.w-normal").evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.innerText));
-      if (note.startsWith(words) && !clear.length) ok(`${path} says it is a saved copy, and shows no all-clear`);
-      else bad(`${path} offline: note "${note.slice(0, 80)}", all-clears still visible: ${JSON.stringify(clear)}`);
+      const all = await page.locator(".status-ok, .all-clear, .hub-water.w-normal").evaluateAll((els) => els.map((e) => ({ text: e.textContent.trim().slice(0, 40), shown: e.offsetParent !== null })));
+      const shown = all.filter((x) => x.shown);
+      if (note.startsWith(words) && all.length && !shown.length) ok(`${path} says it is a saved copy, and hides its ${all.length} all-clear(s)`);
+      else bad(`${path} offline: note "${note.slice(0, 80)}", all-clears on the page ${all.length}, still shown: ${JSON.stringify(shown)}`);
     };
     const title = async (path) => {
       await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });

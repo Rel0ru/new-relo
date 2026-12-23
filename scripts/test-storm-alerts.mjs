@@ -30,6 +30,7 @@ const quiet = async (fn) => { const e = console.error; console.error = () => {};
 eq(alertSummaryLine(NWS.tornadoWarning), "Tornado Warning issued December 22 at 7:29PM CST until December 22 at 8:00PM CST by NWS Lake Charles LA", "a new tornado warning opens with its product code: the headline instead");
 eq(alertSummaryLine(NWS.tornadoWarningUpdate), "Tornado Warning issued December 22 at 7:44PM CST until December 22 at 8:00PM CST by NWS Lake Charles LA", "an update opens with a wrapped sentence: the headline instead");
 eq(alertSummaryLine(NWS.tornadoWatch), "Tornado Watch issued December 22 at 2:38PM CST until December 22 at 9:00PM CST by NWS Houston/Galveston TX", "Tornado Watch 732, not half its first sentence");
+eq(alertSummaryLine(NWS.tornadoWatchUpdate), "Tornado Watch issued December 22 at 4:55PM CST until December 22 at 9:00PM CST by NWS Houston/Galveston TX", "its update opens with a short sentence over two lines, which is no title either");
 eq(alertSummaryLine(NWS.statement), "Special Weather Statement issued December 22 at 3:30PM CST by NWS Houston/Galveston TX", "a special weather statement");
 eq(alertSummaryLine({ headline: "Special Weather Statement issued", description: "Dangerous Heat Likely Through Holiday Weekend\n\nHeat index values will reach\n105 to 110 degrees." }), "Dangerous Heat Likely Through Holiday Weekend", "a title on a line of its own is used");
 

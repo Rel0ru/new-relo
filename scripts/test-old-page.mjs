@@ -93,8 +93,8 @@ const later = (min) => freezeClock(T0 + min * 60000);
 
 // --- the service worker's saved copy ---------------------------------------------
 {
-  const page = (lang) => `<!DOCTYPE html>\n<html lang="${lang}"><head></head><body><main id="main"><div class="status status-ok">No alerts</div></main></body></html>`;
-  const saved = { "/alerts": page("en"), "/es/alerts": page("es-MX"), "/": page("en"), "/es": page("es-MX") };
+  const page = (lang, name) => `<!DOCTYPE html>\n<html lang="${lang}"><head></head><body><main id="main"><div class="status status-ok">No alerts</div>${name}</main></body></html>`;
+  const saved = { "/alerts": page("en", "the alerts page"), "/es/alerts": page("es-MX", "the Spanish alerts page"), "/": page("en", "the front page"), "/es": page("es-MX", "the Spanish front page") };
   const visit = async (path, date = "Wed, 14 Oct 2026 01:30:00 GMT") => {
     const listeners = {};
     let answer;
@@ -113,8 +113,9 @@ const later = (min) => freezeClock(T0 + min * 60000);
   };
   const EN = '<main id="main"><p class="page-old" role="status">No internet connection. This page was saved Oct 13, 2026, 8:30 PM CT, and no warning issued since then is on it. For warnings now, use a TV, a radio or NOAA Weather Radio.</p>';
   const ES = '<main id="main"><p class="page-old" role="status">Sin conexión a internet. Esta página se guardó el 13 oct 2026, 8:30 p.m. CT, y no muestra ningún aviso emitido desde entonces. Para saber qué hay vigente ahora, usa la televisión, la radio o NOAA Weather Radio.</p>';
-  for (const [path, note] of [["/alerts", EN], ["/alerts?now=1", EN], ["/traffic", EN], ["/es/alerts", ES], ["/es/traffic", ES]]) {
+  for (const [path, note, which] of [["/alerts", EN, "the alerts page"], ["/alerts?now=1", EN, "the alerts page"], ["/traffic", EN, "the front page"], ["/es/alerts", ES, "the Spanish alerts page"], ["/es/traffic", ES, "the Spanish front page"]]) {
     const { html, encoding, type } = await visit(path);
+    ok(html.includes(`</div>${which}</main>`), `${path} offline: answered with ${which}`);
     ok(html.includes(note), `${path} offline: the note, first on the page, says when it was saved\n      got  ${html.slice(html.indexOf("<main"), html.indexOf("<main") + 330)}`);
     ok(/<html class="is-old" lang=/.test(html), `${path} offline: marked, so its all-clears are hidden`);
     eq([encoding, type], [null, "text/html; charset=utf-8"], `${path} offline: served as the decoded page it is`);
