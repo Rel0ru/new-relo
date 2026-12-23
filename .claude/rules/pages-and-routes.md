@@ -30,8 +30,8 @@ paths:
   are GET/HEAD only, plus OPTIONS on `/api/*`: 405 with an `Allow` header
   otherwise. `/mcp`, `/es/mcp`, the two discovery documents and the four POST
   endpoints (`/api/push/*`, `/api/news/*`) handle their own methods. Unknown
-  paths 404 whatever the method. A trailing
-  slash 301s to the slash-less path. www → apex and http → https belong to a
+  paths 404 whatever the method. A trailing slash redirects to the slash-less
+  path on the same host (301, or 308 for anything but GET and HEAD). www → apex and http → https belong to a
   Cloudflare Redirect rule in the zone, not the Worker (`docs/ops/domain.md`).
 - `src/index.js` stays thin: dispatch, then security headers and the
   canonical `Link` header.

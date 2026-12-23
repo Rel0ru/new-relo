@@ -298,6 +298,21 @@ for (const [label, mutate] of [["quiet", undefined], ["busy", busy]]) {
     const r = await h.get(path, { redirect: "manual" });
     if (r.status !== want) fail(`[${label}] ${path}: status ${r.status}, want ${want}`);
   }
+  // The trailing-slash redirect trims this request's own path and never leaves
+  // the host (2026-12-23 audit, SEC-9). Expected addresses are written out.
+  for (const [method, path, status, want] of [
+    ["GET", "/weather/", 301, "https://crosbynews.com/weather"],
+    ["HEAD", "/es/water///?format=md", 301, "https://crosbynews.com/es/water?format=md"],
+    ["GET", "///", 301, "https://crosbynews.com/"],
+    ["GET", "//example.org/", 301, "https://crosbynews.com//example.org"],
+    ["GET", "/\\example.org/", 301, "https://crosbynews.com//example.org"],
+    ["POST", "/mcp/", 308, "https://crosbynews.com/mcp"],
+  ]) {
+    requests++;
+    const r = await h.get(path, { method, redirect: "manual" });
+    const got = r.headers.get("location");
+    if (r.status !== status || got !== want) fail(`[${label}] ${method} ${path}: ${r.status} to ${got}, want ${status} to ${want}`);
+  }
 
   // With the cache empty and every upstream unreachable, a page must still
   // be a page: either its own "unavailable" state (the loaders that degrade)

@@ -65,9 +65,14 @@ export async function routeRequest(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Only the path is replaced, on a copy of this request's own URL, so the
+    // redirect cannot leave this host whatever the path holds: resolving the
+    // trimmed path as a new URL could (2026-12-23 audit, SEC-9). 308 keeps the
+    // method and body of a POST to /mcp/, which a 301 turns into a GET.
     if (path.length > 1 && path.endsWith("/")) {
-      const trimmed = path.replace(/\/+$/, "") || "/";
-      return Response.redirect(new URL(trimmed + url.search, url).toString(), 301);
+      const to = new URL(url);
+      to.pathname = path.replace(/\/+$/, "") || "/";
+      return Response.redirect(to.toString(), request.method === "GET" || request.method === "HEAD" ? 301 : 308);
     }
 
     if (path === "/robots.txt") {

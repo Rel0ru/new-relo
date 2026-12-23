@@ -37,7 +37,8 @@ basin.
 | Amber watch cards — area name, invest id, 48-hour and 7-day formation chance + category | `tropics.disturbances` |
 | Muted outlook note under the status panel — when NHC published the outlook (`<time>`), and from December 1 to May 14 that NHC then issues only special outlooks, so the latest can be weeks old | `tropicsOutlookNote()` from `tropics.outlookIssued` and the Central-time date (`inRoutineOutlookSeason()`, May 15 – Nov 30) |
 | Muted basin note under the status panel — why a Pacific storm the reader just saw is not here | `tropicsBasinNote()` from `tropics.otherBasins` |
-| Evergreen "hurricane season and Crosby" guide — inland rain flooding is the local threat, not surge; watch vs warning; links to NHC, `/alerts`, `/water`, `/emergency` | static |
+| Evergreen "hurricane season and Crosby" guide — rain flooding is the main local threat; watch vs warning; links to NHC, `/alerts`, `/water`, `/emergency` | static |
+| Storm surge (`surgeNote()`, the same text in the guide's HTML and Markdown): the town stays dry, the San Jacinto River side does not, 77532 is in no evacuation zone, with a link to NHC's risk maps. MCP `get_tropical_outlook` links them too | NHC's Storm Surge Risk Maps (version 4, June 2026) and H-GAC's 2026 Zip-Zone map (valid through December 2026), read 2026-12-23 |
 
 A formation chance is **not a forecast track**, and both the panel and the
 watch section say so. The percentage is the chance a cyclone forms at all; it

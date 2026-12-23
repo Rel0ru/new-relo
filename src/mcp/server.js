@@ -32,7 +32,7 @@ import { loadSevere, severeOutlookApi } from "../features/severe.js";
 import { loadClimate, climateApi } from "../features/climate.js";
 import { loadWater, waterState, waterCatLabel, WATER_FLOOD_CATS, apiWater } from "../features/water.js";
 import { loadFishing, apiFishing } from "../features/fishing.js";
-import { loadTropics, tropicsStormLine, tropicsDisturbanceLine, tropicsWatchAreas, apiTropics, inRoutineOutlookSeason } from "../features/tropics.js";
+import { loadTropics, tropicsStormLine, tropicsDisturbanceLine, tropicsWatchAreas, apiTropics, inRoutineOutlookSeason, SURGE_MAPS_URL } from "../features/tropics.js";
 import { loadTraffic, apiTraffic } from "../features/traffic.js";
 import { loadPollen, pollenCatRank, pollenGroupLabel, pollenDateLabel,
          POLLEN_GROUPS, apiPollen } from "../features/pollen.js";
@@ -1198,7 +1198,7 @@ async function runTool(name, args, env) {
           : "";
     const status =
       [stormText ? `Active Atlantic systems:\n${stormText}` : "", dzText].filter(Boolean).join("\n\n") ||
-      "No active tropical systems in the Atlantic basin and no areas under watch for development. (Hurricane season runs June–November; Crosby's local threat is inland rain flooding, not surge.)";
+      `No active tropical systems in the Atlantic basin and no areas under watch for development. (Hurricane season runs June–November. Crosby's main threat is flooding from rain. Storm surge does not reach the town but can come up the San Jacinto River on its west side: ${SURGE_MAPS_URL})`;
     const published = payload.outlookIssued
       ? `NHC published this outlook ${fullTime(payload.outlookIssued)} CT (${payload.outlookIssued}).${inRoutineOutlookSeason() ? "" : " NHC issues no routine Atlantic outlook from December 1 to May 14, only a special one when a disturbance needs it, so the latest can be weeks old."}`
       : "";

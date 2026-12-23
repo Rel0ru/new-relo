@@ -223,6 +223,21 @@ export function parseTwoDisturbances(text) {
   return found.filter((d) => d.chance48 != null || d.chance7 != null);
 }
 
+// Where storm surge can reach in Crosby. The page said surge "does not reach
+// this far" until the 2026-12-23 audit (UI-17) read NHC's own risk maps: at
+// high tide, surge comes up the San Jacinto River past US-90 to the Lake
+// Houston dam. By 2020 Census block, the mapped ground in ZIP 77532 holds about
+// 30 homes in a Category 3 and 330 in a Category 5; the town itself stays dry in
+// every category. 77532 is on no zone list of H-GAC's 2026 Zip-Zone map
+// (weather.gov/media/hgx/ZipZoneMap2026.pdf, valid through December 2026).
+export const SURGE_MAPS_URL = "https://www.nhc.noaa.gov/nationalsurge/";
+export const surgeNote = (lang, link) =>
+  T(
+    lang,
+    `Storm surge does not reach the town itself, but it can come up the San Jacinto River. The National Hurricane Center's ${link("storm surge maps")} show the near worst case for each category of hurricane. In a Category 3, low ground along the river on Crosby's west side is under more than 9 feet of water in places, as far up as the Lake Houston dam. Crosby's ZIP code, 77532, is not in the Houston area's hurricane evacuation zones, so look at the map if you live near the river, and leave if county officials tell you to.`,
+    `La marejada ciclónica no llega al pueblo, pero puede subir por el río San Jacinto. Los ${link("mapas de marejada")} del Centro Nacional de Huracanes muestran casi el peor caso para cada categoría de huracán. En uno de categoría 3, los terrenos bajos junto al río, en el lado oeste de Crosby, quedan en algunos puntos bajo más de 9 pies de agua, hasta la presa de Lake Houston. El código postal de Crosby, 77532, no está en las zonas de evacuación por huracán del área de Houston, así que consulta el mapa si vives cerca del río, y evacúa si las autoridades del condado te lo indican.`
+  );
+
 // Remove markup until the string stops changing. A single pass is what CodeQL
 // calls "incomplete multi-character sanitization": stripping `<a<b>c>` once can
 // leave text that is itself markup. Each pass strictly shortens the string, so
@@ -658,9 +673,10 @@ ${watchCards}
     <h2>${T(lang, "Hurricane season and Crosby", "La temporada de huracanes y Crosby")}</h2>
     <p>${T(
       lang,
-      "Atlantic hurricane season runs June 1 through November 30, peaking mid-August to mid-October. Crosby is about 35 miles inland. Storm surge does not reach this far, but hurricanes still hit hard here. What reaches Crosby is flooding from rain (Harvey in 2017 flooded homes along the San Jacinto and Cedar Bayou), damaging wind, tornadoes spun off by landfalling storms, and days-long power outages.",
-      "La temporada de huracanes del Atlántico va del 1 de junio al 30 de noviembre, con su pico de mediados de agosto a mediados de octubre. Crosby está a unas 35 millas tierra adentro. La marejada no llega hasta aquí, pero los huracanes sí pegan fuerte. Lo que llega a Crosby es la inundación por lluvia (Harvey en 2017 inundó casas a lo largo del San Jacinto y Cedar Bayou), el viento dañino, los tornados que generan las tormentas al tocar tierra y los apagones de varios días."
+      "Atlantic hurricane season runs June 1 through November 30, peaking mid-August to mid-October. Crosby is about 40 miles from the Gulf, and hurricanes still hit hard here. The main danger is flooding from rain: Harvey in 2017 flooded homes along the San Jacinto and Cedar Bayou. Damaging wind, tornadoes spun off by landfalling storms and days-long power outages reach Crosby too.",
+      "La temporada de huracanes del Atlántico va del 1 de junio al 30 de noviembre, con su pico de mediados de agosto a mediados de octubre. Crosby está a unas 40 millas del Golfo, y aun así los huracanes pegan fuerte aquí. El mayor peligro es la inundación por lluvia: Harvey en 2017 inundó casas a lo largo del San Jacinto y Cedar Bayou. También llegan el viento dañino, los tornados que generan las tormentas al tocar tierra y los apagones de varios días."
     )}</p>
+    <p>${surgeNote(lang, (text) => `<a href="${SURGE_MAPS_URL}">${text}</a>`)}</p>
     <p>${T(
       lang,
       "A watch means hurricane or tropical storm conditions are possible within 48 hours, and it is time to finish getting ready. A warning means they are expected within 36 hours. By then you should be ready and following official instructions. When a storm threatens the Texas coast, local watches and warnings for Crosby appear on the alerts page, and river levels are on the water page.",
@@ -732,9 +748,11 @@ export function tropicsMarkdown(data, lang, c = {}) {
     "",
     T(
       lang,
-      "Atlantic hurricane season runs June 1 through November 30. Crosby is about 35 miles inland, so storm surge does not reach it. What reaches Crosby is flooding from rain, damaging wind, tornadoes spun off by landfalling storms, and long power outages. A watch means conditions are possible within 48 hours. A warning means they are expected within 36 hours.",
-      "La temporada de huracanes del Atlántico va del 1 de junio al 30 de noviembre. Crosby está a unas 35 millas tierra adentro, así que la marejada ciclónica no llega. Lo que sí llega es la inundación por lluvia, el viento dañino, los tornados que generan las tormentas al tocar tierra y los apagones prolongados. Una vigilancia significa que las condiciones son posibles en 48 horas. Un aviso significa que se esperan en 36 horas."
+      "Atlantic hurricane season runs June 1 through November 30. Crosby is about 40 miles from the Gulf. The main danger here is flooding from rain. Damaging wind, tornadoes spun off by landfalling storms and long power outages reach Crosby too. A watch means conditions are possible within 48 hours. A warning means they are expected within 36 hours.",
+      "La temporada de huracanes del Atlántico va del 1 de junio al 30 de noviembre. Crosby está a unas 40 millas del Golfo. El mayor peligro aquí es la inundación por lluvia. También llegan el viento dañino, los tornados que generan las tormentas al tocar tierra y los apagones prolongados. Una vigilancia significa que las condiciones son posibles en 48 horas. Un aviso significa que se esperan en 36 horas."
     ),
+    "",
+    surgeNote(lang, (text) => `[${text}](${SURGE_MAPS_URL})`),
     "",
     "---",
     `${T(lang, "Source: NOAA National Hurricane Center (nhc.noaa.gov).", "Fuente: Centro Nacional de Huracanes de NOAA (nhc.noaa.gov).")} · [${T(lang, "Alerts", "Alertas")}](${canonicalFor("/alerts", lang)}) · [${T(lang, "Emergency resources", "Recursos de emergencia")}](${canonicalFor("/emergency", lang)}) · [crosbynews.com](${canonicalFor("/", lang)})`
