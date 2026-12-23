@@ -126,7 +126,7 @@ freezeClock(at("2027-08-20T17:00:00Z"));
     const { body } = await text(path, { headers: { accept: "text/html" } });
     check(`${path} says surge can come up the river, and links NHC's maps`, body.includes(words) && body.includes(link), words);
     const md = (await text(`${path}?format=md`)).body;
-    check(`${path} Markdown too`, md.includes(words) && md.includes("https://www.nhc.noaa.gov/nationalsurge/"), words);
+    check(`${path} Markdown too`, md.includes(words) && md.includes("](https://www.nhc.noaa.gov/nationalsurge/)"), words);
     check(`${path} never says surge cannot reach Crosby`, !/surge does not reach (this far|it\b)|not surge|marejada( ciclónica)? no llega(\.| hasta)|35 (miles|millas)/i.test(body + md));
   }
   const t = (await mcpCallTool("get_tropical_outlook", {}, h.env))?.content?.[0]?.text ?? "";
