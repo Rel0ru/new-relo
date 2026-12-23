@@ -244,8 +244,9 @@ export function parseTwoDisturbances(text) {
 // high tide, surge comes up the San Jacinto River past US-90 to the Lake
 // Houston dam. By 2020 Census block, the mapped ground in ZIP 77532 holds about
 // 30 homes in a Category 3 and 330 in a Category 5; the town itself stays dry in
-// every category. 77532 is on no zone list of H-GAC's 2026 Zip-Zone map
-// (weather.gov/media/hgx/ZipZoneMap2026.pdf, valid through December 2026).
+// every category. 77532 is on no list of H-GAC's Zip-Zone map (revised April 2025,
+// valid through December 2026: weather.gov/media/hgx/ZipZoneMap2026.pdf), and
+// H-GAC's own data layer, edited 2026-07-30, marks it "NOT Zip-Zone".
 export const SURGE_MAPS_URL = "https://www.nhc.noaa.gov/nationalsurge/";
 export const surgeNote = (lang, link) =>
   T(

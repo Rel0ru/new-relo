@@ -93,9 +93,10 @@ export const EMERGENCY = {
     },
     {
       h: "Before the storm",
-      p: ["Hurricane season runs June through November. Crosby's ZIP code, 77532, is not in the region's hurricane evacuation zones, but coastal evacuations pass through northeast Harris County. Expect heavy traffic on US-90 and I-10 when zones nearer the coast are told to leave. Homes near the San Jacinto River can get storm surge in a strong hurricane, so look yours up before the season. Put a kit together (water, food, medicine, flashlights, batteries) before a storm has a name."],
+      p: ["Hurricane season runs June through November. Crosby's ZIP code, 77532, is not in the region's hurricane evacuation zones, but Highlands, Baytown and Channelview are. The official evacuation routes nearest Crosby are I-10 and Highway 146, which runs north through Dayton. US-90 through Crosby is not one. Expect heavy traffic on all three when those zones are told to leave. Homes near the San Jacinto River can get storm surge in a strong hurricane, so look yours up before the season. Put a kit together (water, food, medicine, flashlights, batteries) before a storm has a name."],
       links: [
         { href: "https://www.h-gac.com/hurricane-evacuation-planning", label: "H-GAC evacuation planning", note: "the regional Zip-Zone hurricane evacuation maps; check whether an address is in a zone (77532 isn't, but family toward the coast may be)" },
+        { href: "https://www.txdot.gov/safety/severe-weather/hurricane-preparation.html", label: "TxDOT evacuation routes", note: "the Texas Department of Transportation's map of hurricane evacuation routes in the Houston area" },
         { href: "https://www.nhc.noaa.gov/nationalsurge/", label: "Storm surge maps", note: "the National Hurricane Center's maps of how far each category of hurricane could push water up the San Jacinto River" },
         { href: "https://www.ready.gov", label: "Ready.gov", note: "FEMA's preparedness guides: build a kit, make a family plan" },
         { href: "/weather", label: "crosbynews.com/weather", note: "the Crosby forecast: check timing before severe weather arrives" },
@@ -191,9 +192,10 @@ export const EMERGENCY_ES = {
     },
     {
       h: "Antes de la tormenta",
-      p: ["La temporada de huracanes va de junio a noviembre. El código postal de Crosby, 77532, no está en las zonas de evacuación por huracán de la región, pero las evacuaciones de la costa pasan por el noreste del condado de Harris. Espera tráfico pesado en la US-90 y la I-10 cuando se ordene evacuar las zonas más cercanas a la costa. A las casas cerca del río San Jacinto les puede llegar marejada en un huracán fuerte, así que busca la tuya en el mapa antes de la temporada. Arma un kit (agua, comida, medicinas, linternas, pilas) antes de que la tormenta tenga nombre."],
+      p: ["La temporada de huracanes va de junio a noviembre. El código postal de Crosby, 77532, no está en las zonas de evacuación por huracán de la región, pero Highlands, Baytown y Channelview sí. Las rutas oficiales de evacuación más cercanas a Crosby son la I-10 y la carretera 146, que va al norte por Dayton. La US-90 a su paso por Crosby no lo es. Espera tráfico pesado en las tres cuando se ordene evacuar esas zonas. A las casas cerca del río San Jacinto les puede llegar marejada en un huracán fuerte, así que busca la tuya en el mapa antes de la temporada. Arma un kit (agua, comida, medicinas, linternas, pilas) antes de que la tormenta tenga nombre."],
       links: [
         { href: "https://www.h-gac.com/hurricane-evacuation-planning", label: "Planeación de evacuación de H-GAC", note: "los mapas regionales de zonas de evacuación por huracán (Zip-Zone), con versión en español; consulta si una dirección está en una zona (el 77532 no lo está, pero tu familia hacia la costa quizá sí)" },
+        { href: "https://www.txdot.gov/es/safety/severe-weather/hurricane-preparation.html", label: "Rutas de evacuación de TxDOT", note: "el mapa del Departamento de Transporte de Texas con las rutas de evacuación por huracán en la zona de Houston" },
         { href: "https://www.nhc.noaa.gov/nationalsurge/", label: "Mapas de marejada", note: "los mapas del Centro Nacional de Huracanes, en inglés, de hasta dónde podría subir el agua por el río San Jacinto con cada categoría de huracán" },
         { href: "https://www.ready.gov/es", label: "Listo (Ready.gov en español)", note: "guías de preparación de FEMA en español; arma un kit, haz un plan familiar" },
         { href: "/es/weather", label: "crosbynews.com/es/weather", note: "el pronóstico de Crosby: revisa los tiempos antes del mal tiempo" },
