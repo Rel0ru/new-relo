@@ -58,7 +58,7 @@ what a real browser needs, so the store is bounded in the Worker
 | Status | Body | When |
 |---|---|---|
 | 200 | `{"ok": true}` | the push service accepted the wake-up; stored |
-| 400 | `{"error": "invalid_subscription"}` | body unparseable, `endpoint` not a string, or host not allowlisted |
+| 400 | `{"error": "invalid_subscription"}` | body unparseable or over 64 KB (`readJson()`, `src/lib/body.js`), `endpoint` not a string, or host not allowlisted |
 | 400 | `{"error": "subscription_rejected"}` | the push service answered the wake-up with a 4xx other than 429 |
 | 500 | `{"error": "store_failed"}` | KV threw |
 | 502 | `{"error": "push_service_unavailable"}` | the push service answered 5xx or 429, or could not be reached |

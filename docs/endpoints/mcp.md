@@ -90,9 +90,12 @@ that way.
 
 ## Request and batching (legacy)
 
-A single JSON-RPC message, or an array of them. Each is handled in turn.
+A single JSON-RPC message, or an array of up to 20 (`MCP_MAX_BATCH`,
+`src/router.js`). Each is handled in turn.
 
 - Unparseable body → **400** with `{-32700, "Parse error"}`
+- Body over 64 KB (`readJson()`, `src/lib/body.js`) → **413** with `-32600`
+- More than 20 messages → **400** with `-32600`, and none of them is run
 - A batch containing only notifications produces no responses → **202**, no body
 - Otherwise → 200 with a single object, or an array matching the request
 

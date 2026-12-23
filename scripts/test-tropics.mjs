@@ -113,6 +113,26 @@ freezeClock(at("2027-08-20T17:00:00Z"));
   check("in season: MCP text has no off-season sentence", t.endsWith("NHC published this outlook Nov 30, 2026, 5:14 AM CT (2026-11-30T11:14:48.000Z)."), t);
 }
 
+// Storm surge. NHC's risk maps put water on Crosby's river side, so no page may
+// say surge cannot reach here, as four did until the 2026-12-23 audit (UI-17).
+{
+  const link = 'href="https://www.nhc.noaa.gov/nationalsurge/"';
+  for (const [path, words] of [
+    ["/tropics", "Storm surge does not reach the town itself, but it can come up the San Jacinto River."],
+    ["/es/tropics", "La marejada ciclónica no llega al pueblo, pero puede subir por el río San Jacinto."],
+    ["/emergency", "Homes near the San Jacinto River can get storm surge in a strong hurricane"],
+    ["/es/emergency", "A las casas cerca del río San Jacinto les puede llegar marejada en un huracán fuerte"],
+  ]) {
+    const { body } = await text(path, { headers: { accept: "text/html" } });
+    check(`${path} says surge can come up the river, and links NHC's maps`, body.includes(words) && body.includes(link), words);
+    const md = (await text(`${path}?format=md`)).body;
+    check(`${path} Markdown too`, md.includes(words) && md.includes("](https://www.nhc.noaa.gov/nationalsurge/)"), words);
+    check(`${path} never says surge cannot reach Crosby`, !/surge does not reach (this far|it\b)|not surge|marejada( ciclónica)? no llega(\.| hasta)|35 (miles|millas)/i.test(body + md));
+  }
+  const t = (await mcpCallTool("get_tropical_outlook", {}, h.env))?.content?.[0]?.text ?? "";
+  check("get_tropical_outlook says it too", t.includes("Storm surge does not reach the town but can come up the San Jacinto River on its west side: https://www.nhc.noaa.gov/nationalsurge/"), t);
+}
+
 // No publish time (an entry written before the field existed): no sentence about it.
 {
   delete quiet.outlookIssued;

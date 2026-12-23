@@ -67,6 +67,10 @@ for (const [url, want] of [
   eq(sent, [endpoint], "subscribe sends one wake-up to the endpoint before storing it");
   const bad = await h.get("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: "https://storage.googleapis.com/x" }) });
   eq(bad.status, 400, "subscribe refuses a non-push Google host");
+  // A body is read only up to 64 KB (2026-12-23 audit, SEC-10).
+  const before = sent.length;
+  const big = await h.get("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: "https://web.push.apple.com/big", keys: { p256dh: "x".repeat(65536) } }) });
+  eq([big.status, (await big.json()).error, sent.length - before], [400, "invalid_subscription", 0], "subscribe refuses a body over 64 KB and wakes nobody");
 }
 
 // --- subscribe stores an endpoint only once its push service accepts a wake-up ---
