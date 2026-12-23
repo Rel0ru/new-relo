@@ -56,7 +56,7 @@ credits).
 | UI-21 | Medium | `/water` says "All gauges are normal" with a gauge silent since Dec 15, and would with all six silent; at action stage it says a gauge is "at or above flood stage" |
 | LIVE-16 | Medium | `/alerts` and `/tropics` say they check again by themselves. Left open, neither does |
 | DATA-14 | Medium | A storm that is not moving is shown "Moving N", and a potential tropical cyclone as "PC" |
-| DOC-7 | Medium | The API's stated terms call every number U.S. public domain. Four sources are not, and Open-Meteo's requires a link wherever its data is shown |
+| DOC-7 | Medium | The API's stated terms call every number U.S. public domain. Several sources are not, and Open-Meteo's requires a link wherever its data is shown |
 | UI-22 | Medium | `/fishing` says a station "has no water-quality sensor" when its sensor is only silent |
 | UI-24 | Medium | `/fishing` says oxygen is lowest on summer afternoons and sends people out at dawn when it is low. Its own stations show the opposite |
 | SEC-9 | Medium | The trailing-slash redirect could send a visitor to another site |
@@ -175,7 +175,7 @@ polish, drift, hygiene.
 - **Evidence.** Every feed keeps its last good copy when its source fails. With the
   copies aged 48 hours, `/water` still said "All gauges are normal", `/traffic` "No
   incidents", `/tropics` "Nothing active in the Atlantic", `/burn-ban` "No burn ban",
-  and so did the front page's cards, the Markdown and four agent tools. The time
+  and so did the front page's cards, the Markdown and three agent tools. The time
   beside them was "Updated 8:30 PM", with no date. LIVE-9 had fixed this for alerts
   only. On `/water` "normal" meant that no gauge reported high water, so Goose Creek,
   silent since Dec 15, counted as normal, and all six silent would have. At action
@@ -204,7 +204,7 @@ polish, drift, hygiene.
 - **UI-24.** The guide said oxygen "runs lowest on summer afternoons", and a low
   reading sent people out in "early morning" or to deeper water. USGS's readings for
   July and August 2026 at the six stations: lowest between 6 and 8 AM, highest between
-  3 and 7 PM, and 2 to 4 mg/L less at 12 and 14 ft than at 1 ft. Corrected in both
+  3 and 7 PM, and 2 to 5 mg/L less at 12 and 14 ft than at 1 ft. Corrected in both
   languages.
 - **DOC-7.** `/llms.txt`, the agent skill, `/openapi.json` and `/developers` called
   the data U.S. public domain. Open-Meteo's (CC BY 4.0) and uvindexapi.com's (CC BY-SA
@@ -254,7 +254,8 @@ polish, drift, hygiene.
 ## Checked and clean
 
 - `npm audit` 0; dry-run build; every script in CI; workflows and their pins; no
-  tracked file holds a token pattern or any of this session's credentials.
+  credential in any tracked file (scanned for token patterns and for this session's
+  own values).
 - 68 pages live as HTML and Markdown; 34 other routes, 13 redirects and 404s, 11
   API bodies against `/openapi.json`, 17 agent tools in both protocol versions.
 - 33 pages in both languages, 13 API routes and 17 agent tools rendered in 16
@@ -351,6 +352,9 @@ Times are UTC (Central is six hours behind).
 - **03:38** AirNow's data guidelines and uvindexapi.com's terms read before
   describing them. DOC-7 grew by the word "preliminary".
 - **03:44** All 54 local checks pass; 50 of 50 deliberate breakages caught.
+- **03:50** CodeQL stopped #386 over three patterns in the new test files (a URL
+  matched as a substring, an entity decoded too early, a style tag stripped by
+  regex). Fixed, not dismissed.
 
 ## Re-run commands
 

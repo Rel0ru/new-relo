@@ -31,7 +31,7 @@ the D1 record.
 stations that measure it (USGS instantaneous values, parameter 00300): lowest
 between 6 and 8 AM and highest between 3 and 7 PM at the surface sensors, a swing
 of 1.4 to 3.5 mg/L. At Jack's Ditch the sensors at 12 and 14 ft averaged 3.4 to 5.2
-mg/L, 2 to 4 less than the one at 1 ft. So a low reading points to the late
+mg/L, 2 to 5 less than the one at 1 ft. So a low reading points to the late
 afternoon or moving water. Until the 2026-12-23 audit (UI-24) it pointed to dawn
 and deeper water.
 

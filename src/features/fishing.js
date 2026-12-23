@@ -174,7 +174,7 @@ export function fishingState(st, lang) {
 // Oxygen near the surface is lowest around sunrise and highest in the late
 // afternoon: July and August 2026 at the six stations here that measure it, hourly
 // means were lowest between 6 and 8 AM and highest between 3 and 7 PM, and at Jack's
-// Ditch the sensors at 12 and 14 ft averaged 2 to 4 mg/L less than the one at 1 ft.
+// Ditch the sensors at 12 and 14 ft averaged 2 to 5 mg/L less than the one at 1 ft.
 // The page used to say it ran lowest on summer afternoons, and sent people out at
 // dawn and into deeper water when it was low (2026-12-23 audit, UI-24).
 export function fishingNote(st, lang) {
