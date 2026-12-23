@@ -44,7 +44,7 @@ no error in 7,310 invocations since the last deploy. The eight fixes of
 | LIVE-12 | High | A phone woken by a tornado warning can be told that no warning is in effect: the notification is written from a list that can be up to a minute behind |
 | UI-18 | High | In a tornado warning, the front page's one line about it is NWS's product code ("TORHGX"), and a tornado watch can be named as the most serious alert instead |
 | LIVE-13 | Medium | Warnings are read every 15 minutes, so a push can come 15 minutes late. Nothing says so |
-| LIVE-14 | Medium | A watch that NWS has replaced with a warning stays listed as an active alert, for up to days |
+| LIVE-14 | Medium | A watch that NWS has replaced with a warning stays listed as an active alert, for up to days, and a test message would be listed as real |
 | UI-19 | Medium | An alert that has not begun is shown as "In effect until…" |
 | UI-20 | Medium | With an alert active: its name on `/alerts` is 2.32:1 in dark mode, and the page scrolls sideways at 320 px |
 | LIVE-15 | Medium | Every all-clear but the alerts' stays in the present tense however old its data is, and the times beside them carry no date |
@@ -55,6 +55,7 @@ no error in 7,310 invocations since the last deploy. The eight fixes of
 | UI-22 | Medium | `/fishing` says a station "has no water-quality sensor" when its sensor is only silent |
 | SEC-9 | Medium | The trailing-slash redirect could send a visitor to another site |
 | SEC-10 | Low | One POST to `/mcp` could carry any number of calls |
+| API-7 | Low | `/api/weather` broke its own schema for the four hours of the tornado watch: `/openapi.json` requires an `instruction`, and a watch has none |
 | UI-23 | Low | On Spanish pages, alert names not marked as English in two places, and a wind range left in English |
 | DATA-15 | Low | A watch replaced by a warning is recorded as lasting to its original end |
 | DOC-8 | Low | `/radar` puts the radar 40 miles away (it is 30); 19 page docs describe sitemap fields removed long ago |
@@ -94,6 +95,74 @@ polish, drift, hygiene.
   miles from the Gulf and 17 from Galveston Bay.
 - **Fix.** All of them now say surge does not reach the town but can come up the
   river, that 77532 is in no evacuation zone, and link NHC's maps.
+
+### LIVE-11 (High): the saved copy said "No alerts"
+
+- **Evidence.** The service worker saves `/alerts` when it installs and again only
+  when the reader opens the page. In Chromium with the server killed, the saved
+  page answered with its green "No alerts for Crosby" and nothing on it said it was
+  a copy; `/water` said "All gauges are normal", and a page never opened before got
+  the front page's copy. Offline in a storm is the case the worker exists for.
+- **Fix.** A saved page opens with when it was saved and where to hear warnings
+  without a connection, and every "nothing in effect" on it is hidden.
+
+### LIVE-12 (High): a warning's own notification could say there was no warning
+
+- **Evidence.** A push carries no text; the phone composes it from `/api/weather`.
+  That list comes from KV, which may serve a location its previous value for up to
+  a minute after a write. Polled through the 02:45 check, one Cloudflare location
+  still served the old list 22 seconds after the site had read the new one. A phone
+  asking there in that time would have shown "No tornado, flash flood or hurricane
+  warning is in effect for Crosby right now". Tapping it brought an already open
+  `/alerts` tab forward without loading it again.
+- **Fix.** A woken phone, and the page its notification opens, read NWS itself. Only
+  the wake-up that confirms a new subscription may say nothing is in effect; any
+  other says a warning was issued in the last hour. An open tab is loaded again.
+
+### UI-18 (High): the banner in a tornado warning
+
+- **Evidence.** The front page and `/weather` show one line about the most serious
+  alert: the first line of NWS's text. Over about 1,200 real messages, all 7 new
+  tornado warnings gave a product code ("TORLCH"; "TORHGX" for Crosby), and updates
+  gave half a sentence. On Dec 22 the banner read "The National Weather Service has
+  issued Tornado Watch 732 in" for six hours. "Most serious" went by severity
+  alone, which NWS sets to Extreme for a tornado watch and a tornado warning alike,
+  with the last message sent winning: 14 times in Oklahoma that evening a watch was
+  sent again during a warning for the same counties.
+- **Fix.** The headline, unless the text opens with a title of its own. A severe
+  alert under way outranks any watch. `/alerts` lists the most serious first and
+  puts until when and what to do before NWS's long text.
+
+### LIVE-13, LIVE-14, UI-19, UI-20, LIVE-16, API-7, DATA-15
+
+- **LIVE-13 (Medium).** The record shows when the site first saw each of NWS's last
+  twelve messages: 1 to 15 minutes after it was sent, 8.4 on average. The ten
+  tornado warnings that have covered Crosby since 2007 lasted 35 minutes on average
+  and 16 at the shortest. The list is now read every minute (`alertTick()`), and the
+  opt-in says a notification can come a minute or two late and that Wireless
+  Emergency Alerts are faster. A wake-up the push service could not take is tried
+  once more; it was lost before. D1 (`push_sent`) stops two overlapping checks from
+  waking everyone twice, which KV alone could not.
+- **LIVE-14 (Medium).** NWS's list held 13 alerts of 934 that it had already
+  replaced, one of them 18 hours earlier, and a test. Its API returns them for a
+  point as well, which is how the site asks. Replaced, cancelled and test messages
+  are dropped.
+- **UI-19 (Medium).** The wind advisory of Nov 29 was listed at 2:45 AM as "in
+  effect until 6 PM"; it began at 6 AM. An alert still to come now says from when.
+- **UI-20 (Medium).** axe on the storm pages: the alert's name at 2.32:1 in dark
+  mode. At 320 px `/alerts` scrolled sideways by 9 to 13 px, and `/es/traffic` with
+  an incident by 13. No test page had ever held an alert.
+- **LIVE-16 (Medium).** Ten pages left open for a simulated hour: only `/` and
+  `/weather` reloaded. Now every page with live numbers does, every 15 minutes and
+  `/alerts` every 5, by the clock rather than a timer, so a phone unlocked after an
+  hour reloads at once. With no connection the page stays and says when it is from.
+- **API-7 (Low).** `instruction`, `headline` and `description` may be null.
+- **DATA-15 (Low).** A replaced watch now ends in the record when it was replaced.
+  No recorded event had been affected yet.
+- The gap behind most of these: no test held a real NWS message.
+  `scripts/fixtures/nws/alerts.json` now holds eleven, and `test-storm-alerts` and
+  `test-old-page` are new. 51 deliberate breakages, each in its own clone, were all
+  caught; four were not at first, and their tests were tightened.
 
 ### SEC-9, SEC-10: the redirect and the batch
 
@@ -158,3 +227,11 @@ Times are UTC (Central is six hours behind).
   sources: equal. Zone, DNS, certificates (to February 2027), rulesets, code
   scanning and Dependabot (0 open): as documented.
 - **02:58** The read-only half ends. Fixes start with UI-17, SEC-9 and SEC-10.
+- **03:06** #384 merged (CodeQL had stopped its first push over a URL match in a
+  test) and deployed. Five live samples from 03:09: redirects stay on the site, a
+  `POST /mcp/` answers 308, the surge text is right in both languages and for
+  agents, a batch of 21 is refused.
+- **03:22** The once-a-minute job run in `wrangler dev`, on a local database with
+  the new migration: list read, stored and shown.
+- **03:25** Storm fixes done: all 52 local checks pass, axe and the 320 px check on
+  456 storm-page loads report nothing.
