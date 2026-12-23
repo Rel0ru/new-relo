@@ -199,6 +199,11 @@ failed forecast reads `weather: ok: false` beside `alerts: ok: true`, and the
 warnings and their push still go out. Until 2026-12-22 one slow forecast call
 failed both (audit LIVE-9). `dataChangedAt` takes the entry's `alertsUpdated`.
 
+Between ticks a check reads the alert list once a minute (`alertTick()`,
+`src/cron.js`). It has no row: when the list it stores (`alerts` KV) is over ten
+minutes old, the tick reports `alerts: ok: false` with the time it was last
+stored, although its own read of the alerts succeeded.
+
 ## `air` and `uv` are rows carved out of `weather`
 
 Air quality (AirNow, falling back to Open-Meteo) and the EPA UV index have no

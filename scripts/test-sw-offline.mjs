@@ -84,6 +84,8 @@ async function main() {
   // CI-10). load*() judge freshness by shape, not age, so the fixtures serve.
   const state = mkdtempSync(join(tmpdir(), "sw-state-"));
   const fixtures = await loadFixtures();
+  // An alert list read a moment ago, so the saved pages hold a real all-clear.
+  fixtures.alerts = { updated: new Date().toISOString(), alerts: [] };
   const bulk = join(state, "kv.json");
   writeFileSync(bulk, JSON.stringify(Object.entries(fixtures).map(([key, v]) => ({ key, value: JSON.stringify(v) }))));
   execFileSync("npx", ["wrangler", "kv", "bulk", "put", bulk, "--binding", "WEATHER", "--local", "--persist-to", state], { stdio: "ignore" });
@@ -140,13 +142,29 @@ async function main() {
     console.log("Phase 2 — navigate offline (server killed):");
     browser = await chromium.launchPersistentContext(profile, { executablePath: CHROMIUM });
     page = await browser.newPage();
+    // A copy under a minute old may still come from the browser's own cache,
+    // which is no older than the page says. Cleared, so the worker answers.
+    await (await browser.newCDPSession(page)).send("Network.clearBrowserCache");
+    // The saved copy says when it is from and hides what was true only then
+    // (2026-12-23 audit, LIVE-11).
+    const old = async (path, words) => {
+      const note = await page.locator("main > .page-old:first-child").innerText().catch(() => "");
+      const all = await page.locator(".status-ok, .all-clear, .hub-water.w-normal").evaluateAll((els) => els.map((e) => ({ text: e.textContent.trim().slice(0, 40), shown: e.offsetParent !== null })));
+      const shown = all.filter((x) => x.shown);
+      if (note.startsWith(words) && all.length && !shown.length) ok(`${path} says it is a saved copy, and hides its ${all.length} all-clear(s)`);
+      else bad(`${path} offline: note "${note.slice(0, 80)}", all-clears on the page ${all.length}, still shown: ${JSON.stringify(shown)}`);
+    };
     const title = async (path) => {
       await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
       return (await page.title()).trim();
     };
     // Precached pages serve their own cached copy (correct per-language title).
     if ((await title("/alerts")).includes("Weather Alerts")) ok("/alerts served its cached page"); else bad(`/alerts wrong: "${await page.title()}"`);
+    await old("/alerts", "No internet connection. This page was saved ");
     if ((await title("/es/alerts")).includes("Alertas")) ok("/es/alerts served its cached Spanish page"); else bad(`/es/alerts wrong: "${await page.title()}"`);
+    await old("/es/alerts", "Sin conexión a internet. Esta página se guardó el ");
+    // What a notification opens, with the connection already gone.
+    if ((await title("/alerts?now=1")).includes("Weather Alerts")) ok("/alerts?now=1 served the saved /alerts"); else bad(`/alerts?now=1 wrong: "${await page.title()}"`);
     // Uncached path falls back to the language hub, not a browser error. Match
     // the hub title positively — "News & Schools" is unique to the hub (the
     // real /water page title is "Crosby, TX Water Levels"; note the hub title
@@ -154,6 +172,7 @@ async function main() {
     const waterTitle = await title("/water");
     if (/News & Schools/.test(waterTitle)) ok(`uncached /water fell back to the hub ("${waterTitle}")`);
     else bad(`/water offline fallback wrong: "${waterTitle}"`);
+    await old("/water, the hub's copy", "No internet connection. This page was saved ");
     // Spanish uncached path falls back to the Spanish hub.
     const esWater = await title("/es/water");
     if (/noticias y escuelas/.test(esWater)) ok(`uncached /es/water fell back to the Spanish hub ("${esWater}")`);

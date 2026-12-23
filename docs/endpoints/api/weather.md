@@ -7,8 +7,9 @@ Shared contract: `docs/endpoints/api/README.md`.
 | | |
 |---|---|
 | **Builder** | `apiWeather(data)` (`src/features/weather.js`) |
-| **Loader** | `loadWeather(env)` → `weather` KV |
-| **Cache** | `public, max-age=300` |
+| **Loader** | `loadWeather(env)` → `weather` KV, and `alerts` KV for a newer alert list |
+| **Cache** | `public, max-age=60`; `no-store` with `?now=1` |
+| **`?now=1`** | reads the alerts from NWS while the caller waits (`fetchAlertsNow()`, shared at the edge for 15 s; the stored list when NWS does not answer). For the service worker, not listed in `/openapi.json` |
 | **Extra header** | `x-cache: hit \| miss-warmed \| miss-warmfail` |
 | **Error code** | `upstream_unavailable` (not `unavailable`) |
 
@@ -26,7 +27,7 @@ Shared contract: `docs/endpoints/api/README.md`.
 | `current` | `currentHourly(data)` with `feelsLike` added. **Never `hourly[0]`** — see below. |
 | `hourly` | `nextHours(data, 12)`: 12 periods from the one covering the clock (not from `hourly[0]`), each with `feelsLike` |
 | `forecast` | `data.periods` — NWS 7-day, verbatim |
-| `alerts` | `data.alerts` — verbatim NWS products, without any whose event has ended. `ends` is when the event ends (null when NWS gives no end), `expires` only when the message goes stale |
+| `alerts` | `data.alerts` — verbatim NWS products, the most serious first, without any that has ended, that NWS has replaced or cancelled, or that is a test. `headline`, `description` and `instruction` can be null: a tornado watch has no `instruction`. `ends` is when the event ends (null when NWS gives no end), `expires` only when the message goes stale |
 
 `feelsLike` comes from `feelsLikeRawF()` (unconditional), not the gated
 `feelsLikeF()` used on prominent single-value spots. It is `null` when neither

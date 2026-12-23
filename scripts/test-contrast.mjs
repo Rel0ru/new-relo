@@ -207,6 +207,27 @@ for (const f of fades) {
   check(`${f.selector} at ${f.alpha} on ${known.bg} is AA text`, r >= AA_TEXT, `${r.toFixed(2)}:1 (needs ${AA_TEXT})`);
 }
 
+// An active alert's card on /alerts has its own background in each theme, and
+// its name a colour of its own. In dark mode the name kept the light theme's red,
+// 2.32:1, and nothing here measured it: no page had an alert (2026-12-23 audit,
+// UI-20). Read from the shipped rules.
+{
+  const css = readFileSync("src/features/alerts.js", "utf8");
+  const darkRule = css.match(/@media \(prefers-color-scheme: dark\) \{ (\.alert \{.*)\}/)?.[1] ?? "";
+  const lightRule = css.replace(/@media[^\n]*/g, "");
+  const pick = (text, sel, prop) => text.match(new RegExp(`${sel.replace(".", "\\.")} \\{[^}]*?(?<![-a-z])${prop}:(#[0-9a-fA-F]{6})`))?.[1];
+  for (const [theme, rules, t] of [["light", lightRule, light], ["dark", darkRule, dark]]) {
+    const bg = pick(rules, ".alert", "background");
+    const name = pick(rules, ".alert h3", "color");
+    check(`${theme}: the alert card's colours were found`, !!bg && !!name, `background ${bg}, name ${name}`);
+    if (!bg || !name) continue;
+    for (const [what, hex] of [["name", name], ["text (--ink)", t["--ink"]], ["time (--muted)", t["--muted"]]]) {
+      const r = ratio(hex, bg);
+      check(`${theme}: the alert card's ${what} is AA on ${bg}`, r >= AA_TEXT, `${hex} = ${r.toFixed(2)}:1 (needs ${AA_TEXT})`);
+    }
+  }
+}
+
 // Pollen category names are coloured TEXT on --card, in both themes, and at
 // 1.35rem/800 they are large text (3:1).
 const pollenText = readFileSync("src/features/pollen.js", "utf8");

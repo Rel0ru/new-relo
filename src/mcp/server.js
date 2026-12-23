@@ -196,7 +196,7 @@ export function mcpTools() {
           count: { type: "integer" },
           alerts: {
             type: "array",
-            items: { type: "object", properties: { event: { type: "string" }, headline: { type: "string" }, severity: { type: "string" }, ends: { type: ["string", "null"], description: "When the event is expected to end. Null when NWS gives no end (until further notice, or a product with only an expiry)." }, expires: { type: "string", description: "When the message goes stale, not when the event ends." } } },
+            items: { type: "object", properties: { event: { type: "string" }, headline: { type: "string" }, severity: { type: "string" }, onset: { type: ["string", "null"], description: "When the event is expected to begin. Ahead of now for an alert NWS sent early." }, ends: { type: ["string", "null"], description: "When the event is expected to end. Null when NWS gives no end (until further notice, or a product with only an expiry)." }, expires: { type: "string", description: "When the message goes stale, not when the event ends." } } },
           },
           checkedAt: { type: ["string", "null"], description: "When the alert list was last read from NWS." },
           outlook: {

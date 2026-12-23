@@ -7,7 +7,7 @@
 import { SITE } from "../config.js";
 import { T, canonicalFor, hreflangTags, inEnglish } from "../i18n.js";
 import { esc, fullTime, nl2br, rssDate, timeTag } from "../lib/format.js";
-import { alertUntil, alertsChecked, alertsStamp, alertsUncheckedText } from "../lib/alert-status.js";
+import { alertUntil, alertsChecked, alertsStamp, alertsUncheckedText, mostSerious } from "../lib/alert-status.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, weatherTabs, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -39,7 +39,7 @@ export const ALERT_GUIDE_ES = [
   { en: "Heat Advisory / Excessive Heat Warning", event: "Heat Advisory / Excessive Heat Warning (Advertencia de calor)", what: "Calor y humedad peligrosos, frecuentes en el verano de la costa del Golfo.", do: "Hidrátate, limita el esfuerzo al mediodía, revisa a tus vecinos y nunca dejes a nadie en un auto estacionado." },
 ];
 
-// The compact alert banner, and the severity helpers it needs.
+// The compact alert banner, and the one line it says about an alert.
 //
 // It lives HERE rather than on the hub because two pages render it: the hub
 // and /weather. Naming it hubAlertsBanner in home.js was fine while the hub
@@ -51,20 +51,19 @@ export const ALERT_GUIDE_ES = [
 // summary line and a link. /weather used to render complete alert articles
 // above its own forecast, which pushed the forecast off the first screen
 // exactly when the weather was worth reading about.
-//
-// NWS alert severity, worst-first, for picking the banner's primary alert.
-export const ALERT_SEVERITY_RANK = { Extreme: 4, Severe: 3, Moderate: 2, Minor: 1 };
-export const alertRank = (a) => ALERT_SEVERITY_RANK[a?.severity] ?? 0;
 
-// One short verbatim-NWS line summarizing an alert: the first line of the
-// description when it reads like a title (SWS products lead with one, e.g.
-// "Dangerous Heat Likely Through Holiday Weekend"), else the NWS headline,
-// truncated. Display-only; the full official text lives on /alerts.
+// One short verbatim-NWS line about an alert: the description's title when it
+// has one (a special weather statement may lead with "Dangerous Heat Likely
+// Through Holiday Weekend"), else the NWS headline, which names the alert and
+// says until when. A title is a paragraph of one line. NWS wraps its text at
+// about 66 characters and opens a new warning with the product's code, so taking
+// the first line gave "TORHGX" for a new tornado warning and "The National
+// Weather Service has issued Tornado Watch 732 in" for the watch of 2026-12-22
+// (2026-12-23 audit, UI-18). The full official text lives on /alerts.
 export function alertSummaryLine(a) {
-  const first = String(a?.description || "").split(/\n/).map((s) => s.trim()).find(Boolean) || "";
-  // Only use the first line when it reads like a title — warning products
-  // start with "* WHAT..." / "..." section markup, which is not a summary.
-  const line = first && first.length <= 110 && !/^[.*]/.test(first) ? first : String(a?.headline || "");
+  const first = String(a?.description || "").trim().split(/\n\s*\n/)[0].trim();
+  const title = first && !first.includes("\n") && first.length <= 110 && !/^[.*]/.test(first) && !/^[A-Z0-9]{4,8}$/.test(first);
+  const line = title ? first : String(a?.headline || "");
   return line.length > 110 ? line.slice(0, 109).trimEnd() + "…" : line;
 }
 
@@ -76,8 +75,8 @@ export function alertsBanner(alerts, lang) {
   if (!alerts.length) return "";
   const aUrl = lang === "es" ? "/es/alerts" : "/alerts";
   const byType = new Map();
-  for (const a of alerts) byType.set(a.event, (byType.get(a.event) || 0) + 1);
-  const primary = alerts.reduce((x, y) => (alertRank(y) > alertRank(x) ? y : x));
+  for (const a of [...alerts].sort(mostSerious)) byType.set(a.event, (byType.get(a.event) || 0) + 1);
+  const primary = [...alerts].sort(mostSerious)[0];
   const n = alerts.length;
   const sameType = byType.size === 1;
   // English pluralizer good for NWS event nouns (Statement/Warning/Watch/Advisory).
@@ -118,7 +117,9 @@ export const ALERT_BANNER_CSS = `
 export function alertsHtml(data, lang, burnban, severe) {
   const alerts = data.alerts ?? [];
   // The page's dominant message is the current status: a big reassuring green
-  // panel when all-clear, or the active alerts when there are any. Alert event
+  // panel when all-clear, or the active alerts when there are any. An alert says
+  // until when and what to do before NWS's own text, which on a phone filled two
+  // screens above them until the 2026-12-23 audit. Alert event
   // names + body text stay in NWS's official English (no translation of
   // life-safety wording); only the surrounding labels are localized.
   const status = alerts.length
@@ -126,16 +127,16 @@ export function alertsHtml(data, lang, burnban, severe) {
     <div class="status status-alert">
       <span class="status-icon" aria-hidden="true">&#9888;</span>
       <div><h2 class="status-title">${T(lang, `${alerts.length} active weather ${alerts.length === 1 ? "alert" : "alerts"}`, `${alerts.length} ${alerts.length === 1 ? "alerta meteorológica activa" : "alertas meteorológicas activas"}`)}</h2>
-      <p class="status-sub">${T(lang, "for Crosby. The full text of each is below.", "para Crosby. El texto completo de cada una está abajo.")}</p></div>
+      <p class="status-sub">${alerts.length === 1 ? T(lang, "for Crosby. The full text is below.", "para Crosby. El texto completo está abajo.") : T(lang, "for Crosby, the most serious first. The full text of each is below.", "para Crosby, primero la más grave. El texto completo de cada una está abajo.")}</p></div>
     </div>${alerts
       .map(
         (a) => `
     <article class="alert">
       <h3><span aria-hidden="true">&#9888;</span> ${inEnglish(lang, esc(a.event))}</h3>
       ${a.headline ? `<p class="headline">${inEnglish(lang, esc(a.headline))}</p>` : ""}
-      ${a.description ? `<p>${inEnglish(lang, nl2br(a.description))}</p>` : ""}
-      ${a.instruction ? `<p class="instruction"><strong>${T(lang, "What to do:", "Qué hacer:")}</strong> ${inEnglish(lang, nl2br(a.instruction))}</p>` : ""}
       ${alertUntil(a, lang) ? `<p class="meta">${T(lang, "In effect", "Vigente")} ${alertUntil(a, lang, (iso) => timeTag(iso, `${fullTime(iso, lang)} CT`))}</p>` : ""}
+      ${a.instruction ? `<p class="instruction"><strong>${T(lang, "What to do:", "Qué hacer:")}</strong> ${inEnglish(lang, nl2br(a.instruction))}</p>` : ""}
+      ${a.description ? `<p>${inEnglish(lang, nl2br(a.description))}</p>` : ""}
     </article>`
       )
       .join("")}</section>`
@@ -147,7 +148,7 @@ export function alertsHtml(data, lang, burnban, severe) {
     : `<div class="status status-ok" role="status">
     <span class="status-icon" aria-hidden="true">&#10004;</span>
     <div><p class="status-title">${T(lang, "No alerts for Crosby", "Sin alertas para Crosby")}</p>
-    <p class="status-sub">${T(lang, "The National Weather Service has nothing in effect here. This page checks again every 15 minutes.", "El Servicio Meteorológico Nacional no tiene nada vigente aquí. Esta página vuelve a revisar cada 15 minutos.")}</p></div>
+    <p class="status-sub">${T(lang, "The National Weather Service has nothing in effect here. This site reads its list every minute, and this page reloads itself every 5 minutes while it is open.", "El Servicio Meteorológico Nacional no tiene nada vigente aquí. Este sitio lee su lista cada minuto, y esta página se recarga sola cada 5 minutos mientras está abierta.")}</p></div>
   </div>`;
 
   // The guide is reference material, clearly framed as "what these mean" so the
@@ -181,7 +182,7 @@ ${JSONLD_SITE}
   /* Big, calm status panel — the first thing you see. */
   .status { display:flex; align-items:center; gap:1rem; border-radius:16px; padding:1.4rem 1.5rem; margin-top:0.8rem; }
   .status-icon { font-size:2.6rem; line-height:1; flex:none; }
-  .status-title { margin:0; font-size:1.7rem; font-weight:800; line-height:1.1; }
+  .status-title { margin:0; font-size:clamp(1.25rem, 6.2vw, 1.7rem); font-weight:800; line-height:1.1; }
   .status-sub { margin:0.35rem 0 0; font-size:1rem; }
   .status-ok { background:linear-gradient(135deg,#15693a,#1e8649); color:#fff; }
   .status-alert { background:linear-gradient(135deg,#a3271b,#d44230); color:#fff; }
@@ -189,13 +190,13 @@ ${JSONLD_SITE}
   .status-unknown a { color:#fff; }
 
   /* Active-alert detail cards (only shown when alerts exist). */
-  .alerts { display:grid; gap:0.6rem; margin-top:0.5rem; }
-  .alert { background:#fff4f3; border-left:5px solid #c0392b; border-radius:10px; padding:0.8rem 1rem; }
+  .alerts { display:grid; grid-template-columns:minmax(0,1fr); gap:0.6rem; margin-top:0.5rem; }
+  .alert { background:#fff4f3; border-left:5px solid #c0392b; border-radius:10px; padding:0.8rem 1rem; overflow-wrap:break-word; }
   .alert h3 { margin:0 0 0.3rem; color:#a3271b; }
   .alert .headline { font-weight:700; }
   .alert .instruction { background:rgba(255,255,255,0.65); border-radius:6px; padding:0.5rem 0.7rem; }
-  .alert .meta { font-size:0.8rem; color:var(--muted); }
-  @media (prefers-color-scheme: dark) { .alert { background:#2a1715; } .alert .instruction { background:rgba(0,0,0,0.25); } }
+  .alert .meta { font-size:0.85rem; color:var(--muted); }
+  @media (prefers-color-scheme: dark) { .alert { background:#2a1715; } .alert h3 { color:#ff9b8c; } .alert .instruction { background:rgba(0,0,0,0.25); } }
 
   /* Reference section — deliberately calm/muted so it reads as a glossary,
      not as active warnings. */
@@ -237,7 +238,7 @@ ${topbar("/alerts", lang)}
   <section class="push-optin" id="push-optin" hidden aria-label="${T(lang, "Severe weather alerts on this device", "Alertas de clima severo en este dispositivo")}"
     data-sub="${T(lang, "Turn on severe alerts", "Activar alertas severas")}"
     data-unsub="${T(lang, "Turn off alerts on this device", "Desactivar alertas en este dispositivo")}"
-    data-off="${T(lang, "Get a push notification on this device when a tornado, flash flood, or hurricane warning is issued for Crosby. There is no account to create, and you can turn it off whenever you like. Turning it on sends one notification to confirm it works.", "Recibe una notificación en este dispositivo cuando se emita un aviso de tornado, inundación repentina o huracán para Crosby. Sin cuenta, y puedes desactivarla cuando quieras. Al activarla llega una notificación que confirma que funciona. El texto detallado de la alerta permanece en el inglés oficial del NWS.")}"
+    data-off="${T(lang, "Get a push notification on this device when a tornado, flash flood, or hurricane warning is issued for Crosby. This site looks for new warnings once a minute, so it can come a minute or two after the warning. Keep Wireless Emergency Alerts turned on in your phone's settings as well: they are faster and do not depend on this site. There is no account to create, and you can turn it off whenever you like. Turning it on sends one notification to confirm it works.", "Recibe una notificación en este dispositivo cuando se emita un aviso de tornado, inundación repentina o huracán para Crosby. Este sitio busca avisos nuevos una vez por minuto, así que puede llegar uno o dos minutos después del aviso. Deja activadas también las Alertas Inalámbricas de Emergencia en los ajustes de tu teléfono: son más rápidas y no dependen de este sitio. Sin cuenta, y puedes desactivarla cuando quieras. Al activarla llega una notificación que confirma que funciona. El texto detallado de la alerta permanece en el inglés oficial del NWS.")}"
     data-on="${T(lang, "Alerts are on for this device. It will be notified of tornado, flash flood and hurricane warnings for Crosby.", "Las alertas están activadas en este dispositivo. Se te notificará de avisos de tornado, inundación repentina y huracán para Crosby.")}"
     data-blocked="${T(lang, "Your browser is blocking notifications from this site. Allow them in its settings to get alerts.", "Las notificaciones están bloqueadas en la configuración de tu navegador. Actívalas para este sitio para recibir alertas.")}"
     data-error="${T(lang, "That did not go through. Try again in a moment.", "No se pudieron actualizar las alertas ahora. Inténtalo de nuevo.")}"
@@ -270,9 +271,9 @@ export function alertsMarkdown(data, lang, burnban, severe) {
     for (const a of alerts) {
       out.push(`### ${a.event}`);
       if (a.headline) out.push(`**${a.headline}**`, "");
-      if (a.description) out.push(String(a.description).replace(/\s*\n\s*/g, " "), "");
-      if (a.instruction) out.push(`${T(lang, "What to do:", "Qué hacer:")} ${String(a.instruction).replace(/\s*\n\s*/g, " ")}`, "");
       if (alertUntil(a, lang)) out.push(`_${T(lang, "In effect", "Vigente")} ${alertUntil(a, lang)}_`, "");
+      if (a.instruction) out.push(`${T(lang, "What to do:", "Qué hacer:")} ${String(a.instruction).replace(/\s*\n\s*/g, " ")}`, "");
+      if (a.description) out.push(String(a.description).replace(/\s*\n\s*/g, " "), "");
     }
   } else {
     out.push(alertsChecked(data) ? T(lang, "None right now.", "Ninguna en este momento.") : alertsUncheckedText(data, lang), "");
@@ -309,7 +310,7 @@ export function alertsRss(data) {
   <link>${SITE}/alerts</link>
   <description>Active National Weather Service alerts for Crosby, Texas. The feed is empty until the NWS issues an alert. Not a substitute for official warning channels.</description>
   <language>en-us</language>
-  <ttl>15</ttl>
+  <ttl>5</ttl>
   <lastBuildDate>${rssDate(alertsStamp(data))}</lastBuildDate>${items}
 </channel>
 </rss>

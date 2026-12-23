@@ -93,4 +93,10 @@ export const BASE_CSS = `
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   [role="region"][tabindex]:focus-visible, pre[tabindex]:focus-visible { outline:2px solid var(--link); outline-offset:2px; }
   main a.link-btn:hover, main a.link-btn:focus-visible { border-color:var(--link); text-decoration:underline; }
+  /* A page shown without a connection: the service worker's saved copy, or an
+     open page whose reload got no answer (RELOAD_SCRIPT). The note says when it
+     is from, and every "nothing in effect" on it is hidden, because that was
+     true only then (2026-12-23 audit, LIVE-11). */
+  .page-old { margin:0 0 0.9rem; padding:0.75rem 0.95rem; background:var(--card); border:1px solid var(--line); border-left:5px solid #c0392b; border-radius:10px; font-weight:600; }
+  .is-old .status-ok, .is-old .all-clear, .is-old .hub-water.w-normal, .is-old .hub-water.w-normal + .hub-water-detail { display:none; }
 `;

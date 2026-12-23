@@ -1,7 +1,7 @@
 ---
 name: kv
-description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the fourteen content keys, `weather` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` + `sports` + `purpleair` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /sports, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
-argument-hint: "[list | get <key> | put <key> <json> | delete <key>]  (key = weather | calendar | sports | water | fishing | tropics | pollen | traffic | burnban | news | mcp_metrics)"
+description: Inspect and (carefully) edit the production WEATHER KV namespace — the cache behind crosbynews.com. Always uses `--remote` so it reads real production state, not local miniflare. Knows the fifteen content keys, `weather` + `alerts` + `calendar` + `water` + `fishing` + `tides` + `tropics` + `severe` + `climate` + `pollen` + `traffic` + `burnban` + `sports` + `purpleair` (cron-owned) and `news` (routine-owned), plus `cron_status`, the Web Push state, `news_blocklist`, the MCP usage counters (`mcp_metrics` + `mcpm:*`), and the cron's bookkeeping for river flood products (`river_products`), and the orphaned `indexnow_state`. The long-term record is in D1, not KV. Use to check cache freshness or debug /news, /calendar, /sports, /water, /fishing, /tropics, /pollen, /traffic, /burn-ban, and the weather pages.
+argument-hint: "[list | get <key> | put <key> <json> | delete <key>]  (key = weather | alerts | calendar | sports | water | fishing | tropics | pollen | traffic | burnban | news | mcp_metrics)"
 allowed-tools: Bash(npx wrangler kv key list *), Bash(npx wrangler kv key get *)
 ---
 
@@ -31,7 +31,7 @@ genuinely cold local cache, delete the state:
 rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
 ```
 
-## The fourteen content keys (different owners, different risk)
+## The fifteen content keys (different owners, different risk)
 - **`weather`** — NWS forecast + active alerts, shape
   `{ updated, place, periods, hourly, alertsUpdated, alerts, uv, aqi }`.
   `updated` is the forecast's stamp and `alertsUpdated` the alerts': they are
@@ -43,6 +43,11 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   (`*/15 * * * *`) and warmed by `loadWeather()` on a cold cache. Inspecting is
   safe; a bad or deleted value self-heals within 15 min (or on the next
   request). Low risk.
+- **`alerts`** — the NWS alert list as the once-a-minute check read it, shape
+  `{ updated, alerts }`, written by the `* * * * *` cron (`alertTick()`). The site
+  shows it or `weather.alerts`, whichever was read last. A bad or deleted value
+  comes back within a minute; until then an empty list reads as an all-clear. The
+  full tick reports a list over ten minutes old as a stopped check.
 - **`openuv`** — the OpenUV.io fallback's cache and throttle, shape
   `{ lastAttemptAt, fetchedAt, hourly, left, lastStatus, blockedUntil? }`;
   `hourly` rows keep OpenUV's clear-sky `raw` value (the cloud adjustment is
@@ -165,13 +170,13 @@ rm -rf .wrangler/state          # next `wrangler dev` starts truly empty
   next routine run (up to ~a day).** Treat writes/deletes here as destructive.
 
 Also present (Web Push, don't hand-edit): `push_notified` (cron dedupe list of
-already-pushed warnings, by VTEC event such as `HGX.TO.W.42`, not alert id — first created when a severe warning actually pushes,
+already-pushed warnings, by VTEC event such as `HGX.TO.W.42`, not alert id; D1's `push_sent` table is what stops a double push — first created when a severe warning actually pushes,
 so it's absent until then; that's the normal quiet state, not a bug) and one
 entry per subscriber under the `push:` prefix (anonymous push subscriptions,
 stored only after the push service accepts a wake-up, capped at 800; the
 count is `push` in `cron_status` and on `/api/health`).
 Deleting a `push:` entry just unsubscribes that device; deleting
-`push_notified` re-notifies every active severe warning next tick. `list`
+`push_notified` notifies nobody again while D1 holds the claim. `list`
 shows these alongside the content keys.
 
 Also present (health, cron-owned): **`cron_status`** — `{at, feeds:{<name>:

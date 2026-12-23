@@ -8,7 +8,7 @@ channel: a feed reader gets storm alerts without the site knowing who they are.
 | **Builder** | `alertsRss(data)` (`src/features/alerts.js`) |
 | **Loader** | `loadWeather(env)` → `weather` KV |
 | **Content-type** | `application/rss+xml; charset=utf-8` |
-| **Cache** | `public, max-age=300` |
+| **Cache** | `public, max-age=60` |
 | **Conditional GET** | `revalidated()` (`src/router.js`): weak ETag, a SHA-1 digest of the body; no `Last-Modified`. Until 2026-12-01 the ETag was `W/"<data.updated>"`, so a template change revalidated as 304 until the next data write (audit API-4) |
 | **Language** | English-only, like the API. No `/es` variant. |
 
@@ -16,7 +16,7 @@ channel: a feed reader gets storm alerts without the site knowing who they are.
 
 - The channel carries `<atom:link href="https://crosbynews.com/alerts.xml" rel="self" type="application/rss+xml"/>` (namespace `xmlns:atom` on `<rss>`), the RSS Advisory Board's best practice; feed validators warn without it
 - `guid` = the NWS alert URN, so a reader dedupes on the alert's own identity
-- `ttl` 15, matching the cron cadence
+- `ttl` 5 (minutes): the alert list is read every minute
 - **An empty channel is the normal all-clear state**, not an error. The feed
   always renders; it just has no items.
 

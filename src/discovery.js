@@ -2,7 +2,7 @@
 //
 // The agent-skills index publishes a SHA-256 of CROSBY_WEATHER_SKILL computed
 // at request time from the same constant the SKILL.md route serves, so the two
-// cannot disagree. contentSecurityPolicy() uses the same trick for the three
+// cannot disagree. contentSecurityPolicy() uses the same trick for the four
 // inline page scripts.
 //
 // The page and endpoint lists in llmsTxt() and sitemapXml() come from
@@ -12,7 +12,7 @@
 import { SITE } from "./config.js";
 import { esPath } from "./i18n.js";
 import { PAGES, ENDPOINTS } from "./registry.js";
-import { HOME_SCRIPT, NEWS_ADMIN_SCRIPT, PUSH_CLIENT_SCRIPT } from "./assets/client-scripts.js";
+import { HOME_SCRIPT, NEWS_ADMIN_SCRIPT, PUSH_CLIENT_SCRIPT, RELOAD_SCRIPT } from "./assets/client-scripts.js";
 // /llms.txt — concise site summary for LLMs (llmstxt.org spec).
 export function llmsTxt() {
   return `# crosbynews.com
@@ -263,6 +263,7 @@ export async function contentSecurityPolicy() {
     const scriptHash = await sha256Base64(HOME_SCRIPT);
     const pushHash = await sha256Base64(PUSH_CLIENT_SCRIPT);
     const newsAdminHash = await sha256Base64(NEWS_ADMIN_SCRIPT);
+    const reloadHash = await sha256Base64(RELOAD_SCRIPT);
     CSP_CACHE = [
       "default-src 'self'",
       "base-uri 'self'",
@@ -270,7 +271,7 @@ export async function contentSecurityPolicy() {
       "frame-ancestors 'self'",
       "img-src 'self' data:",
       "style-src 'self' 'unsafe-inline'",
-      `script-src 'self' 'unsafe-inline' 'sha256-${scriptHash}' 'sha256-${pushHash}' 'sha256-${newsAdminHash}'`,
+      `script-src 'self' 'unsafe-inline' 'sha256-${scriptHash}' 'sha256-${pushHash}' 'sha256-${newsAdminHash}' 'sha256-${reloadHash}'`,
       "connect-src 'self'",
       "form-action 'self'",
     ].join("; ");

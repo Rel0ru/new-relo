@@ -16,9 +16,15 @@ paths:
 
 ## KV holds now
 
-- The 15-minute cron writes one key per feed. `load*()` cold-warms a missing
-  or stale-shaped entry. A fetcher throws rather than store a partial
-  snapshot, so an outage keeps the last good data. Every upstream `fetch()`
+- Two crons (`src/cron.js`). Every minute, `alertTick()` reads the NWS alert list,
+  stores it in `alerts` and sends the push. Every 15 minutes, the full tick writes
+  one key per feed. `loadWeather()` shows whichever alert list was read last.
+- KV can serve a location the previous value for a minute after a write, so the
+  push claims each warning in D1 (`push_sent`) and a phone it wakes reads NWS
+  itself (`?now=1`).
+- `load*()` cold-warms a missing or stale-shaped entry. A fetcher throws rather
+  than store a partial snapshot, so an outage keeps the last good data. Every
+  upstream `fetch()`
   passes `signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)` (10 s,
   `src/config.js`), so a hung upstream throws too;
   `scripts/check-fetch-timeouts.mjs` counts the calls.
@@ -91,3 +97,9 @@ paths:
 
 Tests run the real Worker against `scripts/fixtures/kv/` and a real SQLite D1
 with the migrations applied (`scripts/lib/harness.mjs`, `d1-stub.mjs`).
+
+`scripts/fixtures/nws/alerts.json` holds eleven messages as NWS sent them. Real
+ones differ from tidy ones: the text is wrapped at 66 characters, a new warning
+opens with a product code, a replaced alert stays on NWS's list, tests come on the
+same feed, and a tornado watch is rated as severe as a tornado warning
+(`mostSerious()`, `src/lib/alert-status.js`).

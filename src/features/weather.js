@@ -7,14 +7,14 @@
 // features/air.js. The three non-NWS calls are failure-tolerant: each degrades
 // to null rather than blocking the NWS refresh.
 
-import { LAT, LON, KV_KEY, NWS_HEADERS, SITE, UPSTREAM_TIMEOUT_MS } from "../config.js";
+import { LAT, LON, KV_KEY, NWS_HEADERS, SITE, UPSTREAM_TIMEOUT_MS, ALERTS_NOW_TIMEOUT_MS } from "../config.js";
 import { T, esPath, canonicalFor, hreflangTags, translateConditions, translatePeriodName,
          translateWind, translateDir, ES_NWS_NOTE, inEnglish } from "../i18n.js";
 import { esc, iconUrl, fullTime, clockTime, clockStamp, hourLabel } from "../lib/format.js";
 import { pop, feelsLikeRawF, feelsLikeF, currentHourly, nextHours, sunTimesForCtDate, periodPop } from "../lib/derived.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { alertsBanner, ALERT_BANNER_CSS } from "./alerts.js";
-import { alertInEffect, alertUntil, alertsChecked, alertsUncheckedText, alertsStamp } from "../lib/alert-status.js";
+import { actualAlerts, alertInEffect, alertUntil, alertsChecked, alertsUncheckedText, alertsStamp, mostSerious } from "../lib/alert-status.js";
 import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, weatherTabs, linkRow, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -42,6 +42,34 @@ const nwsJson = (url) =>
   });
 const settle = (p) => p.then((value) => ({ value }), (error) => ({ error }));
 
+// NWS's list of alerts for Crosby's point. An answer with no list is a failure,
+// never an all-clear.
+const ALERTS_URL = `https://api.weather.gov/alerts/active?point=${LAT},${LON}`;
+const alertList = ({ features }) => {
+  if (!Array.isArray(features)) throw new Error("NWS alerts answered without a list");
+  return actualAlerts(features);
+};
+export const fetchAlerts = async () => alertList(await nwsJson(ALERTS_URL));
+
+// The list as NWS has it this minute, read while the caller waits: for a phone a
+// warning has just woken, and for the page its notification opens. The stored
+// list cannot serve them. KV may hand a location its previous copy for up to a
+// minute after a write, and on 2026-12-23 one did for 22 seconds, so the phone
+// could be told that no warning was in effect (audit, LIVE-12). Cached at the
+// edge for 15 seconds, so many phones woken at once cost NWS one request.
+export async function fetchAlertsNow() {
+  const res = await fetch(ALERTS_URL, { signal: AbortSignal.timeout(ALERTS_NOW_TIMEOUT_MS), headers: NWS_HEADERS, cf: { cacheTtl: 15, cacheEverything: true } });
+  if (!res.ok) throw new Error(`NWS alerts request failed: ${res.status} ${res.statusText}`);
+  return alertList(await res.json());
+}
+
+// The alert list the once-a-minute check stores between the quarter-hour ticks
+// (alertTick(), src/cron.js). Its own key, so a minute's check never rewrites the
+// forecast stored beside the tick's list. loadWeather() uses whichever list was
+// read last.
+export const ALERTS_KV_KEY = "alerts";
+export const storeAlerts = (env, alerts) => env.WEATHER.put(ALERTS_KV_KEY, JSON.stringify({ updated: new Date().toISOString(), alerts }));
+
 // Pull the daily + hourly forecast and active alerts for Crosby, TX.
 // `cron`: only the cron may spend OpenUV.io's daily quota (fetchUv).
 //
@@ -67,17 +95,12 @@ export async function fetchWeatherParts(env, { cron = false, prev = null } = {})
       hourly: (hourly.properties.periods ?? []).slice(0, 48),
     };
   };
-  const alertsJob = async () => {
-    const { features } = await nwsJson(`https://api.weather.gov/alerts/active?point=${LAT},${LON}`);
-    if (!Array.isArray(features)) throw new Error("NWS alerts answered without a list");
-    return features.map((f) => f.properties);
-  };
   // The EPA UV forecast and the air-quality index (AirNow measured, Open-Meteo
   // modeled fallback) are independent of both and failure-tolerant (null on
   // error), so a third-party hiccup can never block the NWS refresh.
   let [fc, al, uv, aqi, nearbyOzone, aqiForecast] = await Promise.all([
     settle(forecastJob()),
-    settle(alertsJob()),
+    settle(fetchAlerts()),
     fetchUv({ env, allowOpenUvFetch: cron }).catch((e) => {
       console.error("EPA UV fetch failed:", e && e.message);
       return null;
@@ -508,11 +531,24 @@ export function renderMarkdown(data, lang, burnban, pollen, climate = null) {
 }
 
 // Shared loader: cached weather, refreshing on a missing or stale-shaped entry.
-export async function loadWeather(env) {
+// `now`: read the alerts from NWS while the caller waits (fetchAlertsNow()).
+// Both keys are read with KV's shortest cache time, 30 seconds instead of 60, so
+// a new warning reaches the pages sooner.
+export async function loadWeather(env, { now = false } = {}) {
   let cache = "hit";
   let data = null;
+  let latest = null;
+  const stored = () => env.WEATHER.get(ALERTS_KV_KEY, { type: "json", cacheTtl: 30 }).catch(() => null);
+  const live = async () => {
+    try {
+      return { alerts: await fetchAlertsNow(), updated: new Date().toISOString() };
+    } catch (e) {
+      console.error("live alerts failed, using the stored list:", e && e.message);
+      return stored();
+    }
+  };
   try {
-    data = await env.WEATHER.get(KV_KEY, "json");
+    [data, latest] = await Promise.all([env.WEATHER.get(KV_KEY, { type: "json", cacheTtl: 30 }), now ? live() : stored()]);
   } catch (e) {
     // Corrupt / non-JSON value in KV: treat as a miss and refetch below, the
     // same self-heal path as a stale-shaped entry. Writers always
@@ -529,8 +565,12 @@ export async function loadWeather(env) {
       cache = "miss-warmfail";
     }
   }
-  // An alert whose event has ended is not active, however old the stored list is.
-  return { data: { ...data, alerts: (data.alerts ?? []).filter((a) => alertInEffect(a)) }, cache };
+  if (Array.isArray(latest?.alerts) && Date.parse(latest.updated) > (Date.parse(alertsStamp(data) ?? "") || 0)) {
+    data = { ...data, alerts: latest.alerts, alertsUpdated: latest.updated };
+  }
+  // An alert that has ended or been called off is not active, however old the
+  // stored list is. The most serious comes first, on every page and in the API.
+  return { data: { ...data, alerts: (data.alerts ?? []).filter((a) => alertInEffect(a)).sort(mostSerious) }, cache };
 }
 
 // JSON shape served at /api/weather. `feelsLike` (heat index / wind chill)

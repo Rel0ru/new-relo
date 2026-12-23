@@ -5,7 +5,8 @@
 import { alertsChecked } from "./lib/alert-status.js";
 import { T, esPath } from "./i18n.js";
 import { esc, fullTime, dateStamp } from "./lib/format.js";
-import { PAGES, SECTIONS } from "./registry.js";
+import { PAGES, SECTIONS, pageFor } from "./registry.js";
+import { RELOAD_SCRIPT } from "./assets/client-scripts.js";
 
 // Site header with cross-page nav. `current` is the active EN path key for
 // aria-current; `lang` selects English vs Spanish labels and the /es hrefs, and
@@ -97,17 +98,22 @@ export function footer({ page, lang = "en", source, data }) {
   const mdHref = (es ? esPath(page) : page) + "?format=md";
 
   const weatherLine = WEATHER_PAGES.has(page) && data
-    ? `${!(data.alerts ?? []).length && alertsChecked(data) ? T(lang, "No active weather alerts. ", "Sin alertas meteorológicas activas. ") : ""}${source}<br>
-  ${T(lang, "Updated", "Actualizado")} ${dateStamp(data.updated, lang)}. ${T(lang, "Refreshed every 15 minutes.", "Se actualiza cada 15 minutos.")}`
+    ? `${!(data.alerts ?? []).length && alertsChecked(data) ? `<span class="all-clear">${T(lang, "No active weather alerts.", "Sin alertas meteorológicas activas.")}</span> ` : ""}${source}<br>
+  ${T(lang, "Updated", "Actualizado")} ${dateStamp(data.updated, lang)}. ${page === "/alerts" ? T(lang, "Read every minute.", "Se lee cada minuto.") : T(lang, "Refreshed every 15 minutes.", "Se actualiza cada 15 minutos.")}`
     : source;
 
   const links = `<div class="footer-links">${PAGES.filter((p) => p.footer).map((p) => lk(p.path, T(lang, p.footer.en, p.footer.es))).join(" ")} <a href="${mdHref}">${T(lang, "This page as Markdown", "Esta página en Markdown")}</a></div>`;
 
   const disclaimer = `<div class="footer-disclaimer">${T(lang, "crosbynews.com is run independently. It is not part of the National Weather Service, NOAA or any government agency.", "crosbynews.com es un sitio independiente. No forma parte del Servicio Meteorológico Nacional, la NOAA ni ninguna agencia de gobierno.")}</div>`;
 
+  // A page with live numbers keeps itself current while it is open.
+  const minutes = pageFor(page)?.reload;
+  const late = T(lang, "This page could not be refreshed. It is from {time}, and anything issued since is not here.", "Esta página no se pudo actualizar. Es del {time}, y no muestra nada de lo emitido desde entonces.");
+  const reload = minutes ? `\n<script data-minutes="${minutes}" data-late="${esc(late)}">${RELOAD_SCRIPT}</script>` : "";
+
   return `<footer>
   ${weatherLine}
   ${links}
   ${disclaimer}
-</footer>`;
+</footer>${reload}`;
 }
