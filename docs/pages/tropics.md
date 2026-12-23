@@ -59,8 +59,8 @@ advisory rounding.
 
 **Movement** is a compass point and a speed ("NW at 12 mph"); NHC's reference gives
 `movementSpeed` in mph. For a storm its advisory calls STATIONARY, NHC sends `null`
-for both (8 of 8 in its 2024–2026 archive), and a speed of 0 for one drifting at
-2 mph, so either reads "Barely moving" and `/api/tropics` gives `movementMph: 0`
+for both (8 of 8 sampled from 2025 and 2026) or 0 for both (3 of 3 from 2024), and a
+speed of 0 for one drifting at 2 mph (2 of 2), so either reads "Barely moving" and `/api/tropics` gives `movementMph: 0`
 with no direction. Until the 2026-12-23 audit (DATA-14) `null` became 0 degrees and
 the page said "Moving N". A missing pressure or wind is left out, never 0.
 

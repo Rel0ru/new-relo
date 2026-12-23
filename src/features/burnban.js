@@ -666,7 +666,7 @@ export function burnbanHtml(data, lang, weather) {
   // on a page people read mid-decision, when "is this still true right now"
   // is the first question. Same bold/--ink treatment as .since so the two
   // read as one voice.
-  const checkedLine = data.updated ? `<p class="checked">${T(lang, "Checked", "Verificado")} ${dateStamp(data.updated, lang)}.</p>` : "";
+  const checkedLine = data.updated && !unread ? `<p class="checked">${T(lang, "Checked", "Verificado")} ${dateStamp(data.updated, lang)}.</p>` : "";
 
   // Sits directly under the status panel: "how long has this been true" is a
   // trust signal in a way "we checked at 12:25 AM" is not.

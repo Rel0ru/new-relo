@@ -103,10 +103,10 @@ export function degToCompass(deg) {
 }
 
 // How a storm is moving: "NW at 12 mph", "Barely moving", or "" when NHC did not
-// say. NHC's file gives the speed in mph and sends null for a storm its advisory
-// calls stationary, and 0 for one drifting at 2 mph (14 storms in its 2024-2026
-// archive, each compared with its advisory). This page printed those as "Moving N",
-// the compass point of 0 degrees (2026-12-23 audit, DATA-14).
+// say. NHC's file gives the speed in mph. For a storm its advisory calls stationary
+// it sends null or 0, and 0 for one drifting at 2 mph (13 of 806 entries sampled
+// from its 2024-2026 archive, each compared with its advisory). This page printed
+// those as "Moving N", the compass point of 0 degrees (2026-12-23 audit, DATA-14).
 export function stormMovement(s, lang) {
   if (s.movementMph === 0) return T(lang, "Barely moving", "Casi no se mueve");
   const dir = translateDir(degToCompass(s.movementDeg), lang);
