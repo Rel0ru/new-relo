@@ -130,6 +130,16 @@ await h.env.WEATHER.put("tropics", JSON.stringify({ ...(await h.env.WEATHER.get(
     check(`${path} Markdown too`, md.includes(words) && md.includes("](https://www.nhc.noaa.gov/nationalsurge/)"), words);
     check(`${path} never says surge cannot reach Crosby`, !/surge does not reach (this far|it\b)|not surge|marejada( ciclónica)? no llega(\.| hasta)|35 (miles|millas)/i.test(body + md));
   }
+  // Which roads near Crosby are official evacuation routes, from TxDOT's and H-GAC's
+  // maps and data read 2026-12-23: I-10 and SH 146, and not US-90 west of Liberty.
+  for (const [path, words, href] of [
+    ["/emergency", "The official evacuation routes nearest Crosby are I-10 and Highway 146, which runs north through Dayton. US-90 through Crosby is not one.", 'href="https://www.txdot.gov/safety/severe-weather/hurricane-preparation.html"'],
+    ["/es/emergency", "Las rutas oficiales de evacuación más cercanas a Crosby son la I-10 y la carretera 146, que va al norte por Dayton. La US-90 a su paso por Crosby no lo es.", 'href="https://www.txdot.gov/es/safety/severe-weather/hurricane-preparation.html"'],
+  ]) {
+    const { body } = await text(path, { headers: { accept: "text/html" } });
+    check(`${path} names the official evacuation routes and links TxDOT's map`, body.includes(words) && body.includes(href), words);
+    check(`${path} Markdown too`, (await text(`${path}?format=md`)).body.includes(words));
+  }
   const t = (await mcpCallTool("get_tropical_outlook", {}, h.env))?.content?.[0]?.text ?? "";
   check("get_tropical_outlook says it too", t.includes("Storm surge does not reach the town but can come up the San Jacinto River on its west side: https://www.nhc.noaa.gov/nationalsurge/"), t);
 }
