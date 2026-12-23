@@ -43,7 +43,7 @@ renderers, in both languages, link every registered page and endpoint.
 - Canonical `https://crosbynews.com/sitemap` · Spanish `/es/sitemap`
 - `hreflangTags("/sitemap")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: monthly`, `priority: 0.3`, no `lastmod`
+- `sitemap.xml`: yes — no `<lastmod>`, because no feed dates the page
 
 ## Meta
 

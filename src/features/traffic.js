@@ -13,6 +13,7 @@
 import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, inEnglish, canonicalFor, hreflangTags } from "../i18n.js";
 import { esc, fullTime, dateStamp } from "../lib/format.js";
+import { notReadText, readRecently } from "../lib/freshness.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -258,8 +259,13 @@ export function apiTraffic(data) {
   };
 }
 
+// Incidents clear within hours, so a list read more than an hour ago is neither
+// "2 incidents" nor "none": the page says when it last read one, and links to
+// TranStar's own map (2026-12-23 audit, LIVE-15).
+export const currentIncidents = (data) => (data?.incidents && readRecently("traffic", data) ? data.incidents : null);
+
 export function trafficHtml(data, lang) {
-  const incidents = data.incidents;
+  const incidents = currentIncidents(data);
   const closures = data.closures;
   const title = T(lang, "Crosby, TX Traffic and Lane Closures", "Tráfico y cierres de carriles en Crosby, TX");
   const desc = T(
@@ -269,7 +275,9 @@ export function trafficHtml(data, lang) {
   );
 
   const status =
-    incidents === null
+    incidents === null && data.incidents
+      ? `<div class="status status-unknown" role="status"><div><p class="status-title">${esc(notReadText("traffic", data, lang))}</p><p class="status-sub">${T(lang, `This site could not reach Houston TranStar. See <a href="${esc(TRANSTAR_MAP_URL)}">its live map</a> for the roads right now.`, `Este sitio no pudo conectarse con Houston TranStar. Consulta <a href="${esc(TRANSTAR_MAP_URL)}">su mapa en vivo</a> para ver los caminos ahora.`)}</p></div></div>`
+      : incidents === null
       ? `<p class="none">${T(lang, "Incident data is not available right now. TranStar's own map is linked below.", "Los datos de incidentes no están disponibles en este momento. El mapa de TranStar está enlazado más abajo.")}</p>`
       : incidents.length
         ? `<div class="status status-inc" role="status"><span class="status-icon" aria-hidden="true">&#9888;</span><div><h2 class="status-title">${
@@ -328,6 +336,7 @@ ${JSONLD_SITE}
   .status-title { margin:0; font-size:1.5rem; font-weight:800; line-height:1.1; }
   .status-sub { margin:0.35rem 0 0; font-size:0.98rem; }
   .status-ok { background:linear-gradient(135deg,#15693a,#1e8649); }
+  .status-unknown { background:#5b6470; } .status-unknown a { color:#fff; }
   .status-inc { background:linear-gradient(135deg,#8a6400,#956f00); }
   .incs { display:grid; gap:0.7rem; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); margin-top:1rem; }
   .inc { background:var(--card); border-radius:12px; padding:0.85rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); border-left:5px solid #e0a800; }
@@ -395,7 +404,7 @@ ${footer({ page: "/traffic", lang, source: T(lang, `Road and traffic data from <
 }
 
 export function trafficMarkdown(data, lang) {
-  const incidents = data.incidents;
+  const incidents = currentIncidents(data);
   const closures = data.closures;
   const out = [
     `# ${T(lang, "Crosby, TX Traffic and Lane Closures", "Tráfico y cierres de carriles en Crosby, TX")}`,
@@ -405,7 +414,9 @@ export function trafficMarkdown(data, lang) {
     `## ${T(lang, "Incidents", "Incidentes")}`,
     "",
   ];
-  if (incidents === null) {
+  if (incidents === null && data.incidents) {
+    out.push(`${notReadText("traffic", data, lang)} ${T(lang, "TranStar's live map", "Mapa en vivo de TranStar")}: ${TRANSTAR_MAP_URL}`, "");
+  } else if (incidents === null) {
     out.push(T(lang, "Incident data is not available right now.", "Los datos de incidentes no están disponibles en este momento."), "");
   } else if (incidents.length) {
     for (const i of incidents) {

@@ -23,6 +23,7 @@ part of this page:
 | Areas under watch | no storms, `disturbances.length` | **amber**, watch cards below |
 | Confirmed quiet | no storms, `disturbances` is `[]` | green all-clear |
 | Unknown | `disturbances` is `null` | grey "outlook unavailable" |
+| Old | both empty, and the snapshot is over 7 hours old (NHC writes an outlook every 6) | grey "The tropical outlook has not been checked since …", linking to NHC (`src/lib/freshness.js`; 2026-12-23 audit, LIVE-15) |
 
 **The green all-clear requires BOTH lists to be empty.** Until 2026-08-24 it
 was drawn whenever `storms` was empty, which is how the page showed "Nothing
@@ -33,7 +34,7 @@ basin.
 
 | Block | Source |
 |---|---|
-| Violet storm cards — classification + name, winds (mph), pressure (mb), position, movement direction, official advisory link | `tropics` KV |
+| Violet storm cards — classification + name, winds (mph), pressure (mb), position, movement (`stormMovement()`), official advisory link | `tropics` KV |
 | Amber watch cards — area name, invest id, 48-hour and 7-day formation chance + category | `tropics.disturbances` |
 | Muted outlook note under the status panel — when NHC published the outlook (`<time>`), and from December 1 to May 14 that NHC then issues only special outlooks, so the latest can be weeks old | `tropicsOutlookNote()` from `tropics.outlookIssued` and the Central-time date (`inRoutineOutlookSeason()`, May 15 – Nov 30) |
 | Muted basin note under the status panel — why a Pacific storm the reader just saw is not here | `tropicsBasinNote()` from `tropics.otherBasins` |
@@ -48,13 +49,20 @@ equal visual weight overstates it to someone already anxious.
 
 `NHC_CLASS` is a hand dictionary mapping NHC classification codes to human
 labels. **`PTC` is post-tropical, not potential** — NHC advisories for systems
-carrying it are headed "Post-Tropical Cyclone <name>". The code NHC uses for a
-potential tropical cyclone is undocumented, so none is mapped; an unmapped code
-renders as itself. Winds are converted from NHC's **knots** (`intensity`) with
+carrying it are headed "Post-Tropical Cyclone <name>". **`PC` is a potential
+tropical cyclone**, a system close enough to land to get advisories before it
+forms: NHC's reference for the file lists it, and its archive carries it for "One"
+in the Gulf on 2024-06-17, which became Alberto. An unmapped code renders as
+itself. Winds are converted from NHC's **knots** (`intensity`) with
 `ktToMph` — `kt × 1.15078`, rounded to the nearest 5, matching NHC's own
-advisory rounding. Movement is shown as a **compass direction only**
-(`degToCompass`), because `movementSpeed`'s unit is not clearly documented
-upstream and guessing it would put a wrong number on a hurricane page.
+advisory rounding.
+
+**Movement** is a compass point and a speed ("NW at 12 mph"); NHC's reference gives
+`movementSpeed` in mph. For a storm its advisory calls STATIONARY, NHC sends `null`
+for both (8 of 8 in its 2024–2026 archive), and a speed of 0 for one drifting at
+2 mph, so either reads "Barely moving" and `/api/tropics` gives `movementMph: 0`
+with no direction. Until the 2026-12-23 audit (DATA-14) `null` became 0 degrees and
+the page said "Moving N". A missing pressure or wind is left out, never 0.
 
 ## Atlantic only — and saying so
 
@@ -177,7 +185,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/tropics` · Spanish `/es/tropics`
 - `hreflangTags("/tropics")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: daily`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `tropics` data last changed
 
 ## Meta
 

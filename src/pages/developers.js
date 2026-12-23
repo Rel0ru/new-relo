@@ -1,5 +1,5 @@
 // The developer/agent surface on one page. Both languages list the same
-// English-only endpoints; only prose localizes. Names the 13 MCP tools in
+// English-only endpoints; only prose localizes. Names the 17 MCP tools in
 // prose in BOTH objects — two of the five hand-maintained surfaces that go
 // stale when a tool is added.
 
@@ -19,7 +19,7 @@ export const DEVELOPERS = {
   description:
     "The crosbynews.com API, MCP server, RSS feeds, and agent integrations for Crosby, TX — free, public, no authentication.",
   intro:
-    "crosbynews.com is built to be read by machines as well as people. Everything below is public and free, with no API key or sign-up. Source data is U.S. government public domain (NWS/NOAA) — attribute it as \"U.S. National Weather Service.\"",
+    "crosbynews.com is built to be read by machines as well as people. Everything below is public and free, with no API key or sign-up. How to credit each source is at the end of this page.",
   sections: [
     {
       h: "JSON API",
@@ -85,7 +85,7 @@ export const DEVELOPERS = {
     },
     {
       h: "Embeddable weather badge",
-      p: ["Put live Crosby weather on your own site with one image tag — a small SVG (300×80) showing the current temperature, conditions, feels-like, and an alert flag. Edge-cached and refreshed on the same 15-minute cycle as everything else; no key, no script, CORS open."],
+      p: ["Put live Crosby weather on your own site with one image tag — a small SVG (300×80) showing the current temperature, conditions, feels-like, and an alert flag. It refreshes every 15 minutes and needs no key or script."],
       links: [
         { href: "/badge.svg", label: "/badge.svg", note: "the live badge. Embed it with", code: `<img src="https://crosbynews.com/badge.svg" width="300" height="80" alt="Crosby, TX weather">` },
       ],
@@ -93,8 +93,14 @@ export const DEVELOPERS = {
     {
       h: "Terms & attribution",
       p: [
-        "Public and unauthenticated, no rate limits — please be reasonable with polling (the data refreshes every 15 minutes). Weather and water data are U.S. government public domain from the National Weather Service and NOAA; news headlines link to their original publishers.",
+        "The only rate limit is on /mcp: 100 requests per 10 seconds from one IP address. Alerts are read every minute and everything else at most every 15 minutes, so asking more often returns the same data.",
+        "Forecasts, alerts, river levels, the tropical outlook, rain, radar, water quality and EPA's UV forecast come from U.S. government agencies and are in the public domain. Credit the agency.",
+        "Every other source keeps its own terms, and each response names its source. Measured air quality is preliminary: credit EPA AirNow and the agency that runs the monitor. Pollen counts belong to the Houston Health Department, traffic to Houston TranStar, the burn ban to the Texas A&M Forest Service, the calendar to Crosby ISD, and headlines to their publishers. Two sources ask for a link wherever their numbers are shown, and both are listed below.",
         "crosbynews.com is an independent project and is not affiliated with the National Weather Service, NOAA, Crosby ISD, or any government agency.",
+      ],
+      links: [
+        { href: "https://open-meteo.com/", label: "open-meteo.com", note: "modeled air quality, used when AirNow's monitors are not reporting. CC BY 4.0" },
+        { href: "https://uvindexapi.com/", label: "uvindexapi.com", note: "the UV forecast used when EPA's hourly product is unavailable. CC BY-SA 4.0" },
       ],
     },
   ],
@@ -105,7 +111,7 @@ export const DEVELOPERS_ES = {
   description:
     "La API de crosbynews.com, el servidor MCP, los feeds RSS y las integraciones para agentes de Crosby, TX — gratis, público, sin autenticación.",
   intro:
-    "crosbynews.com está hecho para que lo lean tanto las máquinas como las personas. Todo lo de abajo es público y gratuito, sin clave de API ni registro. Los datos provienen del dominio público del gobierno de EE. UU. (NWS/NOAA); atribúyelos como «U.S. National Weather Service». La API y el servidor MCP se ofrecen en inglés.",
+    "crosbynews.com está hecho para que lo lean tanto las máquinas como las personas. Todo lo de abajo es público y gratuito, sin clave de API ni registro. Al final de esta página está cómo dar crédito a cada fuente. La API y el servidor MCP se ofrecen en inglés.",
   sections: [
     {
       h: "API JSON",
@@ -180,8 +186,14 @@ export const DEVELOPERS_ES = {
     {
       h: "Términos y atribución",
       p: [
-        "Público y sin autenticación, sin límites de tasa — sé razonable con la frecuencia de consulta (los datos se actualizan cada 15 minutos). Los datos meteorológicos y de agua son de dominio público del gobierno de EE. UU. (NWS y NOAA); los titulares enlazan a sus editores originales.",
+        "El único límite de solicitudes está en /mcp: 100 cada 10 segundos desde una misma dirección IP. Las alertas se leen cada minuto y todo lo demás a lo más cada 15 minutos, así que consultar más seguido devuelve los mismos datos.",
+        "Los pronósticos, las alertas, los niveles de los ríos, la perspectiva tropical, la lluvia, el radar, la calidad del agua y el pronóstico UV de la EPA vienen de agencias del gobierno de EE. UU. y son de dominio público. Da crédito a la agencia.",
+        "Las demás fuentes conservan sus propios términos, y cada respuesta nombra su fuente. La calidad del aire medida es preliminar: da crédito a AirNow de la EPA y a la agencia que opera el monitor. Los conteos de polen son del Departamento de Salud de Houston, el tráfico de Houston TranStar, la prohibición de quemas del Servicio Forestal de Texas A&M, el calendario de Crosby ISD y los titulares de sus editores. Dos fuentes piden un enlace donde se muestren sus números, y ambas aparecen abajo.",
         "crosbynews.com es un proyecto independiente y no está afiliado al Servicio Meteorológico Nacional, la NOAA, Crosby ISD ni ninguna agencia gubernamental.",
+      ],
+      links: [
+        { href: "https://open-meteo.com/", label: "open-meteo.com", note: "calidad del aire modelada, usada cuando los monitores de AirNow no reportan. CC BY 4.0" },
+        { href: "https://uvindexapi.com/", label: "uvindexapi.com", note: "el pronóstico UV que se usa cuando el producto por hora de la EPA no está disponible. CC BY-SA 4.0" },
       ],
     },
   ],

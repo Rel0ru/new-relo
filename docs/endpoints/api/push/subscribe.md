@@ -99,8 +99,16 @@ flash flood damage threat, so a warning raised to "considerable" or
 "catastrophic" notifies again. Until 2026-12-22 it was the alert id, and each
 update would have woken everyone (audit LIVE-10).
 
-`scripts/test-push.mjs` pins the once-per-warning key, the hosts, the stored shape, the paging, the
-wake-up check for each push-service answer, the cap and the health count.
+The check runs every minute, and KV can still show one check what the last had not
+yet written, so each key is claimed in D1 first (`claimPush()`, table `push_sent`):
+the first check to claim a warning sends it. If D1 cannot be reached, the push goes
+out anyway. Up to six wake-ups go out side by side (`PUSH_PARALLEL`), and one the
+push service did not answer, or answered with 429 or 5xx, is tried once more
+(2026-12-23 audit, LIVE-13).
+
+`scripts/test-push.mjs` pins the once-per-warning key and claim, the retry, the
+hosts, the stored shape, the paging, the wake-up check for each push-service
+answer, the cap and the health count.
 
 ## Not documented publicly
 

@@ -30,10 +30,11 @@ import { RAIN_TOOLS, runRainTool } from "./rain-tools.js";
 import { loadWeather } from "../features/weather.js";
 import { loadSevere, severeOutlookApi } from "../features/severe.js";
 import { loadClimate, climateApi } from "../features/climate.js";
-import { loadWater, waterState, waterCatLabel, WATER_FLOOD_CATS, apiWater } from "../features/water.js";
+import { loadWater, waterState, waterCatLabel, waterOverviewText, waterOverview, COUNTY_GAUGES_URL, apiWater } from "../features/water.js";
+import { notReadText, readRecently } from "../lib/freshness.js";
 import { loadFishing, apiFishing } from "../features/fishing.js";
 import { loadTropics, tropicsStormLine, tropicsDisturbanceLine, tropicsWatchAreas, apiTropics, inRoutineOutlookSeason, SURGE_MAPS_URL } from "../features/tropics.js";
-import { loadTraffic, apiTraffic } from "../features/traffic.js";
+import { loadTraffic, apiTraffic, currentIncidents } from "../features/traffic.js";
 import { loadPollen, pollenCatRank, pollenGroupLabel, pollenDateLabel,
          POLLEN_GROUPS, apiPollen } from "../features/pollen.js";
 import { loadBurnBan, apiBurnBan, burnbanSince } from "../features/burnban.js";
@@ -43,7 +44,7 @@ import { alertUntil, alertsChecked, alertsStamp, alertsUncheckedText } from "../
 import { EMERGENCY } from "../pages/emergency.js";
 import { pop, currentHourly, nextHours, feelsLikeF, feelsLikeRawF, sunTimesForCtDate } from "../lib/derived.js";
 import { uvCurrent, uvPeakToday, uvCategory, uvFromUvIndexApi, uvSourceInfo, uvForExport,
-         aqiCategory, aqiDominantLabel, aqiHealth, apiAir } from "../features/air.js";
+         aqiCategory, aqiDominantLabel, aqiHealth, apiAir, OPEN_METEO } from "../features/air.js";
 
 // A stateless Model Context Protocol server exposing the weather as callable
 // tools. Single endpoint at /mcp: POST a JSON-RPC message, get one back.
@@ -59,7 +60,7 @@ export const MCP_SUPPORTED_VERSIONS = [...MCP_MODERN_VERSIONS, ...MCP_LEGACY_VER
 // Version moves in lockstep with `server.json`'s registry version on any
 // tool-set change — they drifted apart (1.2.0 vs 1.4.0) when `get_air_quality`
 // and `get_fishing` shipped without a bump, so both now carry the same number.
-export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.4", title: "Crosby, TX Weather" };
+export const MCP_SERVER_INFO = { name: "crosbynews-weather", version: "1.12.5", title: "Crosby, TX Weather" };
 // The official registry name (server.json `name`). serverInfo.name above is
 // the short name clients already see in initialize and stays as it is; the
 // discovery card carries both so a crawler can match the card to the listing.
@@ -261,6 +262,7 @@ export function mcpTools() {
                 lat: { type: ["number", "null"] },
                 lon: { type: ["number", "null"] },
                 movementDirection: { type: ["string", "null"] },
+                movementMph: { type: ["number", "null"], description: "Forward speed. 0 is a storm that is stationary or nearly so, and then movementDirection is null." },
                 advisoryUrl: { type: "string" },
               },
             },
@@ -484,7 +486,7 @@ export function mcpTools() {
                 ph: { type: ["number", "null"] },
                 turbidityFNU: { type: ["number", "null"], description: "Water clarity; higher = more stained." },
                 waterLevelFt: { type: ["number", "null"], description: "Gage height, for level-only stations." },
-                conditions: { type: "string", description: "Healthy oxygen / Moderate oxygen / Low oxygen / Water level only." },
+                conditions: { type: "string", description: "Healthy oxygen / Moderate oxygen / Low oxygen / No oxygen reading (the sensor is silent) / Water level only (there is no sensor)." },
                 observed: { type: ["string", "null"] },
                 officialUrl: { type: "string" },
               },
@@ -644,7 +646,7 @@ export async function mcpGetPrompt(name, env) {
   if (now) lines.push(`Now: ${now.temperature}°${now.temperatureUnit}, ${now.shortForecast}${feels != null ? `, feels like ${feels}°` : ""}${pop(now) ? `, ${pop(now)}% precip` : ""}.`);
   const uvNow = uvCurrent(uvForExport(data)), uvPk = uvPeakToday(uvForExport(data));
   if (uvNow || uvPk) lines.push(`UV index: ${uvNow ? `${uvNow} (${uvCategory(uvNow)}) now` : ""}${uvNow && uvPk ? ", " : ""}${uvPk ? `${uvPk} peak today` : ""}${uvFromUvIndexApi(data) ? " (uvindexapi.com forecast; EPA's hourly product is unavailable)" : ""}.`);
-  if (data.aqi?.usAqi != null) lines.push(`Air quality (${data.aqi.measured ? `measured, EPA/AirNow ${data.aqi.reportingArea || "Houston metro"} area` : "modeled, Open-Meteo fallback"}): US AQI ${data.aqi.usAqi} (${aqiCategory(data.aqi.usAqi)})${data.aqi.dominant ? `, dominant ${aqiDominantLabel(data.aqi.dominant)}` : ""}.`);
+  if (data.aqi?.usAqi != null) lines.push(`Air quality (${data.aqi.measured ? `measured, EPA/AirNow ${data.aqi.reportingArea || "Houston metro"} area` : `modeled by Open-Meteo, ${OPEN_METEO.url}`}): US AQI ${data.aqi.usAqi} (${aqiCategory(data.aqi.usAqi)})${data.aqi.dominant ? `, dominant ${aqiDominantLabel(data.aqi.dominant)}` : ""}.`);
   if (lead) lines.push(`${lead.name}: ${lead.detailedForecast}`);
   if (sun) lines.push(`Sunrise ${clockTime(sun.sunrise)}, sunset ${clockTime(sun.sunset)} CT.`);
   const alerts = data.alerts ?? [];
@@ -655,11 +657,12 @@ export async function mcpGetPrompt(name, env) {
   );
   // Quiet rivers and a quiet basin add nothing — only surface either when it
   // is actually a live concern, so calm-day briefings stay short.
-  const flooding = (water.gauges ?? []).filter((g) => WATER_FLOOD_CATS.includes(g.category));
+  const high = waterOverview(water);
+  const flooding = [...high.flooding, ...high.action];
   if (flooding.length)
     lines.push(
       `RIVER/BAYOU LEVELS ABOVE NORMAL: ${flooding
-        .map((g) => `${g.name} at ${g.stage != null ? `${g.stage} ft` : "n/a"} (${waterCatLabel(g.category, "en")})`)
+        .map((g) => `${g.name} at ${g.stage != null ? `${g.stage} ft` : "n/a"} (${waterCatLabel(g.category, "en")}${g.validTime ? `, read ${fullTime(g.validTime)} CT` : ""})`)
         .join("; ")}. Details: ${SITE}/water`
     );
   const storms = tropics.storms ?? [];
@@ -672,7 +675,7 @@ export async function mcpGetPrompt(name, env) {
     lines.push(
       `ATLANTIC AREAS BEING WATCHED FOR DEVELOPMENT (no named storm): ${watching.map((d) => tropicsDisturbanceLine(d, "en")).join("; ")}. A formation chance is not a forecast track. Details: ${SITE}/tropics`
     );
-  const roadIncidents = traffic.incidents ?? [];
+  const roadIncidents = currentIncidents(traffic) ?? [];
   if (roadIncidents.length)
     lines.push(
       `ROAD INCIDENTS ON CROSBY-AREA ROADS: ${roadIncidents
@@ -1161,6 +1164,10 @@ export async function mcpCallTool(name, args, env) {
   }
 }
 
+// "Read Dec 22, 2026, 8:30 PM CT.": an agent repeats the text, not the fields, so
+// the text says when its numbers are from.
+const readAt = (data, word = "Read") => (data?.updated ? `${word} ${fullTime(data.updated)} CT.` : "");
+
 async function runTool(name, args, env) {
   // The record tools read D1, not KV.
   if (name === "get_flood_history" || name === "get_warning_history") return runHistoryTool(name, env);
@@ -1176,7 +1183,8 @@ async function runTool(name, args, env) {
         if (s.windMph != null) bits.push(`${s.windMph} mph winds`);
         if (s.pressureMb != null) bits.push(`${s.pressureMb} mb`);
         if (s.lat != null && s.lon != null) bits.push(`near ${Math.abs(s.lat)}°${s.lat < 0 ? "S" : "N"} ${Math.abs(s.lon)}°${s.lon < 0 ? "W" : "E"}`);
-        if (s.movementDirection) bits.push(`moving ${s.movementDirection}`);
+        if (s.movementMph === 0) bits.push("barely moving");
+        else if (s.movementDirection) bits.push(`moving ${s.movementDirection}${s.movementMph ? ` at ${s.movementMph} mph` : ""}`);
         return `- ${s.classificationLabel} ${s.name}${bits.length ? ` — ${bits.join(", ")}` : ""} (advisory: ${s.advisoryUrl})`;
       })
       .join("\n");
@@ -1198,31 +1206,34 @@ async function runTool(name, args, env) {
           : "";
     const status =
       [stormText ? `Active Atlantic systems:\n${stormText}` : "", dzText].filter(Boolean).join("\n\n") ||
+      (!readRecently("tropics", tropics) && `${notReadText("tropics", tropics)} Whether anything is active or being watched now is unknown; see https://www.nhc.noaa.gov.`) ||
       `No active tropical systems in the Atlantic basin and no areas under watch for development. (Hurricane season runs June–November. Crosby's main threat is flooding from rain. Storm surge does not reach the town but can come up the San Jacinto River on its west side: ${SURGE_MAPS_URL})`;
     const published = payload.outlookIssued
       ? `NHC published this outlook ${fullTime(payload.outlookIssued)} CT (${payload.outlookIssued}).${inRoutineOutlookSeason() ? "" : " NHC issues no routine Atlantic outlook from December 1 to May 14, only a special one when a disturbance needs it, so the latest can be weeks old."}`
       : "";
-    const text = [status, published].filter(Boolean).join("\n\n");
+    const text = [status, published, readAt(tropics)].filter(Boolean).join("\n\n");
     return { content: [{ type: "text", text }], structuredContent: payload };
   }
   if (name === "get_traffic") {
     const traffic = await loadTraffic(env);
     const payload = apiTraffic(traffic);
     const incLines =
-      payload.incidents === null
+      payload.incidents !== null && currentIncidents(traffic) === null
+        ? `${notReadText("traffic", traffic)} Whether any are active now is unknown; see ${payload.liveMapUrl}`
+        : payload.incidents === null
         ? "Incident data is not available right now."
         : payload.incidents.length
           ? payload.incidents
               .map((i) => `- ${i.location}${i.type ? ` — ${i.type}` : ""}${i.status ? ` (${i.status})` : ""}${i.lanesAffected ? `. Lanes affected: ${i.lanesAffected}` : ""}`)
               .join("\n")
-          : "No monitored incidents on Crosby-area roads right now (US-90, FM-2100, FM-1942, IH-10 East).";
+          : "No monitored incidents on Crosby-area roads (US-90, FM-2100, FM-1942, IH-10 East).";
     const clLine =
       payload.laneClosures === null
         ? "Lane-closure data is not available right now."
         : payload.laneClosures.length
           ? `${payload.laneClosures.length} scheduled lane closure(s) on the Crosby corridors — see structured data or ${SITE}/traffic.`
           : "No scheduled lane closures on the Crosby corridors.";
-    const text = `${incLines}\n\n${clLine}\n\nLive cameras and map: ${SITE}/traffic (data: Houston TranStar). Never drive into high water.`;
+    const text = `${incLines}\n\n${clLine}\n\n${readAt(traffic)} Live cameras and map: ${SITE}/traffic (data: Houston TranStar). Never drive into high water.`;
     return { content: [{ type: "text", text }], structuredContent: payload };
   }
   if (name === "get_pollen") {
@@ -1249,8 +1260,10 @@ async function runTool(name, args, env) {
     const text =
       payload.status === "Yes"
         ? `Burn ban in effect: outdoor burning is prohibited in unincorporated Harris County, TX, which includes Crosby.${tail}`
+        : payload.status === "No" && !readRecently("burnban", burnban)
+          ? `${notReadText("burnban", burnban)} There was no ban in Harris County, TX then. Whether one is in effect now is unknown. Official page: ${payload.officialUrl}`
         : payload.status === "No"
-          ? `No burn ban in Harris County, TX right now.${tail}`
+          ? `No burn ban in Harris County, TX. ${readAt(burnban, "Checked")}${tail}`
           : `Burn ban status is not available right now. Official page: ${payload.officialUrl}`;
     return { content: [{ type: "text", text }], structuredContent: payload };
   }
@@ -1262,7 +1275,7 @@ async function runTool(name, args, env) {
     // characters, bounded, so a feed value cannot read as an instruction.
     const oneLine = (v) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>`]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     const text = a
-      ? `${a.measured ? "Houston metro reporting area (Houston-Galveston-Brazoria), not a Crosby-specific reading" : "Modeled estimate for Crosby, TX (Open-Meteo), not an EPA/AirNow monitor reading"}: US AQI ${a.usAqi} (${a.category})${a.dominantPollutant ? `, ${oneLine(a.dominantPollutant)}-driven` : ""}${a.measured && a.dominantMonitor ? ` (${oneLine(a.dominantPollutant)} from "${oneLine(a.dominantMonitor)}")` : ""}. ${aqiHealth(a.usAqi, "en")} Details: ${SITE}/air`
+      ? `${a.measured ? "Houston metro reporting area (Houston-Galveston-Brazoria), not a Crosby-specific reading" : "Modeled estimate for Crosby, TX (Open-Meteo), not an EPA/AirNow monitor reading"}: US AQI ${a.usAqi} (${a.category})${a.dominantPollutant ? `, ${oneLine(a.dominantPollutant)}-driven` : ""}${a.measured && a.dominantMonitor ? ` (${oneLine(a.dominantPollutant)} from "${oneLine(a.dominantMonitor)}")` : ""}. ${aqiHealth(a.usAqi, "en")} ${a.measured ? "Preliminary EPA/AirNow data." : `${OPEN_METEO.credit}.`} ${readAt(payload)} Details: ${SITE}/air`
       : `The air quality reading is not available right now. See ${SITE}/air`;
     return { content: [{ type: "text", text }], structuredContent: payload };
   }
@@ -1314,7 +1327,7 @@ async function runTool(name, args, env) {
       ? items
           .map((n) => `- ${n.title}${n.source ? ` (${n.source}${n.ts ? `, ${newsDate(n.ts)}` : ""})` : ""}`)
           .join("\n")
-      : "No recent Crosby news right now.";
+      : news.updated ? "No Crosby headlines in the last few days." : "Crosby headlines are not available right now.";
     return { content: [{ type: "text", text }], structuredContent: apiNews(news) };
   }
   if (name === "get_school_events") {
@@ -1329,20 +1342,22 @@ async function runTool(name, args, env) {
             return `- ${eventWhen(e)}: ${e.summary}${e.allDay ? "" : ` (${calTime(e.start)})`}${e.location ? ` — ${e.location}` : ""}`;
           })
           .join("\n")
-      : "No upcoming Crosby ISD events are posted right now.";
+      : cal.updated ? "Crosby ISD has no upcoming events posted." : "The Crosby ISD calendar is not available right now. See https://www.crosbyisd.org.";
     return { content: [{ type: "text", text }], structuredContent: payload };
   }
   if (name === "get_river_levels") {
     const water = await loadWater(env);
     const payload = apiWater(water);
+    const says = waterOverviewText(water, "en");
+    const summary = `${says.title}${/[.]$/.test(says.title) ? "" : "."}${says.sub ? ` ${says.sub}` : ""}${["unread", "silent"].includes(says.state) ? ` Harris County runs its own gauges: ${COUNTY_GAUGES_URL}` : ""}`;
     const text = payload.gauges.length
-      ? payload.gauges
+      ? `${summary}\n` + payload.gauges
           .map((g) => {
             const th = ["action", "minor", "moderate", "major"]
               .filter((k) => typeof g.thresholds[k] === "number")
               .map((k) => `${k} ${g.thresholds[k]}ft`)
               .join(", ");
-            return `- ${g.name}: ${g.stage != null ? `${g.stage} ft` : "n/a"} (${waterState(g, "en").label})${g.flow != null ? `, ${g.flow.toLocaleString("en-US")} cfs` : ""}${th ? ` [flood stages: ${th}]` : ""}`;
+            return `- ${g.name}: ${g.stage != null ? `${g.stage} ft` : "n/a"} (${waterState(g, "en").label})${g.flow != null ? `, ${g.flow.toLocaleString("en-US")} cfs` : ""}${g.validTime ? `, read ${fullTime(g.validTime)} CT` : ""}${th ? ` [flood stages: ${th}]` : ""}`;
           })
           .join("\n")
       : "Water level data is not available right now.";
@@ -1354,13 +1369,15 @@ async function runTool(name, args, env) {
     const text = payload.stations.length
       ? payload.stations
           .map((s) => {
-            const wq =
-              s.dissolvedOxygenMgL != null
-                ? `${s.temperatureF != null ? `${s.temperatureF}°F, ` : ""}DO ${s.dissolvedOxygenMgL} mg/L${s.ph != null ? `, pH ${s.ph}` : ""}${s.turbidityFNU != null ? `, turbidity ${Math.round(s.turbidityFNU)} FNU` : ""}`
-                : s.waterLevelFt != null
-                ? `water level ${s.waterLevelFt} ft`
-                : "no reading";
-            return `- ${s.water}${s.spot ? ` (${s.spot})` : ""}: ${s.conditions} — ${wq}`;
+            const wq = [
+              s.temperatureF != null && `${s.temperatureF}°F`,
+              s.dissolvedOxygenMgL != null && `DO ${s.dissolvedOxygenMgL} mg/L`,
+              s.ph != null && `pH ${s.ph}`,
+              s.turbidityFNU != null && `turbidity ${Math.round(s.turbidityFNU)} FNU`,
+              s.dissolvedOxygenMgL == null && s.waterLevelFt != null && `water level ${s.waterLevelFt} ft`,
+              s.observed && `read ${fullTime(s.observed)} CT`,
+            ].filter(Boolean);
+            return `- ${s.water}${s.spot ? ` (${s.spot})` : ""}: ${s.conditions}${wq.length ? `: ${wq.join(", ")}` : ""}`;
           })
           .join("\n")
       : "Fishing conditions are not available right now.";
@@ -1378,7 +1395,7 @@ async function runTool(name, args, env) {
       ? `Crosby, TX: ${now.temperature}°${now.temperatureUnit}, ${now.shortForecast}` +
         `${feels != null ? `, feels like ${feels}°` : ""}${pop(now) ? `, ${pop(now)}% precip` : ""} (as of ${clockTime(now.startTime)} CT).` +
         `${uvNow ? ` UV index ${uvNow} (${uvCategory(uvNow)})${uvFromUvIndexApi(data) ? ", from uvindexapi.com" : ""}.` : ""}` +
-        `${aqi?.usAqi != null ? ` Air quality (${aqi.measured ? `measured, ${aqi.reportingArea || "Houston metro"} area` : "modeled"}) US AQI ${aqi.usAqi} (${aqiCategory(aqi.usAqi)}).` : ""}` +
+        `${aqi?.usAqi != null ? ` Air quality (${aqi.measured ? `measured, ${aqi.reportingArea || "Houston metro"} area` : `modeled by Open-Meteo, ${OPEN_METEO.url}`}) US AQI ${aqi.usAqi} (${aqiCategory(aqi.usAqi)}).` : ""}` +
         `${sun ? ` Sunrise ${clockTime(sun.sunrise)}, sunset ${clockTime(sun.sunset)} CT.` : ""}`
       : "Current conditions are unavailable.";
     return {
@@ -1388,7 +1405,7 @@ async function runTool(name, args, env) {
         updated: data.updated,
         sun: sun ? { sunrise: new Date(sun.sunrise).toISOString(), sunset: new Date(sun.sunset).toISOString() } : null,
         uv: uvNow != null ? { current: uvNow, currentCategory: uvCategory(uvNow), peakToday: uvPeakToday(uvForExport(data)), ...uvSourceInfo(data) } : null,
-        airQuality: aqi?.usAqi != null ? { usAqi: aqi.usAqi, category: aqiCategory(aqi.usAqi), dominantPollutant: aqiDominantLabel(aqi.dominant), measured: !!aqi.measured, reportingArea: aqi.reportingArea ?? null, source: aqi.measured ? "EPA/AirNow measured (Houston metro reporting area)" : "Open-Meteo (modeled fallback)" } : null,
+        airQuality: aqi?.usAqi != null ? { usAqi: aqi.usAqi, category: aqiCategory(aqi.usAqi), dominantPollutant: aqiDominantLabel(aqi.dominant), measured: !!aqi.measured, reportingArea: aqi.reportingArea ?? null, source: aqi.measured ? "EPA/AirNow measured (Houston metro reporting area)" : "Open-Meteo (modeled fallback)", ...(aqi.measured ? {} : { attribution: OPEN_METEO.credit, license: OPEN_METEO.license }) } : null,
         current: now
           ? {
               ...now,
@@ -1440,7 +1457,8 @@ async function runTool(name, args, env) {
     const outlookText = outlook.length
       ? `Storm Prediction Center severe outlook for Crosby (a forecast, not a warning): ${outlook.map((o) => `${fullTime(o.validFrom)} to ${fullTime(o.validTo)} CT: ${o.label}`).join("; ")}.`
       : "The Storm Prediction Center's severe outlook is not available right now.";
-    return { content: [{ type: "text", text: `${alertText}\n${outlookText}` }], structuredContent: { location: data.place, count: alerts.length, checkedAt: alertsStamp(data), alerts, outlook } };
+    const checked = readAt({ updated: alertsStamp(data) }, "Checked");
+    return { content: [{ type: "text", text: `${alertText}${checked ? `\n${checked}` : ""}\n${outlookText}` }], structuredContent: { location: data.place, count: alerts.length, checkedAt: alertsStamp(data), alerts, outlook } };
   }
   const err = new Error(`Unknown tool: ${name}`);
   err.code = -32602;

@@ -52,7 +52,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/hourly` · Spanish `/es/hourly`
 - `hreflangTags("/hourly")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: hourly`, `priority: 0.8`, `lastmod` present
+- `sitemap.xml`: yes — `<lastmod>` is when the `weather` data last changed
 
 ## Meta
 

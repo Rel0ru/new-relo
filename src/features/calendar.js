@@ -430,6 +430,9 @@ export function calendarHtml(data, lang) {
       </li>`;
     }
     body += `</ul></section>`;
+  } else if (!data.updated) {
+    // Never read is not "nothing scheduled".
+    body = `<p class="none">${T(lang, "The school calendar is not available right now. See", "El calendario escolar no está disponible en este momento. Consulta")} <a href="${CISD_SITE}">crosbyisd.org</a>.</p>`;
   } else {
     body = `<p class="none">${T(lang, "The district has no upcoming events posted. If you subscribe below, new ones will show up on your calendar as the district adds them.", "El distrito no tiene eventos próximos publicados. Si te suscribes abajo, los nuevos aparecerán en tu calendario conforme el distrito los agregue.")}</p>`;
   }
@@ -525,7 +528,7 @@ export function calendarMarkdown(data, lang) {
       out.push(`- **${when}** ${translateEvent(e.summary, lang)}${loc}`);
     }
   } else {
-    out.push(T(lang, "No upcoming events are posted right now.", "No hay eventos próximos publicados por ahora."));
+    out.push(data.updated ? T(lang, "The district has no upcoming events posted.", "El distrito no tiene eventos próximos publicados.") : `${T(lang, "The school calendar is not available right now. See", "El calendario escolar no está disponible en este momento. Consulta")} ${CISD_SITE}`);
   }
   out.push(
     "",

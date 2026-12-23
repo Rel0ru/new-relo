@@ -7,7 +7,8 @@
 
 import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags, esPath } from "../i18n.js";
-import { esc, fullTime, clockTime, dateStamp, timeTag } from "../lib/format.js";
+import { esc, fullTime, clockOrDate, dateStamp, timeTag } from "../lib/format.js";
+import { notReadText, readRecently } from "../lib/freshness.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -78,18 +79,82 @@ export function waterCatLabel(cat, lang) {
 }
 export const waterCatClass = (cat) =>
   ({ no_flooding: "w-normal", action: "w-action", minor: "w-minor", moderate: "w-moderate", major: "w-major" }[cat] || "w-unknown");
-// Only real NWS flood categories count as "elevated" for the top status panel.
-export const WATER_FLOOD_CATS = ["action", "minor", "moderate", "major"];
+// The categories at or above flood stage. Action stage is high water below it.
+export const WATER_FLOOD_CATS = ["minor", "moderate", "major"];
+// A gauge is silent when it has no reading from the last four hours. NWPS's
+// readings are up to an hour and a half old when this site gets them, and on
+// 2026-12-15 it served Goose Creek's last one as current for nine hours.
+export const GAUGE_SILENT_MS = 4 * 3600 * 1000;
+export const gaugeSilent = (g, now = Date.now()) => g.stage == null || !(now - Date.parse(g.validTime ?? "") <= GAUGE_SILENT_MS);
 // Display state per gauge: a real NWS flood category (colored), a neutral
 // "monitored" level when the gauge reports a stage but NWS defines no flood
 // categories for it (e.g. the Lake Houston reservoir gauge, category
 // "not_defined"), or "unavailable" when the gauge is offline. Never invents a
-// classification NWS didn't publish.
-export function waterState(g, lang) {
+// classification NWS didn't publish. A normal level read more than four hours ago
+// is not called normal.
+export function waterState(g, lang, now = Date.now()) {
   if (g.stage == null) return { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible") };
-  if (g.category === "no_flooding" || WATER_FLOOD_CATS.includes(g.category))
+  if (!WATER_FLOOD_CATS.includes(g.category) && g.category !== "action" && gaugeSilent(g, now)) return { cls: "w-unknown", label: T(lang, "No recent reading", "Sin lectura reciente") };
+  if (WATER_CAT_ORDER.includes(g.category))
     return { cls: waterCatClass(g.category), label: waterCatLabel(g.category, lang) };
   return { cls: "w-monitored", label: T(lang, "Monitored", "Monitoreado") };
+}
+
+export const gaugeName = (g, lang) => T(lang, g.name, WATER_GAUGES.find((x) => x.lid === g.lid)?.es || g.name);
+
+// What the gauges say together: one judgement for the /water panel, the front
+// page's card, the Markdown and the agent tool, so they cannot disagree. Until the
+// 2026-12-23 audit (UI-21) "All gauges are normal" only meant that none reported
+// high water, so a gauge that had sent nothing for a week counted as normal, and
+// six silent ones would have; and action stage was called flood stage.
+//
+export const COUNTY_GAUGES_URL = "https://www.harriscountyfws.org";
+export function waterOverview(data, now = Date.now()) {
+  const gauges = data?.gauges ?? [];
+  const rank = (g) => WATER_CAT_ORDER.indexOf(g.category);
+  const flooding = gauges.filter((g) => WATER_FLOOD_CATS.includes(g.category)).sort((a, b) => rank(b) - rank(a));
+  const action = gauges.filter((g) => g.category === "action");
+  const silent = gauges.filter((g) => gaugeSilent(g, now));
+  const state = !gauges.length ? "none"
+    : flooding.length ? "flood"
+    : action.length ? "action"
+    : !readRecently("water", data, now) ? "unread"
+    : silent.length === gauges.length ? "silent"
+    : "normal";
+  return { state, flooding, action, silent, total: gauges.length };
+}
+export const gaugeNames = (gauges, lang) => {
+  const names = gauges.map((g) => gaugeName(g, lang));
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${T(lang, "and", "y")} ${names.at(-1)}`;
+};
+// The same judgement in words: a title and a sentence, both plain text.
+export function waterOverviewText(data, lang, now = Date.now()) {
+  const o = waterOverview(data, now);
+  const atAction = o.action.length ? T(lang, `At action stage: ${gaugeNames(o.action, lang)}.`, `En etapa de acción: ${gaugeNames(o.action, lang)}.`) : "";
+  const notReporting = !o.silent.length || o.silent.length === o.total ? ""
+    : o.silent.length === 1
+      ? T(lang, `${gaugeNames(o.silent, lang)} is not reporting.`, `${gaugeNames(o.silent, lang)} no está reportando.`)
+      : T(lang, `${gaugeNames(o.silent, lang)} are not reporting.`, `${gaugeNames(o.silent, lang)} no están reportando.`);
+  const old = readRecently("water", data, now) ? "" : notReadText("water", data, lang);
+  const say = (title, ...parts) => ({ state: o.state, title, sub: parts.filter(Boolean).join(" ") });
+  if (o.state === "flood") {
+    const n = o.flooding.length;
+    return say(
+      n === 1 ? T(lang, "Flooding at 1 gauge", "Inundación en 1 medidor") : T(lang, `Flooding at ${n} gauges`, `Inundación en ${n} medidores`),
+      ...o.flooding.map((g) => `${gaugeName(g, lang)}: ${waterCatLabel(g.category, lang).toLowerCase()}.`), atAction, notReporting, old
+    );
+  }
+  if (o.state === "action") return say(T(lang, "High water, below flood stage", "Agua alta, por debajo de la etapa de inundación"), atAction, notReporting, old);
+  if (o.state === "unread") return say(old || T(lang, "Water level data is not available right now.", "Los datos de nivel de agua no están disponibles en este momento."));
+  if (o.state === "silent") return say(T(lang, "No gauge near Crosby is reporting right now", "Ningún medidor cerca de Crosby está reportando en este momento"));
+  if (o.state === "none") return say(T(lang, "Water level data is not available right now.", "Los datos de nivel de agua no están disponibles en este momento."));
+  if (!o.silent.length) return say(T(lang, "All gauges are normal", "Todos los medidores están normales"), T(lang, "None of the gauges near Crosby is at flood stage.", "Ninguno de los medidores cerca de Crosby está en etapa de inundación."));
+  const reporting = o.total - o.silent.length;
+  return say(
+    T(lang, "No flooding", "Sin inundación"),
+    T(lang, `${reporting} of the ${o.total} gauges near Crosby ${reporting === 1 ? "is" : "are"} reporting, and none is at flood stage.`, `${reporting} de los ${o.total} medidores cerca de Crosby ${reporting === 1 ? "está" : "están"} reportando y ninguno está en etapa de inundación.`),
+    notReporting
+  );
 }
 
 // The flood-category badge and card edge, shared by /water and the gauge
@@ -246,7 +311,6 @@ export function waterThresholdLine(g, lang) {
 
 export function waterHtml(data, lang) {
   const gauges = data.gauges ?? [];
-  const anyFlooding = gauges.some((g) => WATER_FLOOD_CATS.includes(g.category));
   const cards = gauges
     .map((g) => {
       const cfs = waterFlowCfs(g.flow);
@@ -256,12 +320,12 @@ export function waterHtml(data, lang) {
       const page = gaugePagePath(g.lid);
       return `      <article class="gauge ${st.cls}">
         <div class="gauge-head">
-          <h2><a href="${nwpsGaugeUrl(g.lid)}" target="_blank" rel="noopener">${esc(T(lang, g.name, (WATER_GAUGES.find((x) => x.lid === g.lid) || {}).es || g.name))}</a></h2>
+          <h2><a href="${nwpsGaugeUrl(g.lid)}" target="_blank" rel="noopener">${esc(gaugeName(g, lang))}</a></h2>
           <span class="gauge-badge" data-nosnippet>${esc(st.label)}</span>
         </div>
         <div data-nosnippet>
         <p class="gauge-stage">${g.stage != null ? `${esc(g.stage)}<span class="u"> ft</span>` : "&ndash;"}${cfs != null ? ` <span class="gauge-flow">&middot; ${esc(cfs.toLocaleString(lang === "es" ? "es-MX" : "en-US"))} ${T(lang, "cfs", "pie³/s")}</span>` : ""}</p>
-        <p class="gauge-meta">${[ctx ? esc(ctx) : "", g.validTime ? `${T(lang, "as of", "a las")} ${timeTag(g.validTime, `${clockTime(g.validTime, lang)} CT`)}` : ""].filter(Boolean).join(" &middot; ")}</p>
+        <p class="gauge-meta">${[ctx ? esc(ctx) : "", g.validTime ? `${T(lang, "Read", "Leído")} ${timeTag(g.validTime, `${clockOrDate(g.validTime, lang)} CT`)}` : ""].filter(Boolean).join(" &middot; ")}</p>
         </div>
         ${th ? `<p class="gauge-th">${th}</p>` : st.cls === "w-monitored" ? `<p class="gauge-th">${noStagesNote(lang)}</p>` : ""}
         ${page ? `<p class="gauge-more"><a href="${lang === "es" ? esPath(page) : page}">${T(lang, "Past floods at this gauge", "Inundaciones pasadas en este medidor")}</a></p>` : ""}
@@ -275,11 +339,12 @@ export function waterHtml(data, lang) {
     "River and bayou levels with National Weather Service flood stages for Crosby, TX: Cedar Bayou, the San Jacinto River, Luce Bayou and more.",
     "Niveles de ríos y arroyos con las etapas de inundación del Servicio Meteorológico Nacional para Crosby, TX: Cedar Bayou, el río San Jacinto y más."
   );
-  const status = gauges.length
-    ? anyFlooding
-      ? `<div class="status status-alert" role="status"><span class="status-icon" aria-hidden="true">&#9888;</span><div><p class="status-title">${T(lang, "Water is high", "El agua está alta")}</p><p class="status-sub">${T(lang, "At least one gauge is at or above flood stage. The readings are below.", "Al menos un medidor está en etapa de inundación o por encima. Las lecturas están abajo.")}</p></div></div>`
-      : `<div class="status status-ok" role="status"><span class="status-icon" aria-hidden="true">&#10004;</span><div><p class="status-title">${T(lang, "All gauges are normal", "Todos los medidores están normales")}</p><p class="status-sub">${T(lang, "None of the gauges near Crosby is at flood stage.", "Ninguno de los medidores cerca de Crosby está en etapa de inundación.")}</p></div></div>`
-    : `<p class="none">${T(lang, "Water level data is not available right now.", "Los datos de nivel de agua no están disponibles en este momento.")}</p>`;
+  const says = waterOverviewText(data, lang);
+  const [panel, icon] = { flood: ["status-alert", "&#9888;"], action: ["status-action", "&#9888;"], normal: ["status-ok", "&#10004;"] }[says.state] ?? ["status-unknown", ""];
+  const elsewhere = panel === "status-unknown"
+    ? T(lang, `The <a href="${COUNTY_GAUGES_URL}">Harris County Flood Warning System</a> runs its own gauges and shows their levels now.`, `El <a href="${COUNTY_GAUGES_URL}" lang="en">Harris County Flood Warning System</a> tiene sus propios medidores y muestra sus niveles actuales.`)
+    : "";
+  const status = `<div class="status ${panel}" role="status">${icon ? `<span class="status-icon" aria-hidden="true">${icon}</span>` : ""}<div><p class="status-title">${esc(says.title)}</p><p class="status-sub">${[esc(says.sub), elsewhere].filter(Boolean).join(" ")}</p></div></div>`;
 
   return `<!DOCTYPE html>
 <html lang="${T(lang, "en", "es-MX")}">
@@ -302,6 +367,8 @@ ${JSONLD_SITE}
   .status-sub { margin:0.35rem 0 0; font-size:0.98rem; }
   .status-ok { background:linear-gradient(135deg,#15693a,#1e8649); }
   .status-alert { background:linear-gradient(135deg,#a3271b,#d44230); }
+  .status-action { background:#8f6800; }
+  .status-unknown { background:#5b6470; } .status-unknown a { color:#fff; }
   .gauges { display:grid; gap:0.7rem; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); margin-top:1rem; }
   .gauge { background:var(--card); border-radius:12px; padding:0.85rem 1rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); border-left:5px solid var(--muted); }
   .gauge-head { display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; }
@@ -344,12 +411,15 @@ export function waterMarkdown(data, lang) {
     `_${T(lang, "Live river and bayou levels with NWS flood stages for the Crosby, TX area.", "Niveles de ríos y arroyos en vivo con las etapas de inundación del NWS para la zona de Crosby, TX.")}${data.updated ? ` ${T(lang, "Updated", "Actualizado")} ${fullTime(data.updated, lang)} CT.` : ""}_`,
     "",
   ];
+  const says = waterOverviewText(data, lang);
   if (gauges.length) {
+    const dot = /[.]$/.test(says.title) ? "" : ".";
+    out.push(`**${says.title}${dot}**${says.sub ? ` ${says.sub}` : ""}${["unread", "silent"].includes(says.state) ? ` ${T(lang, "Harris County's own gauges", "Los medidores del condado de Harris")}: ${COUNTY_GAUGES_URL}` : ""}`, "");
     for (const g of gauges) {
       const cfs = waterFlowCfs(g.flow);
-      out.push(`## ${T(lang, g.name, (WATER_GAUGES.find((x) => x.lid === g.lid) || {}).es || g.name)}`);
+      out.push(`## ${gaugeName(g, lang)}`);
       out.push(
-        `- **${waterState(g, lang).label}**${g.stage != null ? ` — ${g.stage} ft` : ""}${cfs != null ? `, ${cfs.toLocaleString(lang === "es" ? "es-MX" : "en-US")} ${T(lang, "cfs", "pie³/s")}` : ""}${g.validTime ? ` (${T(lang, "as of", "a las")} ${clockTime(g.validTime, lang)} CT)` : ""}`
+        `- **${waterState(g, lang).label}**${g.stage != null ? ` — ${g.stage} ft` : ""}${cfs != null ? `, ${cfs.toLocaleString(lang === "es" ? "es-MX" : "en-US")} ${T(lang, "cfs", "pie³/s")}` : ""}${g.validTime ? ` (${T(lang, "read", "leído")} ${clockOrDate(g.validTime, lang)} CT)` : ""}`
       );
       const th = ["action", "minor", "moderate", "major"]
         .filter((k) => typeof g.thresholds[k] === "number")
@@ -361,7 +431,7 @@ export function waterMarkdown(data, lang) {
       out.push(`- ${T(lang, "Official gauge", "Medidor oficial")}: ${nwpsGaugeUrl(g.lid)}`, "");
     }
   } else {
-    out.push(T(lang, "Water level data is not available right now.", "Los datos de nivel de agua no están disponibles en este momento."));
+    out.push(says.title);
   }
   out.push(
     `${T(lang, "Groundwater near Lake Houston", "Agua subterránea cerca de Lake Houston")}: ${canonicalFor("/water/groundwater", lang)}`,

@@ -16,10 +16,10 @@ Crosby) from the Texas A&M Forest Service.
 
 | Block | Source |
 |---|---|
-| Status panel — green "no ban" / orange "ban in effect" / gray "status unavailable" | `burnban` KV |
+| Status panel — green "no ban" / orange "ban in effect" / gray "status unavailable", or gray "The burn ban has not been checked since …" when the last answer was "no ban" and is over 24 hours old (`src/lib/freshness.js`; 2026-12-23 audit, LIVE-15). A ban stays a ban however old, with its "Checked" date | `burnban` KV |
 | "Checked \<time\> CT." freshness line, directly under the panel | `data.updated` |
-| Status-history line, directly under the freshness line | `burnbanSince(data, lang)` |
-| "Right now in Crosby" fire-weather strip — wind/gusts/humidity/rain chance, plus any Red Flag Warning or Fire Weather Watch | `burnbanFireWeather(weather, lang)` from the `weather` KV |
+| Status-history line, directly under the freshness line; left out when the "no ban" is too old | `burnbanSince(data, lang)` |
+| "Right now in Crosby" fire-weather strip — wind/gusts/humidity/rain chance, plus any Red Flag Warning or Fire Weather Watch. On `/es` the wind range is translated and NWS's alert name is marked `lang="en"` | `burnbanFireWeather(weather, lang)` from the `weather` KV |
 | "Neighboring counties" — two lines, counties with and without a ban | `burnbanNeighbors(data)` from the `burnban` KV `neighbors` field |
 | "Before you burn" — a lead paragraph, then the 6-item checklist | `burnbanLead(data, lang)` + `burnbanChecklist(lang)` |
 | "Common questions" (7 `<details>`: the penalty first, then one telling Crosby County readers this is not their page, among others) | `burnbanFaq(lang)` |
@@ -213,7 +213,7 @@ Tested by `scripts/test-burnban-hcfmo.mjs` against the homepage as served on
 - Canonical `https://crosbynews.com/burn-ban` · Spanish `/es/burn-ban`
 - `hreflangTags("/burn-ban")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: daily`, `priority: 0.5`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `burnban` data last changed
 
 ## Meta
 

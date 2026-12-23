@@ -46,7 +46,7 @@ The measured-vs-modeled air-quality disclosure also lives here.
 - Canonical `https://crosbynews.com/about` · Spanish `/es/about`
 - `hreflangTags("/about")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: monthly`, `priority: 0.5`, no `lastmod`
+- `sitemap.xml`: yes — no `<lastmod>`, because no feed dates the page
 
 ## Meta
 

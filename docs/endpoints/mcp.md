@@ -144,6 +144,15 @@ description names Goose Creek near McNair among the gauges with a page), and `ge
 construction. `scripts/test-mcp-server.mjs` fails if any tool name is missing
 from llms.txt, the agent skill, `/developers` (both languages) or README.
 
+Since 1.12.5 (2026-12-23 audit, LIVE-15) the texts of `get_alerts`,
+`get_river_levels`, `get_fishing`, `get_air_quality`, `get_traffic`,
+`get_burn_ban` and `get_tropical_outlook` say when their data was read, because an
+agent repeats the text and not the fields. An all-clear comes only from a recent
+reading: past the limits in `src/lib/freshness.js` the text says since when the
+source has not been checked and where to look. `get_tropical_outlook` also gives a
+storm's `movementMph`, and `get_fishing` tells a silent oxygen sensor from a station
+without one.
+
 - Every tool carries `MCP_READ_ONLY` annotations (`readOnlyHint: true`,
   `openWorldHint: false`) so clients can skip per-call confirmation, plus
   `annotations.title` — the field the Anthropic directory reads for its listing.

@@ -50,7 +50,7 @@ or anywhere else on the site. See `docs/endpoints/api/mcp-usage.md`.
   header like every other content page. `PAGE_PATHS` matches on pathname, not
   method, so a `POST /mcp` JSON-RPC response carries it too — inert for MCP
   clients, which read the body and the `mcp-*` headers.
-- **In `sitemap.xml`** — `changefreq: monthly`, `priority: 0.4`, both languages.
+- **In `sitemap.xml`**, both languages, with no `<lastmod>`.
 - **Indexable.** The old `noindex` meta was removed 2026-07-13 so Google's AI
   Overviews / AI Mode can cite `/mcp` as a supporting link — a page must be
   indexed to be AI-citable, and a crawler working from the sitemap has to be

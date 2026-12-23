@@ -19,7 +19,7 @@ import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, weatherTabs, linkRow, scrollBox } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { fetchUv, uvCurrent, uvPeakToday, uvPeakOn, uvFocusDate, uvCategory, ctDateStr, fetchAqi, fetchNearbyOzone,
-         aqiCategory, aqiApiObject, fetchAqiForecast, uvAltSource, uvAttributionHtml, uvAttributionMd, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
+         aqiCategory, aqiApiObject, fetchAqiForecast, uvAltSource, uvAttributionHtml, uvAttributionMd, openMeteoHtml, openMeteoMd, uvSourceInfo, uvForExport, applyCloudCover, skyCoverByHour } from "./air.js";
 import { pollenCatLabel, pollenCatRank } from "./pollen.js";
 import { climateHtml, climateMarkdown } from "./climate.js";
 
@@ -447,7 +447,7 @@ ${topbar("/weather", lang)}
   ${linkRow(lang, [{ path: "/radar", label: "Radar" }, { path: "/rain", label: T(lang, "Rain totals", "Totales de lluvia") }, { path: "/water", label: T(lang, "Water levels", "Niveles de agua") }, { path: "/methods", hash: "#weather", label: T(lang, "How these numbers are made", "Cómo se obtienen estas cifras") }])}
   ${burnban?.status === "Yes" ? `<p class="lead"><span aria-hidden="true">&#128293;</span> ${T(lang, "A burn ban is in effect for Harris County.", "Hay una prohibición de quemas vigente en el condado de Harris.")} <a href="${href("/burn-ban")}">${T(lang, "What the ban covers", "Qué abarca la prohibición")}</a></p>` : ""}
 </main>
-${footer({ page: "/weather", lang, source: T(lang, `Data from the U.S. National Weather Service (<a href="https://weather.gov">weather.gov</a>).`, `Datos del Servicio Meteorológico Nacional de EE. UU. (<a href="https://weather.gov">weather.gov</a>).`) + (uvAltSource(data) ? ` ${uvAttributionHtml(lang, uvAltSource(data))}` : ""), data })}
+${footer({ page: "/weather", lang, source: T(lang, `Data from the U.S. National Weather Service (<a href="https://weather.gov">weather.gov</a>).`, `Datos del Servicio Meteorológico Nacional de EE. UU. (<a href="https://weather.gov">weather.gov</a>).`) + (uvAltSource(data) ? ` ${uvAttributionHtml(lang, uvAltSource(data))}` : "") + (data.aqi?.usAqi != null && !data.aqi.measured ? ` ${openMeteoHtml(lang)}` : ""), data })}
 <script>${HOME_SCRIPT}</script>
 </body>
 </html>`;
@@ -515,6 +515,7 @@ export function renderMarkdown(data, lang, burnban, pollen, climate = null) {
     out.push(T(lang, "## Sun, air and pollen", "## Sol, aire y polen"));
     for (const r of rows) out.push(`- ${r.href ? `[${r.label}](${SITE}${r.href})` : r.label}: ${r.value}${r.note ? ` (${r.note})` : ""}`);
     if (uvAltSource(data)) out.push("", `_${uvAttributionMd(lang, uvAltSource(data))}_`);
+    if (data.aqi?.usAqi != null && !data.aqi.measured) out.push("", `_${openMeteoMd(lang)}_`);
     out.push("");
   }
 

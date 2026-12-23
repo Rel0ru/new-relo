@@ -41,7 +41,7 @@ numbers point at poison.org; `ready.gov`, `disasterassistance.gov` and
 - Canonical `https://crosbynews.com/emergency` · Spanish `/es/emergency`
 - `hreflangTags("/emergency")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: monthly`, `priority: 0.5`, no `lastmod`
+- `sitemap.xml`: yes — no `<lastmod>`, because no feed dates the page
 
 ## Meta
 

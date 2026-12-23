@@ -409,6 +409,11 @@ export const AQI_POLLUTANTS = {
   so2: ["sulfur dioxide", "dióxido de azufre"],
   co: ["carbon monoxide", "monóxido de carbono"],
 };
+// Open-Meteo's licence asks for a link next to its data wherever it is shown
+// (open-meteo.com/en/license), on a page and in what an agent repeats.
+export const OPEN_METEO = { url: "https://open-meteo.com/", credit: "Air quality data by Open-Meteo.com (https://open-meteo.com/)", license: "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)" };
+export const openMeteoHtml = (lang) => T(lang, `Modeled air quality by <a href="${OPEN_METEO.url}">Open-Meteo</a>.`, `Calidad del aire modelada por <a href="${OPEN_METEO.url}">Open-Meteo</a>.`);
+export const openMeteoMd = (lang) => T(lang, `Modeled air quality by [Open-Meteo](${OPEN_METEO.url}).`, `Calidad del aire modelada por [Open-Meteo](${OPEN_METEO.url}).`);
 // Open-Meteo sub-AQI field → canonical token.
 export const OPENMETEO_AQI_FIELDS = {
   us_aqi_pm2_5: "pm25",
@@ -685,8 +690,8 @@ export function aqiSourceNote(aqi, lang = "en") {
         : "";
     return T(
       lang,
-      `Crosby has no air monitor of its own. Each pollutant is read from the nearest ${agency} monitor reporting it to AirNow in the ${area} area${siteList ? ` (${siteList})` : ""}. These are real measurements for the area, taken some miles from Crosby.`,
-      `Crosby no tiene un monitor de aire propio. Cada contaminante se toma del monitor de ${agency} más cercano que lo reporta a AirNow en el área ${area}${siteList ? ` (${siteList})` : ""}. Son mediciones reales del área, tomadas a algunas millas de Crosby.`
+      `Crosby has no air monitor of its own. Each pollutant is read from the nearest ${agency} monitor reporting it to AirNow in the ${area} area${siteList ? ` (${siteList})` : ""}. These are real measurements for the area, taken some miles from Crosby. They are preliminary: the agencies that run the monitors have not reviewed them yet.`,
+      `Crosby no tiene un monitor de aire propio. Cada contaminante se toma del monitor de ${agency} más cercano que lo reporta a AirNow en el área ${area}${siteList ? ` (${siteList})` : ""}. Son mediciones reales del área, tomadas a algunas millas de Crosby. Son preliminares: las agencias que operan los monitores aún no las han revisado.`
     );
   }
   return T(
@@ -825,8 +830,9 @@ export function aqiApiObject(aqi) {
     reportingArea: aqi.reportingArea ?? null,
     observed: aqi.observed ?? null,
     source: aqi.measured
-      ? "EPA/AirNow measured monitors — closest reporting monitor per pollutant in the Houston-Galveston-Brazoria area (nearest official monitors to Crosby)"
+      ? "EPA/AirNow measured monitors — closest reporting monitor per pollutant in the Houston-Galveston-Brazoria area (nearest official monitors to Crosby). Preliminary readings"
       : "Open-Meteo (CAMS-based model); modeled forecast used when AirNow isn't reporting",
+    ...(aqi.measured ? {} : { attribution: OPEN_METEO.credit, license: OPEN_METEO.license }),
     nearbyMonitor: aqi.nearby
       ? {
           site: aqi.nearby.site,
@@ -1170,7 +1176,7 @@ export function airMarkdown(weather, lang, outages = null, sensors = null) {
   out.push(...airOutageHistoryMd(outages, lang));
   out.push(
     "---",
-    `${aqi?.measured ? T(lang, "Source: EPA/AirNow measured monitors (Houston metro reporting area).", "Fuente: monitores medidos de EPA/AirNow (área de reporte del área metropolitana de Houston).") : T(lang, "Source: Open-Meteo modeled forecast (AirNow fallback).", "Fuente: pronóstico modelado de Open-Meteo (respaldo de AirNow).")} · [${T(lang, "Pollen", "Polen")}](${canonicalFor("/pollen", lang)}) · [crosbynews.com](${canonicalFor("/", lang)})`
+    `${aqi?.measured ? T(lang, "Source: EPA/AirNow measured monitors (Houston metro reporting area).", "Fuente: monitores medidos de EPA/AirNow (área de reporte del área metropolitana de Houston).") : openMeteoMd(lang)} · [${T(lang, "Pollen", "Polen")}](${canonicalFor("/pollen", lang)}) · [crosbynews.com](${canonicalFor("/", lang)})`
   );
   return out.join("\n");
 }

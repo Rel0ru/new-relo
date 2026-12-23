@@ -61,7 +61,7 @@ eq(fishingNote(station({ do: 9, tempC: 21.6, turb: 18.4 }), "en"), "", "healthy 
 eq(fishingNote(station({ do: 9, tempC: 21.6, turb: 60 }), "en"), "The water is stained, which suits baits with scent or vibration.", "a note is a full sentence");
 eq(
   fishingNote(station({ do: 3.2, tempC: 30, turb: 4 }), "en"),
-  "Oxygen is low and fish are likely sluggish, so try early morning or near inflows. The water is warm at 86°F, so try deeper, shaded water at midday. The water is clear, which suits lighter, natural-looking baits.",
+  "Oxygen is low and fish are likely sluggish, so try late afternoon or near inflows. The water is warm at 86°F, so try shade or moving water at midday. The water is clear, which suits lighter, natural-looking baits.",
   "low oxygen, warm and clear water give three sentences",
 );
 

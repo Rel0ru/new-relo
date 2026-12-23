@@ -49,7 +49,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/calendar` · Spanish `/es/calendar`
 - `hreflangTags("/calendar")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: daily`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `calendar` data last changed
 
 ## Meta
 

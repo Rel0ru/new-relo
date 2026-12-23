@@ -239,7 +239,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/pollen` · Spanish `/es/pollen`
 - `hreflangTags("/pollen")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: daily`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `pollen` data last changed
 
 ## Meta
 

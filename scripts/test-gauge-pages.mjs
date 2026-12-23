@@ -288,7 +288,8 @@ const get = async (path, accept = "text/html") => {
   const md = await (await h2.get("/water/goose-creek-mcnair", { headers: { accept: "text/markdown" } })).text();
   ok(md.includes("- Reading not available right now. Last reading this site recorded: 15.35 ft, Nov 10, 2026"), "goose: Markdown last reading");
   const water = await (await h2.get("/water", { headers: { accept: "text/html" } })).text();
-  const card = water.slice(water.indexOf("Goose Creek near McNair"), water.indexOf("Goose Creek near McNair") + 900);
+  const at = water.indexOf("Goose Creek near McNair", water.indexOf('<div class="gauges">'));
+  const card = water.slice(at, at + 900);
   ok(card.includes('<p class="gauge-meta">Reading not available right now</p>'), "/water: a card with no reading says so, with no time and no dangling separator");
   const plain = await createHarness({ mutate: (v) => { Object.assign(v.water.gauges.find((g) => g.lid === "GMKT2"), { stage: null, category: "obs_not_current", validTime: null }); } });
   ok((await (await plain.get("/water/goose-creek-mcnair", { headers: { accept: "text/html" } })).text()).match(/<p class="now-meta">([^<]*)<\/p>/)?.[1] === "Reading not available right now", "goose: with nothing recorded either, it says so once");

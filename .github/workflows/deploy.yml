@@ -234,6 +234,16 @@ jobs:
       # Runs the shipped scripts with a clock and a server made by hand. Pure node.
       - name: Check old pages
         run: node scripts/test-old-page.mjs
+      # An all-clear needs a recent reading, on every page, in Markdown and in the
+      # agent tools; a warning keeps its date; a silent gauge or sensor is named.
+      # Pure node.
+      - name: Check old data
+        run: node scripts/test-old-data.mjs
+      # Modeled air quality links Open-Meteo wherever it shows, AirNow's readings
+      # are called preliminary, and no statement of terms calls every source public
+      # domain. Pure node.
+      - name: Check credits
+        run: node scripts/test-credits.mjs
       # The only public route that writes to KV: push-service hosts only, the
       # endpoint and a date stored, and the cron waking every subscriber past
       # the first list() page. Pure node.
