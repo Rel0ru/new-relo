@@ -4,7 +4,7 @@ A full audit of crosbynews.com and this repository, one day after the
 2026-12-22 audit. Nothing had merged since (`main` at `4f2091c`, #383). What had
 changed was the weather: Tornado Watch 732 covered Crosby from 2:38 PM to
 6:51 PM CST on Dec 22, the first severe alert since Web Push launched. So this
-audit asked what the site does in a storm: every page in 13 states built from
+audit asked what the site does in a storm: every page in 16 states built from
 real NWS messages, a phone with no connection, a tab left open, a feed that has
 stopped, and what the official hurricane maps say about Crosby.
 
@@ -64,7 +64,7 @@ no error in 7,310 invocations since the last deploy. The eight fixes of
 | ID | Live evidence today | Holds |
 |---|---|---|
 | UI-14 | Watch 732's stored `ends` drove its end time; the harness shows it on every surface | Yes |
-| LIVE-9 | `/api/health` lists `alerts` apart from `weather`; both ok on every tick since the deploy | Yes |
+| LIVE-9 | `/api/health` lists `alerts` apart from `weather`, both ok; on Dec 22, 84 of 84 refreshes had been stored by 8:45 PM | Yes |
 | LIVE-10 | Watch 732 sent no push (watches do not); `test-push` pins one per warning | Yes |
 | DATA-12 | 0 rows with `expires < issued`; watch 732 issued 20:38Z, when it was sent | Yes |
 | UI-15 | `/calendar` lists the winter break once | Yes |
