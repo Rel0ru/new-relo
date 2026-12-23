@@ -117,7 +117,9 @@ export const ALERT_BANNER_CSS = `
 export function alertsHtml(data, lang, burnban, severe) {
   const alerts = data.alerts ?? [];
   // The page's dominant message is the current status: a big reassuring green
-  // panel when all-clear, or the active alerts when there are any. Alert event
+  // panel when all-clear, or the active alerts when there are any. An alert says
+  // until when and what to do before NWS's own text, which on a phone filled two
+  // screens above them until the 2026-12-23 audit. Alert event
   // names + body text stay in NWS's official English (no translation of
   // life-safety wording); only the surrounding labels are localized.
   const status = alerts.length
@@ -132,9 +134,9 @@ export function alertsHtml(data, lang, burnban, severe) {
     <article class="alert">
       <h3><span aria-hidden="true">&#9888;</span> ${inEnglish(lang, esc(a.event))}</h3>
       ${a.headline ? `<p class="headline">${inEnglish(lang, esc(a.headline))}</p>` : ""}
-      ${a.description ? `<p>${inEnglish(lang, nl2br(a.description))}</p>` : ""}
-      ${a.instruction ? `<p class="instruction"><strong>${T(lang, "What to do:", "Qué hacer:")}</strong> ${inEnglish(lang, nl2br(a.instruction))}</p>` : ""}
       ${alertUntil(a, lang) ? `<p class="meta">${T(lang, "In effect", "Vigente")} ${alertUntil(a, lang, (iso) => timeTag(iso, `${fullTime(iso, lang)} CT`))}</p>` : ""}
+      ${a.instruction ? `<p class="instruction"><strong>${T(lang, "What to do:", "Qué hacer:")}</strong> ${inEnglish(lang, nl2br(a.instruction))}</p>` : ""}
+      ${a.description ? `<p>${inEnglish(lang, nl2br(a.description))}</p>` : ""}
     </article>`
       )
       .join("")}</section>`
@@ -193,7 +195,7 @@ ${JSONLD_SITE}
   .alert h3 { margin:0 0 0.3rem; color:#a3271b; }
   .alert .headline { font-weight:700; }
   .alert .instruction { background:rgba(255,255,255,0.65); border-radius:6px; padding:0.5rem 0.7rem; }
-  .alert .meta { font-size:0.8rem; color:var(--muted); }
+  .alert .meta { font-size:0.85rem; color:var(--muted); }
   @media (prefers-color-scheme: dark) { .alert { background:#2a1715; } .alert h3 { color:#ff9b8c; } .alert .instruction { background:rgba(0,0,0,0.25); } }
 
   /* Reference section — deliberately calm/muted so it reads as a glossary,
@@ -269,9 +271,9 @@ export function alertsMarkdown(data, lang, burnban, severe) {
     for (const a of alerts) {
       out.push(`### ${a.event}`);
       if (a.headline) out.push(`**${a.headline}**`, "");
-      if (a.description) out.push(String(a.description).replace(/\s*\n\s*/g, " "), "");
-      if (a.instruction) out.push(`${T(lang, "What to do:", "Qué hacer:")} ${String(a.instruction).replace(/\s*\n\s*/g, " ")}`, "");
       if (alertUntil(a, lang)) out.push(`_${T(lang, "In effect", "Vigente")} ${alertUntil(a, lang)}_`, "");
+      if (a.instruction) out.push(`${T(lang, "What to do:", "Qué hacer:")} ${String(a.instruction).replace(/\s*\n\s*/g, " ")}`, "");
+      if (a.description) out.push(String(a.description).replace(/\s*\n\s*/g, " "), "");
     }
   } else {
     out.push(alertsChecked(data) ? T(lang, "None right now.", "Ninguna en este momento.") : alertsUncheckedText(data, lang), "");
