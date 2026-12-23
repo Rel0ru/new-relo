@@ -156,7 +156,10 @@ await h.env.WEATHER.put("tropics", JSON.stringify({ ...(await h.env.WEATHER.get(
   const got = await fetchTropics().finally(() => { globalThis.fetch = offline; console.error = err; });
   const before = await h.env.WEATHER.get("tropics");
   h.kv.store.set("tropics", JSON.stringify(got));
-  const plain = async (path) => (await text(path, { headers: { accept: "text/html" } })).body.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const plain = async (path) => {
+    const { body } = await text(path, { headers: { accept: "text/html" } });
+    return body.slice(body.indexOf("<main"), body.indexOf("</main>")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  };
   const en = await plain("/tropics");
   const es = await plain("/es/tropics");
   check("a stationary storm is barely moving, never N", en.includes("Tropical Storm Melissa Max sustained winds 45 mph Central pressure 1001 mb Position 16.0°N, 75.5°W Movement Barely moving"), en.slice(en.indexOf("Melissa"), en.indexOf("Melissa") + 200));

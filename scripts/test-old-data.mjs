@@ -29,7 +29,7 @@ const iso = (ms) => new Date(ms).toISOString();
 // The page's own text, without tags, styles or the shared header and footer.
 const page = async (path) => {
   const html = await (await h.get(path, { headers: { accept: "text/html" } })).text();
-  return html.slice(html.indexOf("<main"), html.indexOf("</main>")).replace(/<[^>]+>/g, " ").replace(/&middot;/g, "·").replace(/&amp;/g, "&").replace(/&deg;/g, "°").replace(/\s+/g, " ").replace(/ ([.,])/g, "$1");
+  return html.slice(html.indexOf("<main"), html.indexOf("</main>")).replace(/<[^>]+>/g, " ").replace(/&middot;/g, "·").replace(/&deg;/g, "°").replace(/&amp;/g, "&").replace(/\s+/g, " ").replace(/ ([.,])/g, "$1");
 };
 const raw = async (path) => (await h.get(path, { headers: { accept: "text/html" } })).text();
 const md = async (path) => (await (await h.get(`${path}?format=md`)).text()).replace(/\s+/g, " ");

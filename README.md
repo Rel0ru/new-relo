@@ -169,7 +169,7 @@ the Anthropic connector-directory submission packet is
   exception: it is written
   out-of-band, because Google News blocks Worker IPs.
 - Data: U.S. National Weather Service (public domain), NOAA NWPS and NHC,
-  EPA (UV, uvindexapi.com fallback under CC BY-SA 4.0, then OpenUV.io), EPA/AirNow (measured air quality and TCEQ's forecast, Open-Meteo modeled fallback), PurpleAir (nearby sensors, EPA-corrected, on `/air` only),
+  EPA (UV, uvindexapi.com fallback under CC BY-SA 4.0, then OpenUV.io), EPA/AirNow (measured air quality and TCEQ's forecast, Open-Meteo modeled fallback under CC BY 4.0), PurpleAir (nearby sensors, EPA-corrected, on `/air` only),
   the Houston Health Department (pollen & mold), the Texas A&M Forest Service
   (burn-ban status), the U.S. Geological Survey (fishing-water conditions),
   the Texas Commission on Environmental Quality via the Water Quality Portal

@@ -34,7 +34,9 @@ for (const path of ["/api/air", "/api/weather"]) {
   const a = JSON.parse(await read(h, path)).airQuality;
   ok(a.attribution === "Air quality data by Open-Meteo.com (https://open-meteo.com/)" && a.license === "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)", `${path}: carries the credit and the licence, got ${a.attribution} | ${a.license}`);
 }
-for (const name of ["get_air_quality", "get_current_conditions"]) ok((await tool(h, name)).includes("https://open-meteo.com/"), `${name}: the text an agent repeats has the link`);
+for (const [name, words] of [["get_air_quality", "Air quality data by Open-Meteo.com (https://open-meteo.com/)."], ["get_current_conditions", "Air quality (modeled by Open-Meteo, https://open-meteo.com/) US AQI 60 (Moderate)."]]) {
+  ok((await tool(h, name)).includes(words), `${name}: the text an agent repeats has the link`);
+}
 
 // --- measured air quality: preliminary, and no Open-Meteo ---------------------------------
 h = await at(true);
