@@ -223,6 +223,17 @@ jobs:
       # event itself ends, and never "none" when nobody could check. Pure node.
       - name: Check alert refresh and end times
         run: node scripts/test-alert-refresh.mjs
+      # What the site says while alerts are in effect, against eleven messages as
+      # NWS sent them: the warning named before the watch, its own words and
+      # times, replaced and test messages dropped, the list read every minute and
+      # read live for a phone a warning has just woken. Pure node.
+      - name: Check storm alerts
+        run: node scripts/test-storm-alerts.mjs
+      # A page that has gone old says so: live pages reload while open, and a page
+      # shown without a connection says when it is from and hides its all-clears.
+      # Runs the shipped scripts with a clock and a server made by hand. Pure node.
+      - name: Check old pages
+        run: node scripts/test-old-page.mjs
       # The only public route that writes to KV: push-service hosts only, the
       # endpoint and a date stored, and the cron waking every subscriber past
       # the first list() page. Pure node.

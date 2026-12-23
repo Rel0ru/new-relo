@@ -132,9 +132,11 @@ export async function recordAlerts(env, alerts, nowIso = new Date().toISOString(
       ),
     );
     if (v) {
-      // A cancellation or expiration ends the event when it was sent, whatever
-      // the earlier messages said.
-      const ended = v.action === "CAN" || v.action === "EXP";
+      // A cancellation, an expiration or a replacement by another alert (UPG)
+      // ends the event when it was sent, whatever the earlier messages said.
+      // UPG was missed until the 2026-12-23 audit (DATA-15), so a freeze watch
+      // raised to a warning was filed as lasting to the watch's own end.
+      const ended = v.action === "CAN" || v.action === "EXP" || v.action === "UPG";
       const expires = ended ? (a.sent ?? nowIso) : (v.ends || a.ends || a.expires || null);
       stmts.push(eventStmt.bind(year, v.wfo, v.phenomena, v.significance, v.etn, scopeOf(v, a), a.event, issuedAt(v.begins, a.sent ?? nowIso), expires ? new Date(expires).toISOString() : null, ended ? 1 : 0));
     }

@@ -140,13 +140,28 @@ async function main() {
     console.log("Phase 2 — navigate offline (server killed):");
     browser = await chromium.launchPersistentContext(profile, { executablePath: CHROMIUM });
     page = await browser.newPage();
+    // A copy under a minute old may still come from the browser's own cache,
+    // which is no older than the page says. Cleared, so the worker answers.
+    await (await browser.newCDPSession(page)).send("Network.clearBrowserCache");
+    // The saved copy says when it is from and hides what was true only then
+    // (2026-12-23 audit, LIVE-11).
+    const old = async (path, words) => {
+      const note = await page.locator("main > .page-old:first-child").innerText().catch(() => "");
+      const clear = await page.locator(".status-ok, .all-clear, .hub-water.w-normal").evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.innerText));
+      if (note.startsWith(words) && !clear.length) ok(`${path} says it is a saved copy, and shows no all-clear`);
+      else bad(`${path} offline: note "${note.slice(0, 80)}", all-clears still visible: ${JSON.stringify(clear)}`);
+    };
     const title = async (path) => {
       await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
       return (await page.title()).trim();
     };
     // Precached pages serve their own cached copy (correct per-language title).
     if ((await title("/alerts")).includes("Weather Alerts")) ok("/alerts served its cached page"); else bad(`/alerts wrong: "${await page.title()}"`);
+    await old("/alerts", "No internet connection. This page was saved ");
     if ((await title("/es/alerts")).includes("Alertas")) ok("/es/alerts served its cached Spanish page"); else bad(`/es/alerts wrong: "${await page.title()}"`);
+    await old("/es/alerts", "Sin conexión a internet. Esta página se guardó el ");
+    // What a notification opens, with the connection already gone.
+    if ((await title("/alerts?now=1")).includes("Weather Alerts")) ok("/alerts?now=1 served the saved /alerts"); else bad(`/alerts?now=1 wrong: "${await page.title()}"`);
     // Uncached path falls back to the language hub, not a browser error. Match
     // the hub title positively — "News & Schools" is unique to the hub (the
     // real /water page title is "Crosby, TX Water Levels"; note the hub title
@@ -154,6 +169,7 @@ async function main() {
     const waterTitle = await title("/water");
     if (/News & Schools/.test(waterTitle)) ok(`uncached /water fell back to the hub ("${waterTitle}")`);
     else bad(`/water offline fallback wrong: "${waterTitle}"`);
+    await old("/water, the hub's copy", "No internet connection. This page was saved ");
     // Spanish uncached path falls back to the Spanish hub.
     const esWater = await title("/es/water");
     if (/noticias y escuelas/.test(esWater)) ok(`uncached /es/water fell back to the Spanish hub ("${esWater}")`);

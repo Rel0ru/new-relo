@@ -4,21 +4,48 @@
 // not to this file. Reformatting them silently ships broken client code that
 // `node --check` cannot see. Edit the content, never the framing.
 
-// Homepage inline script (15-min auto-refresh + WebMCP tool registration). Kept
+// Keeps an open page current. The shared footer adds it to every page the
+// registry gives a `reload` interval, passed in data-minutes, with the words to
+// show when the page is due and the site does not answer in data-late.
+//
+// Only / and /weather reloaded until the 2026-12-23 audit (LIVE-16), while
+// /alerts and /tropics said they checked again by themselves. It goes by the
+// clock, not a timer, because a locked phone stops timers: a page looked at again
+// an hour later reloads at once. It asks the site for a small file first, so with
+// no connection the page stays, marked as old, instead of becoming the browser's
+// error page. (In JS rather than a meta-refresh tag, which search engines flag.)
+export const RELOAD_SCRIPT = `
+(function () {
+  var d = document.currentScript.dataset;
+  var loaded = Date.now(), due = loaded + d.minutes * 60000, asking = false;
+  function late() {
+    if (document.querySelector(".page-old")) return;
+    var main = document.querySelector("main"), note = document.createElement("p");
+    var at = new Date(loaded).toLocaleString(document.documentElement.lang, { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    note.className = "page-old";
+    note.setAttribute("role", "status");
+    note.textContent = d.late.replace("{time}", at + " CT");
+    main.insertBefore(note, main.firstChild);
+    document.documentElement.classList.add("is-old");
+  }
+  function check() {
+    if (asking || Date.now() < due || document.visibilityState !== "visible") return;
+    asking = true;
+    fetch("/favicon-32.png", { method: "HEAD", cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); location.reload(); })
+      .catch(function () { asking = false; late(); });
+  }
+  setInterval(check, 30000);
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+})();
+`;
+
+// Homepage inline script (service worker + WebMCP tool registration). Kept
 // as one constant so its Content-Security-Policy hash can be derived from the
 // exact bytes that ship — the same can't-drift trick used for the SKILL.md
 // digest. Editing this string automatically changes the CSP hash to match.
 export const HOME_SCRIPT = `
-// Auto-refresh the page every 15 minutes to keep the forecast current.
-// (Done in JS rather than a meta-refresh http-equiv tag, which search engines
-// flag.) Only reloads a foreground tab, so a background tab isn't thrashed.
-setTimeout(function () {
-  if (document.visibilityState === "visible") location.reload();
-  else document.addEventListener("visibilitychange", function once() {
-    if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", once); location.reload(); }
-  });
-}, 900000);
-
 // Offline resilience: register the service worker (storm-time cache of the
 // hub + alerts — see SW_SCRIPT). Progressive enhancement: rejected/absent
 // registration is silently ignored.
@@ -144,6 +171,11 @@ export const PUSH_CLIENT_SCRIPT = `
       return caches.open("crosby-push").then(function (c) { return c.put("/push-lang", new Response(lang)); }).catch(function () {});
     } catch (e) { return Promise.resolve(); }
   }
+  // Leaves the time for the service worker: only the wake-up that confirms this
+  // subscription may say that no warning is in effect.
+  function markConfirm() {
+    try { return caches.open("crosby-push").then(function (c) { return c.put("/push-confirm", new Response(String(Date.now()))); }).catch(function () {}); } catch (e) { return Promise.resolve(); }
+  }
   function dropPushLang() {
     try { return caches.delete("crosby-push").catch(function () {}); } catch (e) { return Promise.resolve(); }
   }
@@ -184,6 +216,7 @@ export const PUSH_CLIENT_SCRIPT = `
         // Before the subscribe call: its confirming wake-up reaches the
         // service worker before the call returns.
         await savePushLang();
+        await markConfirm();
         // The site stores a subscription only once its push service accepts a
         // wake-up, and not past a cap. When it refuses, drop the browser's copy
         // too, or the next visit would read it as alerts being on.

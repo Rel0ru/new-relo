@@ -1,4 +1,7 @@
-// The */15 cron. Each refresh gets its OWN try/catch so one failing upstream
+// Two crons. Every minute, alertTick() reads the NWS alert list and nothing else.
+// Every 15 minutes, the full tick below refreshes every feed.
+//
+// The full tick: each refresh gets its OWN try/catch so one failing upstream
 // never blocks the others, and every fetcher throws rather than writing a
 // partial snapshot — so an outage keeps the last good data instead of wiping
 // it. News is NOT refreshed here: Google News blocks Worker IPs, so that key
@@ -28,7 +31,8 @@
 // actually changed rather than when it was last rewritten.
 
 import { KV_KEY, LAT, LON, TZ } from "./config.js";
-import { fetchWeatherParts, getJson } from "./features/weather.js";
+import { ALERTS_KV_KEY, fetchAlerts, fetchWeatherParts, getJson, storeAlerts } from "./features/weather.js";
+import { actualAlerts } from "./lib/alert-status.js";
 import { fetchCalendar, calendarDue, CALENDAR_KV_KEY } from "./features/calendar.js";
 import { fetchWaterFull, fetchUsgsPeaks, WATER_KV_KEY, WATER_GAUGES } from "./features/water.js";
 import { fetchRainReadings, RAIN_STATION } from "./features/rain.js";
@@ -61,7 +65,34 @@ export function airVerdict(aqi) {
   return { ok: true };
 }
 
+// The alert list once a minute, between the full ticks. It was read every 15
+// minutes until the 2026-12-23 audit (LIVE-13): the site's own record shows it
+// first saw NWS's last twelve messages 1 to 15 minutes after NWS sent them, eight
+// on average, while a tornado warning here lasts 35 minutes on average and the
+// shortest lasted 16. One NWS request and one KV write a minute. A failed read
+// changes nothing and is tried again the next minute.
+export const ALERT_CRON = "* * * * *";
+export async function alertTick(event, env) {
+  if (new Date(event?.scheduledTime ?? Date.now()).getUTCMinutes() % 15 === 0) return; // the full tick reads them
+  let alerts;
+  try {
+    alerts = await fetchAlerts();
+  } catch (e) {
+    console.error("Alert check failed:", e && e.message);
+    return;
+  }
+  // Side by side: neither may hold up or stop the other. A phone the push wakes
+  // reads the list from NWS itself (fetchAlertsNow()), not the copy stored here.
+  const jobs = { store: storeAlerts(env, alerts), push: pushSevereAlerts(env, alerts) };
+  await Promise.all(Object.entries(jobs).map(([name, job]) => job.catch((e) => console.error(`Alert check ${name} failed:`, e && e.stack))));
+}
+
+// How old the minute check's list may be before the full tick reports that the
+// check has stopped: several missed minutes, and the minute KV may lag.
+const ALERT_CHECK_LATE_MS = 10 * 60 * 1000;
+
 export async function scheduled(event, env, ctx) {
+    if (event?.cron === ALERT_CRON) return alertTick(event, env);
     // Refresh the weather cache. News is NOT fetched here — it's written to the
     // KV "news" key out-of-band by scripts/fetch-news.mjs (a Claude routine),
     // because Google News blocks Worker IPs. The Worker only renders that key.
@@ -89,7 +120,11 @@ export async function scheduled(event, env, ctx) {
       if (alertsError) run.failed("alerts", alertsError);
       else {
         seen.alerts = data.alerts;
-        run.ok("alerts");
+        // The minute check has no row of its own: a list it has not stored for ten
+        // minutes means it has stopped, and only this tick is reading alerts.
+        const minute = await env.WEATHER.get(ALERTS_KV_KEY, "json").catch(() => null);
+        if (minute && Date.now() - Date.parse(minute.updated) > ALERT_CHECK_LATE_MS) run.failed("alerts", new Error(`the once-a-minute check last stored a list at ${minute.updated}, so alerts are being read only every 15 minutes`));
+        else run.ok("alerts");
       }
       const air = airVerdict(data.aqi);
       if (air.ok) run.ok("air");
@@ -98,8 +133,8 @@ export async function scheduled(event, env, ctx) {
       else if (uvOk) run.failed("uv", `EPA's hourly UV product is unavailable (${data.uv.degraded}); ${{ uvindexapi: "showing uvindexapi.com's hourly forecast instead", openuv: "showing OpenUV.io's hourly forecast instead (uvindexapi.com is down too)" }[data.uv.source] || "showing EPA's daily peak forecast only"}`);
       else run.failed("uv", "EPA UV fetch returned nothing (see Worker logs)");
       // With freshly read alerts, wake push subscribers for any NEW severe
-      // warning, whether or not the forecast beside them came back. Independent of the writes below; a push failure is logged and
-      // never blocks the cache refresh (own try/catch inside).
+      // warning, whether or not the forecast beside them came back. A push
+      // failure is logged and never blocks the cache refresh.
       try {
         if (!alertsError) await pushSevereAlerts(env, data.alerts);
       } catch (e) {
@@ -396,7 +431,7 @@ async function recordTick(env, seen, run) {
   if (topOfHour) {
     await step("missed alerts", async () => {
       const week = await getJson(`https://api.weather.gov/alerts?point=${LAT},${LON}`);
-      await recordMissedAlerts(env, (week.features ?? []).map((f) => f.properties));
+      await recordMissedAlerts(env, actualAlerts(week.features ?? []));
     });
   }
   if (seen.weather) {

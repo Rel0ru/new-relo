@@ -579,7 +579,7 @@ export function tropicsHtml(data, lang, c = {}) {
             "status-ok",
             "&#10004;",
             T(lang, "Nothing active in the Atlantic", "Nada activo en el Atlántico"),
-            T(lang, "The National Hurricane Center has no named storm in the Atlantic and is not watching any area for one. This page checks again about every hour.", "El Centro Nacional de Huracanes no tiene ninguna tormenta con nombre en el Atlántico ni vigila ninguna zona. Esta página vuelve a revisar más o menos cada hora.")
+            T(lang, "The National Hurricane Center has no named storm in the Atlantic and is not watching any area for one. The outlook is read again about every hour.", "El Centro Nacional de Huracanes no tiene ninguna tormenta con nombre en el Atlántico ni vigila ninguna zona. La perspectiva se vuelve a leer más o menos cada hora.")
           );
 
   // The watch cards. Deliberately NOT styled like the storm cards: an area at

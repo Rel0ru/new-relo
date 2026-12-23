@@ -46,6 +46,7 @@ be read — and the pages built on it do not change between a crawler's visits.
 | `pollen_daily` | HHD count date | when a count is fetched, and hourly from the cache; backfill `scripts/backfill-pollen.mjs` for days the cron missed | the `pollen` snapshot; HHD's count pages for a backfill |
 | `aqi_daily` | Central day: highest index seen, its time and pollutant, measured vs modeled | every tick | the `weather` snapshot's `aqi` |
 | `burnban_periods` | burn ban: start day, end day, where each date came from | on each burn-ban refresh, and hourly from the cache | the `burnban` snapshot |
+| `push_sent` | warning a push notification has gone out for: `pushEventKey()` and when (`migrations/0011_push_sent.sql`). Not a record to show: it stops two overlapping alert checks from waking everyone twice. Nothing about a subscriber | `claimPush()` (`src/push.js`), by the first check to see the warning | the NWS alert list |
 | `source_outages` | outage at an agency the site reads from: the feed it affected, the start dated by the agency's own notice, its page on the outage, the first day this site's record shows the effect, the end and where it came from (`migrations/0010_source_outages.sql`) | by hand, `scripts/seed-source-outages.mjs` (dry run by default, `--apply`); the cron's "air outages" step closes an open air outage on the first day AirNow answers with measured readings again | the agency's notices; this site's own observation for an end (`end_source = 'observed'`) |
 
 ### `aqi_daily`: modeled rows before 2026-12-19
@@ -62,6 +63,13 @@ carry an ISO instant ("2026-12-16T11:00:00Z"), and measured rows AirNow's own
 local stamp ("2026-11-10 22:00 CST"). Open-Meteo's readings are not kept, so
 these rows cannot be re-derived; a page that shows them must state the
 window. Measured rows were always filed by AirNow's own local date.
+
+### `nws_events.expires`: what ends an event
+
+The event's own end, until a message ends it sooner: a cancellation (`CAN`), an
+expiration (`EXP`) or, since 2026-12-23, a replacement by a stronger alert
+(`UPG`) ends it when that message was sent (audit DATA-15). No row on that day
+came from an `UPG`, so nothing needed correcting.
 
 ### `nws_events.scope` — how an event covered Crosby
 

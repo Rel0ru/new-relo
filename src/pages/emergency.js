@@ -41,7 +41,7 @@ export const EMERGENCY = {
       h: "Weather alerts",
       p: ["These are the official warning channels for Crosby and northeast Harris County. Keep Wireless Emergency Alerts turned on in your phone's settings as well. Tornado and flash flood warnings come through even when the cell network is jammed."],
       links: [
-        { href: "/alerts", label: "crosbynews.com/alerts", note: "active NWS alerts for Crosby, refreshed every 15 minutes; also an RSS feed at /alerts.xml" },
+        { href: "/alerts", label: "crosbynews.com/alerts", note: "active NWS alerts for Crosby, read every minute; also an RSS feed at /alerts.xml" },
         { href: "https://www.readyharris.org", label: "ReadyHarris", note: "Harris County emergency management: sign up for official emergency alerts by call, text, or email" },
         { href: "https://www.weather.gov/hgx", label: "NWS Houston/Galveston", note: "the National Weather Service office that issues warnings for Crosby" },
       ],
@@ -139,7 +139,7 @@ export const EMERGENCY_ES = {
       h: "Alertas del clima",
       p: ["Estos son los canales oficiales de aviso para Crosby y el noreste del condado de Harris. Mantén también activadas las Alertas Inalámbricas de Emergencia (WEA) en la configuración de tu teléfono. Los avisos de tornado e inundación repentina llegan aun cuando la red celular está saturada. Las alertas del NWS se publican en inglés."],
       links: [
-        { href: "/es/alerts", label: "crosbynews.com/es/alerts", note: "alertas activas del NWS para Crosby, actualizadas cada 15 minutos; también como feed RSS en /alerts.xml" },
+        { href: "/es/alerts", label: "crosbynews.com/es/alerts", note: "alertas activas del NWS para Crosby, leídas cada minuto; también como feed RSS en /alerts.xml" },
         { href: "https://www.readyharris.org", label: "ReadyHarris", note: "manejo de emergencias del condado de Harris; regístrate para recibir alertas oficiales por llamada, texto o correo" },
         { href: "https://www.weather.gov/hgx", label: "NWS Houston/Galveston", note: "la oficina del Servicio Meteorológico Nacional que emite los avisos para Crosby" },
       ],

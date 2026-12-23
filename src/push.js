@@ -23,9 +23,10 @@
 // refused past PUSH_MAX_SUBSCRIPTIONS.
 
 import { parseVtec } from "./record.js";
+import { alertInEffect } from "./lib/alert-status.js";
 
 export const PUSH_PREFIX = "push:";
-export const PUSH_NOTIFIED_KEY = "push_notified"; // pushEventKey()s already pushed (dedupe)
+export const PUSH_NOTIFIED_KEY = "push_notified"; // pushEventKey()s of the warnings in effect, already pushed
 // Warnings that earn a push — warnings only, never watches/advisories. Kept in
 // sync with PUSH_EVENTS in SW_SCRIPT.
 export const SEVERE_PUSH_EVENTS = new Set([
@@ -126,9 +127,8 @@ export async function vapidAuth(endpoint, env) {
 
 // Send one empty wake-up. 201/202 = accepted; 404/410 = subscription gone
 // (caller prunes). Returns the HTTP status (or 0 on network error or timeout).
-// Subscribers are woken one after another inside the cron, so a push service
-// that holds the connection open would delay everyone after it: each send gets
-// PUSH_SEND_TIMEOUT_MS (2026-12-15 audit, SEC-6).
+// A push service that holds the connection open would delay the subscribers
+// behind it, so each send gets PUSH_SEND_TIMEOUT_MS (2026-12-15 audit, SEC-6).
 export const PUSH_SEND_TIMEOUT_MS = 10000;
 export async function sendPush(subscription, env) {
   try {
@@ -168,19 +168,38 @@ export function pushEventKey(a) {
   return [v.wfo, v.phenomena, v.significance, v.etn, threat].filter(Boolean).join(".");
 }
 
-// Cron hook: if any NEW severe warning is active (not already notified), wake
-// every subscriber once, then remember the warnings so an ongoing one does not
-// re-notify every 15 minutes or on every NWS update. Prunes dead subscriptions
-// and warnings no longer active.
+// Take a warning for this run: true for the first to ask, false once another run
+// has it (push_sent, migrations/0011). VTEC event numbers start over each year,
+// so a claim older than 30 days is another warning's. When D1 cannot answer, push:
+// a second notification is better than none.
+const PUSH_CLAIM_DAYS = 30;
+export async function claimPush(env, key, now = Date.now()) {
+  if (!env.DB) return true;
+  try {
+    const { meta } = await env.DB.prepare("INSERT INTO push_sent (key, at) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET at = excluded.at WHERE push_sent.at < ?3")
+      .bind(key, new Date(now).toISOString(), new Date(now - PUSH_CLAIM_DAYS * 86400000).toISOString())
+      .run();
+    return meta.changes > 0;
+  } catch (e) {
+    console.error("push claim failed:", e && e.message);
+    return true;
+  }
+}
+
+// Cron hook, every minute: if any NEW severe warning is in effect, wake every
+// subscriber once. An ongoing warning does not notify again, on the next minute
+// or on an NWS update: KV remembers the warnings in effect, and claimPush()
+// settles two runs that read KV at the same moment. Prunes dead subscriptions.
 export async function pushSevereAlerts(env, alerts) {
   if (!env.VAPID_PRIVATE_KEY) return; // feature not configured
-  const severe = (alerts ?? []).filter((a) => SEVERE_PUSH_EVENTS.has(a.event));
+  const severe = (alerts ?? []).filter((a) => SEVERE_PUSH_EVENTS.has(a.event) && alertInEffect(a));
   const activeKeys = [...new Set(severe.map(pushEventKey).filter(Boolean))];
   let notified = [];
   try {
     notified = (await env.WEATHER.get(PUSH_NOTIFIED_KEY, "json")) || [];
   } catch {}
-  const fresh = activeKeys.filter((k) => !notified.includes(k));
+  const fresh = [];
+  for (const k of activeKeys) if (!notified.includes(k) && (await claimPush(env, k))) fresh.push(k);
   // Always reconcile the notified set to the warnings active now, so one that
   // clears and is later issued again can notify again.
   const nextNotified = activeKeys.slice();
@@ -199,6 +218,12 @@ export async function pushSevereAlerts(env, alerts) {
   // of up to 100 keys counts as one operation, and prunes stop at
   // PUSH_MAX_PRUNES a dispatch (the rest go next time): at 800 subscriptions
   // the dispatch now costs at most 1 list + 8 gets + 100 deletes.
+  //
+  // PUSH_PARALLEL sends at a time, the most connections a Worker may hold open:
+  // one after another, 800 subscribers would take over a minute. A send the push
+  // service refused for the moment (no answer, 429, 5xx) is tried once more at
+  // the end; until the 2026-12-23 audit it was lost, because the warning was
+  // already marked as pushed (LIVE-13).
   let cursor;
   let prunes = 0;
   const prune = async (name) => {
@@ -206,25 +231,34 @@ export async function pushSevereAlerts(env, alerts) {
     prunes++;
     await env.WEATHER.delete(name);
   };
+  const again = [];
+  const wake = async (list, retry) => {
+    for (let i = 0; i < list.length; i += PUSH_PARALLEL) {
+      await Promise.all(
+        list.slice(i, i + PUSH_PARALLEL).map(async ([name, sub]) => {
+          const status = await sendPush(sub, env);
+          if (status === 404 || status === 410) await prune(name); // gone
+          else if (retry && (status === 0 || status === 429 || status >= 500)) again.push([name, sub]);
+        }),
+      );
+    }
+  };
   do {
     const page = await env.WEATHER.list({ prefix: PUSH_PREFIX, cursor });
     const names = page.keys.map((k) => k.name);
     for (let i = 0; i < names.length; i += PUSH_BULK_GET) {
       const subs = await getJsonBulk(env.WEATHER, names.slice(i, i + PUSH_BULK_GET));
-      for (const [name, sub] of subs) {
-        if (!sub || !sub.endpoint || !pushEndpointAllowed(sub.endpoint)) {
-          await prune(name);
-          continue;
-        }
-        const status = await sendPush(sub, env);
-        if (status === 404 || status === 410) await prune(name); // gone — prune
-      }
+      const good = ([, sub]) => sub && sub.endpoint && pushEndpointAllowed(sub.endpoint);
+      for (const entry of subs) if (!good(entry)) await prune(entry[0]);
+      await wake(subs.filter(good), true);
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
+  await wake(again, false);
 }
 
 export const PUSH_BULK_GET = 100; // KV's limit for one bulk get()
+export const PUSH_PARALLEL = 6;
 export const PUSH_MAX_PRUNES = 100;
 
 // Up to 100 keys in one KV read, as [name, value] pairs in the order asked.

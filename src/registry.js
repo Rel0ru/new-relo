@@ -38,12 +38,15 @@ export const SECTIONS = [
 //   gauge    NWPS location id, for a river-gauge page (served by the shared
 //            gauge handler in router.js and linked from its /water card).
 //            Such a page is dated in /sitemap.xml by its handler's lastmod().
+//   reload   Minutes after which the page reloads itself while it is open and in
+//            front (RELOAD_SCRIPT, added by the shared footer). For pages whose
+//            numbers move within the hour; omit elsewhere.
 //   custom   true when router.js serves the path outside the shared page
 //            handler (the two /mcp explainers, which share a path with the
 //            protocol endpoint).
 export const PAGES = [
   {
-    path: "/", section: "weather", maxAge: 300,
+    path: "/", section: "weather", maxAge: 60, reload: 15,
     name: { en: "Home", es: "Inicio" },
     nav: { en: "Home", es: "Inicio", desktop: true },
     footer: { en: "Home", es: "Inicio" },
@@ -52,7 +55,7 @@ export const PAGES = [
     feeds: ["weather", "water", "news", "calendar", "tropics", "burnban"],
   },
   {
-    path: "/weather", section: "weather", maxAge: 300,
+    path: "/weather", section: "weather", maxAge: 60, reload: 15,
     name: { en: "Weather", es: "Clima" },
     nav: { en: "Weather", es: "Clima", desktop: true },
     desc: { en: "The temperature now, when rain is expected, the next 12 hours, UV, air quality and pollen, and the 7-day forecast.", es: "La temperatura ahora, cuándo se espera lluvia, las próximas 12 horas, UV, calidad del aire y polen, y el pronóstico a 7 días." },
@@ -60,7 +63,7 @@ export const PAGES = [
     feeds: ["weather", "pollen", "climate"],
   },
   {
-    path: "/hourly", section: "weather", maxAge: 300,
+    path: "/hourly", section: "weather", maxAge: 300, reload: 15,
     name: { en: "Hourly Forecast", es: "Pronóstico por hora" },
     nav: { en: "Hourly", es: "Por hora", desktop: false },
     desc: { en: "Full 48-hour hour-by-hour forecast table.", es: "Tabla completa de pronóstico hora por hora de 48 horas." },
@@ -68,14 +71,14 @@ export const PAGES = [
     feeds: ["weather"],
   },
   {
-    path: "/radar", section: "weather", maxAge: 3600,
+    path: "/radar", section: "weather", maxAge: 3600, reload: 15,
     name: { en: "Radar", es: "Radar" },
     nav: { en: "Radar", es: "Radar", desktop: true },
     desc: { en: "Live NWS KHGX radar loop for the Crosby area.", es: "Radar en vivo del NWS KHGX para la zona de Crosby." },
     llms: "Live NWS KHGX (Houston-Galveston) radar loop covering Crosby and northeast Harris County.",
   },
   {
-    path: "/alerts", section: "weather", maxAge: 300,
+    path: "/alerts", section: "weather", maxAge: 60, reload: 5,
     name: { en: "Alerts", es: "Alertas" },
     nav: { en: "Alerts", es: "Alertas", desktop: true },
     desc: { en: "Active NWS weather alerts plus a severe-weather guide.", es: "Alertas meteorológicas activas del NWS más una guía de clima severo." },
@@ -90,14 +93,14 @@ export const PAGES = [
     llms: "The National Weather Service warnings, watches and advisories that covered Crosby, TX — polygon warnings since 2007-10-01, forecast-zone and county products since 2005, river flood warnings for nearby gauges — counted by type and year from the site's own record, with method notes and limits.",
   },
   {
-    path: "/rain", section: "weather", maxAge: 900,
+    path: "/rain", section: "weather", maxAge: 900, reload: 15,
     name: { en: "Rain Totals", es: "Totales de lluvia" },
     nav: { en: "Rain", es: "Lluvia", desktop: false },
     desc: { en: "How much rain has fallen near Crosby, TX: the last 24 hours, the last 7 days, this month and year, and totals by month since 2024.", es: "Cuánta lluvia ha caído cerca de Crosby, TX: las últimas 24 horas, los últimos 7 días, este mes y año, y totales por mes desde 2024." },
     llms: "How much rain has fallen near Crosby, TX, measured every 15 minutes by the USGS weather station at the Lake Houston dam, about 5 miles west of town: the last 24 hours, the last 7 days day by day, the month and year so far, totals by year and month with rain days, and the wettest days since October 2024, with incomplete days marked; plus this month at Houston Intercontinental Airport against its 1991-2020 normal (NOAA), labelled as a different station.",
   },
   {
-    path: "/water", section: "weather", maxAge: 300,
+    path: "/water", section: "weather", maxAge: 300, reload: 15,
     name: { en: "Water Levels", es: "Niveles de agua" },
     nav: { en: "Water Levels", es: "Niveles de agua", desktop: true },
     desc: { en: "Live river and bayou levels with NWS flood stages.", es: "Niveles de ríos y arroyos en vivo con las etapas de inundación del NWS." },
@@ -112,37 +115,37 @@ export const PAGES = [
   // #281), and USGS's gauge at Baytown for Goose Creek (GMKT2), whose own USGS
   // station began only in 2022.
   {
-    path: "/water/cedar-bayou-crosby", section: "weather", maxAge: 900, gauge: "HCDT2",
+    path: "/water/cedar-bayou-crosby", section: "weather", maxAge: 900, reload: 15, gauge: "HCDT2",
     name: { en: "Cedar Bayou near Crosby: flood history", es: "Cedar Bayou cerca de Crosby: historial de inundaciones" },
     desc: { en: "Every crest NOAA lists for Cedar Bayou, its flood stages and warnings, and the current level.", es: "Cada cresta que NOAA registra para Cedar Bayou, sus etapas de inundación, avisos y el nivel actual." },
     llms: "Cedar Bayou near Crosby (NWS gauge HCDT2): every historic crest NOAA publishes, each measured against today's flood stages, river flood warnings for the gauge, the site's own daily readings, the current level, and TCEQ water samples, including two sites TCEQ sampled from 1988 to 1991.",
   },
   {
-    path: "/water/san-jacinto-sheldon", section: "weather", maxAge: 900, gauge: "SHLT2",
+    path: "/water/san-jacinto-sheldon", section: "weather", maxAge: 900, reload: 15, gauge: "SHLT2",
     name: { en: "San Jacinto River near Sheldon: flood history", es: "Río San Jacinto cerca de Sheldon: historial de inundaciones" },
     desc: { en: "Every crest NOAA lists for the San Jacinto near Sheldon, its flood stages and warnings, and the current level.", es: "Cada cresta que NOAA registra para el San Jacinto cerca de Sheldon, sus etapas, avisos y el nivel actual." },
     llms: "San Jacinto River near Sheldon (NWS gauge SHLT2): every historic crest NOAA publishes against today's flood stages, NOAA's flood-impact statements, river flood warnings for the gauge, the site's daily readings, and the current level.",
   },
   {
-    path: "/water/lake-houston", section: "weather", maxAge: 900, gauge: "HSJT2",
+    path: "/water/lake-houston", section: "weather", maxAge: 900, reload: 15, gauge: "HSJT2",
     name: { en: "San Jacinto River at Lake Houston: flood history", es: "Río San Jacinto en Lake Houston: historial de inundaciones" },
     desc: { en: "Every crest NOAA lists for the Lake Houston gauge, and the current lake level.", es: "Cada cresta que NOAA registra para el medidor de Lake Houston y el nivel actual del lago." },
     llms: "San Jacinto River at Lake Houston (NWS gauge HSJT2): every historic crest NOAA publishes for the lake gauge, the site's daily readings, the current level, and water samples: TCEQ's current site and six mid-lake sites USGS sampled from 1983 to 2017. NWS defines no flood stages for this gauge.",
   },
   {
-    path: "/water/east-fork-new-caney", section: "weather", maxAge: 900, gauge: "NCET2",
+    path: "/water/east-fork-new-caney", section: "weather", maxAge: 900, reload: 15, gauge: "NCET2",
     name: { en: "East Fork San Jacinto near New Caney: flood history", es: "Bifurcación Este del San Jacinto cerca de New Caney: historial" },
     desc: { en: "Every crest NOAA lists for the East Fork near New Caney, its flood stages and warnings, and the current level.", es: "Cada cresta que NOAA registra para la Bifurcación Este cerca de New Caney, sus etapas, avisos y el nivel actual." },
     llms: "East Fork San Jacinto River near New Caney (NWS gauge NCET2), upstream of Lake Houston: every historic crest NOAA publishes against today's flood stages, NOAA's flood-impact statements, river flood warnings for the gauge, the site's daily readings, and the current level.",
   },
   {
-    path: "/water/luce-bayou-huffman", section: "weather", maxAge: 900, gauge: "HFFT2",
+    path: "/water/luce-bayou-huffman", section: "weather", maxAge: 900, reload: 15, gauge: "HFFT2",
     name: { en: "Luce Bayou near Huffman: flood history", es: "Luce Bayou cerca de Huffman: historial de inundaciones" },
     desc: { en: "Luce Bayou's yearly flood peaks from a USGS gauge that no longer reports, plus its flood stages, warnings and current level.", es: "Los picos anuales de Luce Bayou de un medidor del USGS que ya no reporta, sus etapas, avisos y el nivel actual." },
     llms: "Luce Bayou near Huffman (NWS gauge HFFT2): the highest flow of each year from 1985 to 2021 at a USGS gauge on the bayou that no longer reports (site 08071280, a different spot and datum, never compared with today's stages), river flood warnings for the gauge, the site's daily readings, the current level, and TCEQ water samples, including two sites TCEQ sampled from 1984 to 2004.",
   },
   {
-    path: "/water/goose-creek-mcnair", section: "weather", maxAge: 900, gauge: "GMKT2",
+    path: "/water/goose-creek-mcnair", section: "weather", maxAge: 900, reload: 15, gauge: "GMKT2",
     name: { en: "Goose Creek near McNair: flood history", es: "Goose Creek cerca de McNair: historial de inundaciones" },
     desc: { en: "Goose Creek's yearly peaks from USGS's gauge at Baytown since 1985, plus its flood stages, warnings and current level.", es: "Los picos anuales de Goose Creek del medidor del USGS en Baytown desde 1985, sus etapas, avisos y el nivel actual." },
     llms: "Goose Creek near McNair (NWS gauge GMKT2): the highest water of each year since 1985 at USGS's Goose Creek gauge at Baytown, about 2 miles downstream (site 08067525, a different spot and datum, never compared with today's stages; flows since 2007), river flood warnings for the gauge, the site's daily readings, the current level, and TCEQ water samples from three sites sampled from 1982 to 1991.",
@@ -154,7 +157,7 @@ export const PAGES = [
     llms: "Depth to groundwater in eleven wells the U.S. Geological Survey measures by hand beside the Lake Houston dam and near Huffman (196 to 2,592 ft deep, in the Chicot, Evangeline and Jasper aquifers), some since 1954: each well's latest static reading and its shallowest and deepest level by decade, each well its own record.",
   },
   {
-    path: "/fishing", section: "weather", maxAge: 300,
+    path: "/fishing", section: "weather", maxAge: 300, reload: 15,
     name: { en: "Fishing Conditions", es: "Condiciones de pesca" },
     nav: { en: "Fishing", es: "Pesca", desktop: false },
     desc: { en: "Live water conditions for the waters people fish near Crosby.", es: "Condiciones del agua para las aguas donde se pesca cerca de Crosby." },
@@ -162,7 +165,7 @@ export const PAGES = [
     feeds: ["fishing", "tides"],
   },
   {
-    path: "/tropics", section: "weather", maxAge: 900,
+    path: "/tropics", section: "weather", maxAge: 900, reload: 15,
     name: { en: "Tropics", es: "Trópicos" },
     nav: { en: "Tropics", es: "Trópicos", desktop: false },
     desc: { en: "Active Atlantic tropical systems from the National Hurricane Center.", es: "Sistemas tropicales activos del Atlántico según el Centro Nacional de Huracanes." },
@@ -178,7 +181,7 @@ export const PAGES = [
     feeds: ["pollen"],
   },
   {
-    path: "/air", section: "weather", maxAge: 600,
+    path: "/air", section: "weather", maxAge: 600, reload: 15,
     name: { en: "Air Quality", es: "Calidad del aire" },
     nav: { en: "Air Quality", es: "Calidad del aire", desktop: false },
     desc: { en: "AQI for the Houston / Crosby area from EPA/AirNow monitors, or a model when they are not reporting, with nearby sensors and TCEQ's forecast.", es: "AQI para la zona de Houston / Crosby de monitores de EPA/AirNow, o de un modelo cuando no reportan, con sensores cercanos y el pronóstico de la TCEQ." },
@@ -186,7 +189,7 @@ export const PAGES = [
     feeds: ["air", "purpleair"],
   },
   {
-    path: "/uv", section: "weather", maxAge: 900,
+    path: "/uv", section: "weather", maxAge: 900, reload: 15,
     name: { en: "UV Index", es: "Índice UV" },
     nav: { en: "UV Index", es: "Índice UV", desktop: false },
     desc: { en: "The EPA's UV index forecast for Crosby: the day's peak, hour by hour, and what each level means.", es: "El pronóstico del índice UV de la EPA para Crosby: el pico del día, hora por hora y qué significa cada nivel." },
@@ -194,7 +197,7 @@ export const PAGES = [
     feeds: ["uv"],
   },
   {
-    path: "/burn-ban", section: "weather", maxAge: 1800,
+    path: "/burn-ban", section: "weather", maxAge: 1800, reload: 15,
     name: { en: "Burn Ban Status", es: "Estado de la prohibición de quemas" },
     nav: { en: "Burn Ban", es: "Prohibición de quemas", desktop: false },
     desc: { en: "Current Harris County outdoor-burning ban status from the Texas A&M Forest Service.", es: "Estado actual de la prohibición de quemas al aire libre del condado de Harris, según el Servicio Forestal de Texas A&M." },
@@ -208,7 +211,7 @@ export const PAGES = [
     llms: "Every past Harris County burn ban this site has found (2005 onward), each start and end date linked to its source: Commissioners Court records, Fire Marshal's Office releases and announcements, news reports. An end no source dates is marked not found.",
   },
   {
-    path: "/news", section: "community", maxAge: 900,
+    path: "/news", section: "community", maxAge: 900, reload: 15,
     name: { en: "News", es: "Noticias" },
     nav: { en: "News", es: "Noticias", desktop: true },
     desc: { en: "Local headlines about Crosby, TX and nearby communities.", es: "Titulares locales sobre Crosby, TX y comunidades cercanas." },
@@ -216,7 +219,7 @@ export const PAGES = [
     feeds: ["news"],
   },
   {
-    path: "/traffic", section: "community", maxAge: 300,
+    path: "/traffic", section: "community", maxAge: 300, reload: 15,
     name: { en: "Roads & Traffic", es: "Caminos y tráfico" },
     nav: { en: "Traffic", es: "Tráfico", desktop: false },
     desc: { en: "Incidents and lane closures on US-90, FM-2100, and IH-10 East, with live cameras.", es: "Incidentes y cierres de carriles en US-90, FM-2100 e IH-10 East, con cámaras en vivo." },
@@ -232,7 +235,7 @@ export const PAGES = [
     feeds: ["calendar"],
   },
   {
-    path: "/sports", section: "community", maxAge: 900,
+    path: "/sports", section: "community", maxAge: 900, reload: 15,
     name: { en: "Sports", es: "Deportes" },
     nav: { en: "Sports", es: "Deportes", desktop: false },
     desc: { en: "Scores, schedules and season records for Crosby High School's varsity teams.", es: "Marcadores, calendarios y récords de los equipos varsity de Crosby High School." },

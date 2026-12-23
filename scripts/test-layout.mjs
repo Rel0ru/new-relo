@@ -8,6 +8,9 @@
 // - At 320 px (WCAG 1.4.10 Reflow's width) no page scrolls sideways, and
 //   every box that scrolls sideways takes focus and has a name (WCAG 2.1.1).
 // - At 320 and 375 px the weather tab row shows the current page's tab.
+// - The same at 320 px with real warnings in effect, traffic incidents and
+//   rivers in flood: until 2026-12-23 /alerts scrolled sideways exactly when it
+//   had something to say (audit, UI-20), because no test page ever had an alert.
 //
 //   node scripts/test-layout.mjs
 //
@@ -20,6 +23,7 @@
 // links overflowed in the second and not the first (2026-11-30).
 
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { createHarness } from "./lib/harness.mjs";
 import { PAGES } from "../src/registry.js";
 import { esPath } from "../src/i18n.js";
@@ -33,10 +37,43 @@ try {
 }
 
 const h = await createHarness();
+const NWS = JSON.parse(readFileSync(new URL("./fixtures/nws/alerts.json", import.meta.url), "utf8"));
+const storm = await createHarness({ mutate: (v) => {
+  const t = Date.parse(v.weather.updated);
+  const iso = (min) => new Date(t + min * 60000).toISOString();
+  v.weather.alerts = ["tornadoWarning", "tornadoWatch", "thunderstormWarning", "flashFloodWarning", "floodWarning", "freezeWarning", "statement"].map((k) => ({ ...NWS[k], sent: iso(-5), onset: iso(k === "freezeWarning" ? 240 : -5), ends: iso(600), expires: iso(600) }));
+  v.traffic.incidents = [
+    { location: "FM-2100 Northbound At US-90", type: "High Water", status: "Verified at 3:10 PM", lanes: "All Mainlanes" },
+    { location: "IH-10 East Eastbound At Crosby Lynchburg Rd", type: "Accident, Heavy Truck", status: "Verified at 3:41 PM", lanes: "2 Mainlane(s), Right Shoulder" },
+  ];
+  v.water.gauges.forEach((g, i) => Object.assign(g, { category: ["minor", "major", "moderate", "action"][i % 4], stage: 54.12 }));
+  v.burnban.status = "Yes";
+} });
+const STORM_PAGES = ["/", "/weather", "/alerts", "/water", "/traffic", "/burn-ban"];
 const failures = [];
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const page = await browser.newPage();
 await page.route("**/*", (r) => (r.request().url().startsWith("https://crosbynews.com/") && r.request().resourceType() === "document" ? r.continue() : r.abort()));
+
+const FONTS = (html) => [["default font", html], ["DejaVu Sans", html.replace("</head>", "<style>*{font-family:'DejaVu Sans',sans-serif !important}</style></head>")]];
+const sideways = () => {
+  const w = document.documentElement.scrollWidth;
+  if (w <= 320) return null;
+  const wide = [...document.querySelectorAll("main *")]
+    .filter((e) => e.getBoundingClientRect().right > 321 && !e.closest(".tbl-wrap, .hourly, pre"))
+    .slice(0, 3)
+    .map((e) => `${e.tagName.toLowerCase()}${e.className ? "." + String(e.className).split(" ")[0] : ""}`);
+  return { w, wide };
+};
+for (const path of STORM_PAGES.flatMap((p) => [p, esPath(p)])) {
+  const html = await (await storm.get(path, { headers: { accept: "text/html" } })).text();
+  for (const [font, doc] of FONTS(html)) {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.setContent(doc, { waitUntil: "domcontentloaded" });
+    const over = await page.evaluate(sideways);
+    if (over) failures.push(`${path} in a storm (${font}): scrolls sideways at 320 px (scrollWidth ${over.w}; ${over.wide.join(", ")})`);
+  }
+}
 
 let pages = 0;
 for (const p of PAGES) {
@@ -55,19 +92,11 @@ for (const p of PAGES) {
     const off = gaps.filter((g) => g !== 16);
     if (off.length) failures.push(`${path}: desktop nav gaps at 1280 px are ${gaps.join(", ")}, want 16`);
 
-    for (const [font, doc] of [["default font", html], ["DejaVu Sans", html.replace("</head>", "<style>*{font-family:'DejaVu Sans',sans-serif !important}</style></head>")]]) {
+    for (const [font, doc] of FONTS(html)) {
     const where = `${path} (${font})`;
     await page.setViewportSize({ width: 320, height: 800 });
     await page.setContent(doc, { waitUntil: "domcontentloaded" });
-    const over = await page.evaluate(() => {
-      const w = document.documentElement.scrollWidth;
-      if (w <= 320) return null;
-      const wide = [...document.querySelectorAll("main *")]
-        .filter((e) => e.getBoundingClientRect().right > 321 && !e.closest(".tbl-wrap, .hourly, pre"))
-        .slice(0, 3)
-        .map((e) => `${e.tagName.toLowerCase()}${e.className ? "." + String(e.className).split(" ")[0] : ""}`);
-      return { w, wide };
-    });
+    const over = await page.evaluate(sideways);
     if (over) failures.push(`${where}: scrolls sideways at 320 px (scrollWidth ${over.w}; ${over.wide.join(", ")})`);
     // axe's scrollable-region-focusable (WCAG 2.1.1): a box that scrolls must
     // take focus, or hold something that does, or a keyboard cannot reach

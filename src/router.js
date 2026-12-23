@@ -109,7 +109,7 @@ export async function routeRequest(request, env, ctx) {
         const { data } = await loadWeather(env);
         return await revalidated(request, alertsRss(data), {
           "content-type": "application/rss+xml; charset=utf-8",
-          "cache-control": "public, max-age=300",
+          "cache-control": "public, max-age=60",
         });
       } catch (err) {
         return new Response("Feed temporarily unavailable", { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -612,6 +612,10 @@ function wantsMarkdown(request, url) {
 //   lastmod(env)       Optional. The page's last-change instant for
 //                      /sitemap.xml, for a page not dated by its registry feeds.
 const weatherData = async (c) => (await loadWeather(c.env)).data;
+// ?now=1 on /alerts and /api/weather: read the alerts from NWS while the caller
+// waits. The service worker asks for it when a warning has just woken the phone,
+// and the notification opens /alerts with it (src/assets/sw-script.js).
+const wantsNow = (url) => url.searchParams.get("now") === "1";
 const NO_BAN = () => ({ status: null });
 
 // / and /weather advertise the Markdown alternate and the API in a Link
@@ -667,12 +671,13 @@ const PAGE_HANDLERS = {
   "/alerts": {
     source: "the National Weather Service",
     // The SPC outlook is optional: a failure drops its section, never the page.
-    load: async ({ env }) => {
-      const [{ data }, burnban, severe] = await Promise.all([loadWeather(env), loadBurnBan(env).catch(NO_BAN), loadSevere(env).catch(() => ({ updated: null, days: [] }))]);
+    load: async ({ env, url }) => {
+      const [{ data }, burnban, severe] = await Promise.all([loadWeather(env, { now: wantsNow(url) }), loadBurnBan(env).catch(NO_BAN), loadSevere(env).catch(() => ({ updated: null, days: [] }))]);
       return { data, burnban, severe };
     },
     html: (d, lang) => alertsHtml(d.data, lang, d.burnban, d.severe),
     md: (d, lang) => alertsMarkdown(d.data, lang, d.burnban, d.severe),
+    cacheControl: ({ url }) => (wantsNow(url) ? "no-store" : null),
   },
   // Computed from the record at request time; a D1 failure is a 502.
   "/history": { source: "the site's record", load: ({ env }) => loadHistory(env), html: historyHtml, md: historyMarkdown, lastmod: historyLastmod },
@@ -876,10 +881,10 @@ async function bodyEtag(body) {
 
 const API_ROUTES = {
   "/api/weather": {
-    maxAge: 300, error: "upstream_unavailable",
-    load: (env) => loadWeather(env),
+    maxAge: 60, error: "upstream_unavailable",
+    load: (env, url) => loadWeather(env, { now: wantsNow(url) }),
     body: (r) => apiWeather(r.data),
-    headers: (r) => ({ "x-cache": r.cache }),
+    headers: (r, url) => ({ "x-cache": r.cache, ...(wantsNow(url) ? { "cache-control": "no-store" } : {}) }),
   },
   "/api/news": { maxAge: 900, load: (env) => loadNews(env), body: apiNews },
   "/api/water": { maxAge: 300, load: (env) => loadWater(env), body: apiWater },
@@ -902,15 +907,16 @@ const API_ROUTES = {
 };
 
 async function serveApi(route, request, env) {
+  const url = new URL(request.url);
   try {
-    const data = await route.load(env);
+    const data = await route.load(env, url);
     const body = JSON.stringify(route.body(data));
     const headers = {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": "*",
       "cache-control": `public, max-age=${route.maxAge}`,
       link: `<${SITE}/openapi.json>; rel="service-desc"; type="application/json"`,
-      ...(route.headers ? route.headers(data) : {}),
+      ...(route.headers ? route.headers(data, url) : {}),
     };
     return await revalidated(request, body, headers);
   } catch (err) {

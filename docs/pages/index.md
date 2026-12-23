@@ -9,7 +9,7 @@ nav restructure.
 | **Handlers** | `homeHtml(weather, water, news, cal, tropics, lang)` / `homeMarkdown(…)` — `src/features/home.js` |
 | **Route** | `PAGE_HANDLERS["/"]` (`src/router.js`); an unregistered path 404s |
 | **Spanish** | `/es` (not `/es/`) — same handlers, `lang="es"` |
-| **Cache** | `public, max-age=300` |
+| **Cache** | `public, max-age=60` |
 | **Negotiation** | `Accept: text/markdown` or `?format=md`; `Vary: Accept` |
 | **Extra headers** | `Link: linkHeader("/", lang)`, `x-cache`, `x-markdown-tokens` (Markdown only) |
 
@@ -76,7 +76,7 @@ than naming one.
 - Canonical `https://crosbynews.com/` · Spanish `https://crosbynews.com/es`
 - `hreflangTags("/")` — `en-US`, `es-MX`, `x-default` → English
 - In `PAGE_PATHS`, so the response also carries `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: hourly`, `priority: 1.0`, `lastmod` present
+- `sitemap.xml`: yes — `<lastmod>` from its `feeds`
 
 ## Meta
 
@@ -89,9 +89,10 @@ than naming one.
 
 ## CSP
 
-Inlines `HOME_SCRIPT` (`src/assets/client-scripts.js`) in a `<script>` block — 15-minute auto-refresh, service
+Inlines `HOME_SCRIPT` (`src/assets/client-scripts.js`) in a `<script>` block — service
 worker registration, and WebMCP tool registration (`get_crosby_forecast`,
-`get_crosby_alerts` via `navigator.modelContext`, backed by `/api/weather`).
+`get_crosby_alerts` via `navigator.modelContext`, backed by `/api/weather`) — and,
+from the shared footer, `RELOAD_SCRIPT`.
 
 `contentSecurityPolicy()` allow-lists it by SHA-256 of the constant's exact
 bytes, computed at runtime from the same constant that is inlined — so the hash

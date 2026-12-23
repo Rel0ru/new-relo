@@ -30,7 +30,7 @@ export const ABOUT = {
     {
       h: "How often it updates",
       p: [
-        "The forecast and alerts are refreshed every 15 minutes from the National Weather Service. Pages are served from a copy kept close to you so they load quickly, and a tab left open reloads itself every 15 minutes.",
+        "The forecast is refreshed every 15 minutes from the National Weather Service, and its list of alerts is read every minute. Pages are served from a copy kept close to you so they load quickly. A page with live numbers reloads itself every 15 minutes while it is open, and the alerts page every 5.",
       ],
     },
     {
@@ -92,7 +92,7 @@ export const ABOUT_ES = {
     {
       h: "Con qué frecuencia se actualiza",
       p: [
-        "El pronóstico y las alertas se actualizan cada 15 minutos desde el Servicio Meteorológico Nacional. Las páginas se sirven desde una copia guardada cerca de ti para que carguen rápido, y una pestaña que dejes abierta se recarga sola cada 15 minutos.",
+        "El pronóstico se actualiza cada 15 minutos desde el Servicio Meteorológico Nacional, y su lista de alertas se lee cada minuto. Las páginas se sirven desde una copia guardada cerca de ti para que carguen rápido. Una página con datos en vivo se recarga sola cada 15 minutos mientras está abierta, y la de alertas cada 5.",
       ],
     },
     {

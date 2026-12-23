@@ -12,7 +12,7 @@ with no framework and no runtime dependencies.
   strip, a 7-day forecast, today's normals and records in Houston's weather
   record (NOAA's Regional Climate Centers), and any active alerts for Crosby, TX (northeast
   Harris County), refreshed every 15 minutes from the U.S. National Weather
-  Service (`api.weather.gov`). The [homepage](https://crosbynews.com) is a hub
+  Service (`api.weather.gov`), its alerts every minute. The [homepage](https://crosbynews.com) is a hub
   with the highlights of everything below.
 - **[Hourly](https://crosbynews.com/hourly)** — the full 48-hour forecast table.
 - **[Radar](https://crosbynews.com/radar)** — the NWS KHGX (Houston-Galveston)
@@ -159,7 +159,8 @@ the Anthropic connector-directory submission packet is
   source under `src/` is bundled by Wrangler (esbuild) at deploy time, which CI
   exercises on every pull request via `wrangler deploy --dry-run`.
   `wrangler.jsonc` is the config.
-- A 15-minute cron refreshes the cached NWS forecast and alerts, plus river
+- A one-minute cron reads the NWS alert list and sends the push notifications.
+  A 15-minute cron refreshes the cached NWS forecast and alerts, plus river
   gauges, fishing-water conditions, road incidents and the burn-ban status on
   every tick — and, on a slower cadence, the tropical outlook (~1h, all year),
   the pollen count (weekday mornings only, once that day's count posts) and the

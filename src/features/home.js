@@ -21,8 +21,8 @@ import { JSONLD_SITE, sharedHead } from "../seo.js";
 import { uvPeakOn, uvCategory, aqiCategory, uvAltSource, uvAttributionHtml, uvAttributionMd } from "./air.js";
 import { waterCatLabel, waterCatClass, WATER_FLOOD_CATS, WATER_CAT_ORDER } from "./water.js";
 import { tropicsStormLine, tropicsDisturbanceLine, tropicsDisturbanceLineHtml, tropicsWatchPeak, tropicsWatchAreas } from "./tropics.js";
-import { alertsBanner, ALERT_BANNER_CSS, alertRank, alertSummaryLine } from "./alerts.js";
-import { alertsChecked, alertsStamp, alertsUncheckedText } from "../lib/alert-status.js";
+import { alertsBanner, ALERT_BANNER_CSS, alertSummaryLine } from "./alerts.js";
+import { alertsChecked, alertsStamp, alertsUncheckedText, mostSerious } from "../lib/alert-status.js";
 import { newsList } from "./news.js";
 import { upcomingEvents, translateEvent, eventTitleHtml, eventWhen, eventWhenShort } from "./calendar.js";
 
@@ -308,7 +308,7 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
   const waterUpdated = water.updated ? `${T(lang, "Updated", "Actualizado")} ${clockStamp(water.updated, lang)}` : "";
   const bb = hubBurnBanSummary(burnban, lang);
   const bbUpdated = burnban?.updated ? `${T(lang, "Checked", "Verificado")} ${clockStamp(burnban.updated, lang)}` : "";
-  const alertTypes = [...new Set(alerts.map((a) => a.event))];
+  const alertTypes = [...new Set([...alerts].sort(mostSerious).map((a) => a.event))];
   const cards = `<div class="hub-grid">
       ${glanceTodayRows || glanceNowRows ? `<section class="hub-card" data-nosnippet>
         <h2>${T(lang, "Today", "Hoy")}</h2>
@@ -326,7 +326,7 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
       <section class="hub-card" data-nosnippet>
         <h2><a href="${lk("/alerts")}">${T(lang, "Alerts", "Alertas")}</a></h2>
         <p class="hub-water ${alerts.length ? "w-moderate" : alertsNone.cls}"><span class="hub-water-badge">${alerts.length ? `${alerts.length} ${T(lang, "active", alerts.length === 1 ? "activa" : "activas")}` : alertsNone.label}</span></p>
-        <p class="hub-water-detail">${alerts.length ? esc(alertTypes.slice(0, 3).join(", ")) + (alertTypes.length > 3 ? " …" : "") : alertsNone.detail}</p>
+        <p class="hub-water-detail">${alerts.length ? inEnglish(lang, esc(alertTypes.slice(0, 3).join(", "))) + (alertTypes.length > 3 ? " …" : "") : alertsNone.detail}</p>
         ${alertsUpdated ? `<p class="hub-stamp">${alertsUpdated}</p>` : ""}
       </section>
       <section class="hub-card" data-nosnippet>
@@ -432,13 +432,6 @@ ${JSONLD_SITE}
   .about { margin-top:0.45rem; font-size:0.85rem; }
   .about summary { cursor:pointer; color:var(--link); }
   .about p { margin:0.3rem 0 0.2rem; color:var(--muted); }
-  .alerts { display:grid; gap:0.6rem; margin-top:0.8rem; }
-  .alert { background:#fff4f3; border-left:5px solid #c0392b; border-radius:10px; padding:0.8rem 1rem; }
-  .alert h3 { margin:0 0 0.3rem; color:#a3271b; }
-  .alert .headline { font-weight:700; }
-  .alert .instruction { background:rgba(255,255,255,0.65); border-radius:6px; padding:0.5rem 0.7rem; }
-  .alert .meta { font-size:0.8rem; color:var(--muted); }
-  @media (prefers-color-scheme: dark) { .alert { background:#2a1715; } .alert .instruction { background:rgba(0,0,0,0.25); } }
   .hub-intro { color:var(--muted); margin:0.2rem 0 0; }
   .visually-h1 { font-size:1.25rem; margin:0.2rem 0 0; letter-spacing:0.01em; }
 </style>
@@ -475,8 +468,7 @@ export function homeMarkdown(weather, water, news, cal, tropics, burnban, lang) 
   }
   const alerts = weather.alerts ?? [];
   if (alerts.length) {
-    const primary = alerts.reduce((x, y) => (alertRank(y) > alertRank(x) ? y : x));
-    const summary = alertSummaryLine(primary);
+    const summary = alertSummaryLine([...alerts].sort(mostSerious)[0]);
     out.push(`**${alerts.length} ${T(lang, alerts.length === 1 ? "active alert" : "active alerts", alerts.length === 1 ? "alerta activa" : "alertas activas")}:** ${[...new Set(alerts.map((a) => a.event))].join("; ")}${summary ? ` — ${summary}` : ""}. [${T(lang, "View all alerts", "Ver todas las alertas")}](${canonicalFor("/alerts", lang)})`, "");
   } else if (!alertsChecked(weather)) {
     out.push(`**${alertsUncheckedText(weather, lang)}** [${T(lang, "Alerts", "Alertas")}](${canonicalFor("/alerts", lang)})`, "");

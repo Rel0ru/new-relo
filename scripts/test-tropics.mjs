@@ -71,7 +71,7 @@ freezeClock(at("2026-12-01T18:00:00Z"));
     "/tropics says off-season outlooks can be weeks old",
     en.body.includes("From December 1 to May 14 the National Hurricane Center issues no routine Atlantic outlook, only a special one when a disturbance needs it, so the latest can be weeks old."),
   );
-  check("/tropics still says it checks about every hour", en.body.includes("This page checks again about every hour."));
+  check("/tropics still says the outlook is read about every hour", en.body.includes("The outlook is read again about every hour."));
 
   const es = await text("/es/tropics", { headers: { accept: "text/html" } });
   check(

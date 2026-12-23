@@ -27,7 +27,7 @@ live data on this page and it cannot fail.
 | Utilities | CenterPoint outage and gas-leak reporting |
 | Industrial | East Harris County **CAER** incident line, 281-476-2237 / ehcma.org — Crosby has plants of its own |
 | Shelters & recovery | Red Cross, DisasterAssistance.gov |
-| Hurricane prep | H-GAC Zip-Zone evacuation maps (77532 is in no zone on the 2026 map, `weather.gov/media/hgx/ZipZoneMap2026.pdf`, valid through December 2026: re-read it each spring); NHC's surge maps, which do reach Crosby's river side |
+| Hurricane prep | H-GAC Zip-Zone evacuation maps (77532 is in no zone on the 2026 map, `weather.gov/media/hgx/ZipZoneMap2026.pdf`, valid through December 2026); NHC's surge maps, which do reach Crosby's river side |
 
 Phone numbers are `tel:` links.
 

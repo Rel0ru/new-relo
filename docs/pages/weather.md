@@ -12,7 +12,7 @@ beside the numbers.
 | **Route** | `PAGE_HANDLERS["/weather"]` (`src/router.js`) loads weather, burn ban and pollen in parallel; a burn-ban or pollen failure drops only its line |
 | **Spanish** | `/es/weather`, same handlers, `lang="es"` |
 | **Registry** | feeds `weather`, `pollen` (sitemap `<lastmod>`) |
-| **Cache** | `public, max-age=300` |
+| **Cache** | `public, max-age=60` |
 | **Negotiation** | `Accept: text/markdown` or `?format=md`; `Vary: Accept` |
 | **Extra headers** | `Link: linkHeader("/weather", lang)`, `x-cache`, `x-markdown-tokens` (Markdown only) |
 
@@ -87,9 +87,9 @@ On a weather load failure: `renderError`, 502.
 
 ## CSP
 
-Inlines `HOME_SCRIPT` (`src/assets/client-scripts.js`), hash-allow-listed by
-`contentSecurityPolicy()`. One of only two pages that carry it (the other is
-`/`).
+Inlines `HOME_SCRIPT` and, from the shared footer, `RELOAD_SCRIPT`
+(`src/assets/client-scripts.js`), hash-allow-listed by `contentSecurityPolicy()`.
+One of only two pages that carry `HOME_SCRIPT` (the other is `/`).
 
 ## Locale
 

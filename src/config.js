@@ -22,3 +22,8 @@ export const SITE = "https://crosbynews.com";
 // with a timeout it throws and the last good snapshot stays (2026-12-15 audit,
 // LIVE-6). scripts/check-fetch-timeouts.mjs fails a call without a signal.
 export const UPSTREAM_TIMEOUT_MS = 10000;
+
+// The one upstream read made while a visitor waits, the alert list for a phone a
+// warning has just woken (fetchAlertsNow()), gives up sooner: the stored list
+// answers when NWS is slow.
+export const ALERTS_NOW_TIMEOUT_MS = 3000;

@@ -1,0 +1,258 @@
+{
+ "tornadoWarning": {
+  "id": "urn:oid:2.49.0.1.840.0.5e60b3a3703fb3e0b5744266bbac03564eca0006.001.1",
+  "areaDesc": "Beauregard, LA",
+  "sent": "2026-12-22T19:29:00-06:00",
+  "effective": "2026-12-22T19:29:00-06:00",
+  "onset": "2026-12-22T19:29:00-06:00",
+  "expires": "2026-12-22T20:00:00-06:00",
+  "ends": "2026-12-22T20:00:00-06:00",
+  "status": "Actual",
+  "messageType": "Alert",
+  "severity": "Extreme",
+  "certainty": "Observed",
+  "urgency": "Immediate",
+  "event": "Tornado Warning",
+  "senderName": "NWS Lake Charles LA",
+  "headline": "Tornado Warning issued December 22 at 7:29PM CST until December 22 at 8:00PM CST by NWS Lake Charles LA",
+  "description": "TORLCH\n\nThe National Weather Service in Lake Charles has issued a\n\n* Tornado Warning for...\nNorthwestern Beauregard Parish in southwestern Louisiana...\n\n* Until 800 PM CST.\n\n* At 729 PM CST, a severe thunderstorm capable of producing a tornado\nwas located over Bivens, or 6 miles southeast of Bon Weir, moving\nnortheast at 40 mph.\n\nHAZARD...Tornado.\n\nSOURCE...Radar indicated rotation.\n\nIMPACT...Flying debris will be dangerous to those caught without\nshelter. Mobile homes will be damaged or destroyed. Damage\nto roofs, windows and vehicles will occur. Tree damage is\nlikely.\n\n* Locations impacted include...\nDe Ridder, Merryville and Bivens.",
+  "instruction": "Move to an interior room on the lowest floor of a well-built building\naway from windows. If you are outdoors, in a mobile home, or in a\nvehicle, move to the closest substantial shelter and protect yourself\nfrom flying debris.\n\nTornadoes are difficult to observe at night. Take cover now!\n\nThis storm has a history of producing tornadoes.",
+  "parameters": {
+   "VTEC": [
+    "/O.NEW.KLCH.TO.W.0041.261223T0129Z-261223T0200Z/"
+   ]
+  }
+ },
+ "tornadoWarningUpdate": {
+  "id": "urn:oid:2.49.0.1.840.0.e9237ed35f0644081173e31a8137cd07c711b785.001.1",
+  "areaDesc": "Beauregard, LA",
+  "sent": "2026-12-22T19:44:00-06:00",
+  "effective": "2026-12-22T19:44:00-06:00",
+  "onset": "2026-12-22T19:44:00-06:00",
+  "expires": "2026-12-22T20:00:00-06:00",
+  "ends": "2026-12-22T20:00:00-06:00",
+  "status": "Actual",
+  "messageType": "Update",
+  "severity": "Extreme",
+  "certainty": "Observed",
+  "urgency": "Immediate",
+  "event": "Tornado Warning",
+  "senderName": "NWS Lake Charles LA",
+  "headline": "Tornado Warning issued December 22 at 7:44PM CST until December 22 at 8:00PM CST by NWS Lake Charles LA",
+  "description": "At 744 PM CST, a severe thunderstorm capable of producing a tornado\nwas located near Merryville, moving northeast at 35 mph.\n\nHAZARD...Tornado.\n\nSOURCE...Radar indicated rotation.\n\nIMPACT...Flying debris will be dangerous to those caught without\nshelter. Mobile homes will be damaged or destroyed. Damage\nto roofs, windows and vehicles will occur. Tree damage is\nlikely.\n\nLocations impacted include...\nDe Ridder.",
+  "instruction": "Move to an interior room on the lowest floor of a well-built building\naway from windows. If you are outdoors, in a mobile home, or in a\nvehicle, move to the closest substantial shelter and protect yourself\nfrom flying debris.\n\nTornadoes are difficult to observe at night. Take cover now!",
+  "parameters": {
+   "VTEC": [
+    "/O.CON.KLCH.TO.W.0041.000000T0000Z-261223T0200Z/"
+   ]
+  }
+ },
+ "tornadoWatch": {
+  "id": "urn:oid:2.49.0.1.840.0.40a250e01a2f0ee10cadc4e562790a35383b6c53.001.1",
+  "areaDesc": "Austin, TX; Brazoria, TX; Chambers, TX; Colorado, TX; Fort Bend, TX; Galveston, TX; Grimes, TX; Harris, TX; Liberty, TX; Montgomery, TX; Polk, TX; San Jacinto, TX; Walker, TX; Waller, TX; Washington, TX; Wharton, TX",
+  "sent": "2026-12-22T14:38:00-06:00",
+  "effective": "2026-12-22T14:38:00-06:00",
+  "onset": "2026-12-22T14:38:00-06:00",
+  "expires": "2026-12-22T21:00:00-06:00",
+  "ends": "2026-12-22T21:00:00-06:00",
+  "status": "Actual",
+  "messageType": "Alert",
+  "severity": "Extreme",
+  "certainty": "Possible",
+  "urgency": "Future",
+  "event": "Tornado Watch",
+  "senderName": "NWS Houston/Galveston TX",
+  "headline": "Tornado Watch issued December 22 at 2:38PM CST until December 22 at 9:00PM CST by NWS Houston/Galveston TX",
+  "description": "The National Weather Service has issued Tornado Watch 732 in\neffect until 9 PM CST this evening for the following areas\n\nIn Texas this watch includes 16 counties\n\nIn southeast Texas\n\nAustin                Brazoria              Chambers\nColorado              Fort Bend             Galveston\nGrimes                Harris                Liberty\nMontgomery            Polk                  San Jacinto\nWalker                Waller                Washington\nWharton\n\nThis includes the cities of Alvin, Anahuac, Angleton, Bellville,\nBrenham, Brookshire, Cleveland, Clute, Coldspring, Columbus,\nConroe, Corrigan, Dayton, Dickinson, Eagle Lake, El Campo,\nFirst Colony, Freeport, Friendswood, Galveston, Hempstead,\nHouston, Huntsville, Lake Jackson, League City, Liberty,\nLivingston, Mission Bend, Missouri City, Mont Belvieu, Navasota,\nOld River-Winfree, Pearland, Pecan Grove, Prairie View,\nRosenberg, Sealy, Shepherd, Stowell, Sugar Land, Texas City,\nThe Woodlands, Waller, Weimar, Wharton, and Winnie.",
+  "instruction": null,
+  "parameters": {
+   "VTEC": [
+    "/O.NEW.KHGX.TO.A.0732.261222T2038Z-261223T0300Z/"
+   ]
+  }
+ },
+ "tornadoWatchUpdate": {
+  "id": "urn:oid:2.49.0.1.840.0.0677e5fa7d928c859854b1716cbedbb72669fb58.003.1",
+  "areaDesc": "Chambers, TX; Grimes, TX; Harris, TX; Liberty, TX; Montgomery, TX; Polk, TX; San Jacinto, TX; Walker, TX",
+  "sent": "2026-12-22T16:55:00-06:00",
+  "effective": "2026-12-22T16:55:00-06:00",
+  "onset": "2026-12-22T16:55:00-06:00",
+  "expires": "2026-12-22T21:00:00-06:00",
+  "ends": "2026-12-22T21:00:00-06:00",
+  "status": "Actual",
+  "messageType": "Update",
+  "severity": "Extreme",
+  "certainty": "Possible",
+  "urgency": "Future",
+  "event": "Tornado Watch",
+  "senderName": "NWS Houston/Galveston TX",
+  "headline": "Tornado Watch issued December 22 at 4:55PM CST until December 22 at 9:00PM CST by NWS Houston/Galveston TX",
+  "description": "Tornado Watch 732 remains valid until 9 PM CST this evening for\nthe following areas\n\nIn Texas this watch includes 8 counties\n\nIn southeast Texas\n\nChambers              Grimes                Harris\nLiberty               Montgomery            Polk\nSan Jacinto           Walker\n\nThis includes the cities of Anahuac, Cleveland, Coldspring,\nConroe, Corrigan, Dayton, Houston, Huntsville, Liberty,\nLivingston, Mont Belvieu, Navasota, Old River-Winfree, Shepherd,\nStowell, The Woodlands, and Winnie.",
+  "instruction": null,
+  "parameters": {
+   "VTEC": [
+    "/O.CON.KHGX.TO.A.0732.000000T0000Z-261223T0300Z/"
+   ]
+  }
+ },
+ "thunderstormWarning": {
+  "id": "urn:oid:2.49.0.1.840.0.23846c7967df8dec8a13213f781c0dcbb1e0aa31.001.1",
+  "areaDesc": "McIntosh, OK; Muskogee, OK; Okfuskee, OK; Okmulgee, OK; Tulsa, OK; Wagoner, OK",
+  "sent": "2026-12-22T20:33:00-06:00",
+  "effective": "2026-12-22T20:33:00-06:00",
+  "onset": "2026-12-22T20:33:00-06:00",
+  "expires": "2026-12-22T21:15:00-06:00",
+  "ends": "2026-12-22T21:15:00-06:00",
+  "status": "Actual",
+  "messageType": "Alert",
+  "severity": "Severe",
+  "certainty": "Observed",
+  "urgency": "Immediate",
+  "event": "Severe Thunderstorm Warning",
+  "senderName": "NWS Tulsa OK",
+  "headline": "Severe Thunderstorm Warning issued December 22 at 8:33PM CST until December 22 at 9:15PM CST by NWS Tulsa OK",
+  "description": "SVRTSA\n\nThe National Weather Service in Tulsa has issued a\n\n* Severe Thunderstorm Warning for...\nNorthwestern Muskogee County in east central Oklahoma...\nSoutheastern Okfuskee County in east central Oklahoma...\nOkmulgee County in northeastern Oklahoma...\nSoutheastern Tulsa County in northeastern Oklahoma...\nWagoner County in northeastern Oklahoma...\nMcIntosh County in southeastern Oklahoma...\n\n* Until 915 PM CST.\n\n* At 833 PM CST, severe thunderstorms were located along a line from\nnear Bixby to near Scipio, moving northeast at 55 mph.\n\nHAZARD...60 mph wind gusts.\n\nSOURCE...Radar indicated.\n\nIMPACT...Expect damage to roofs, siding, and trees.\n\n* Locations in or near the path include...\nBroken Arrow...                    Muskogee...\nOkmulgee...                        Wagoner...\nEufaula...                         Bixby...\nJenks...                           Glenpool...\nCoweta...                          Henryetta...\nChecotah...                        Haskell...\nMorris...                          Beggs...\nWeleetka...                        Dewar...\nPorter...                          Schulter...\nOktaha...\n\nThis includes Interstate 40 in Oklahoma between mile markers 226 and\n274.",
+  "instruction": "Seek shelter inside a well-built structure and stay away from\nwindows. These storms are capable of producing damaging winds.\n\nA Tornado Watch remains in effect until 200 AM CST Wednesday for\nportions of east central, northeast, and southeast Oklahoma.",
+  "parameters": {
+   "VTEC": [
+    "/O.NEW.KTSA.SV.W.0429.261223T0233Z-261223T0315Z/"
+   ]
+  }
+ },
+ "flashFloodWarning": {
+  "id": "urn:oid:2.49.0.1.840.0.297ba5ddd3ec00b04e7d3b8ca668ff3ff4ad9769.001.1",
+  "areaDesc": "Miami-Dade, FL",
+  "sent": "2026-12-18T22:30:00-05:00",
+  "effective": "2026-12-18T22:30:00-05:00",
+  "onset": "2026-12-18T22:30:00-05:00",
+  "expires": "2026-12-19T00:30:00-05:00",
+  "ends": "2026-12-19T00:30:00-05:00",
+  "status": "Actual",
+  "messageType": "Alert",
+  "severity": "Severe",
+  "certainty": "Likely",
+  "urgency": "Immediate",
+  "event": "Flash Flood Warning",
+  "senderName": "NWS Miami FL",
+  "headline": "Flash Flood Warning issued December 18 at 10:30PM EST until December 19 at 12:30AM EST by NWS Miami FL",
+  "description": "FFWMFL\n\nThe National Weather Service in Miami has issued a\n\n* Flash Flood Warning for...\nMiami-Dade County in southeastern Florida...\n\n* Until 1230 AM EST.\n\n* At 1030 PM EST, Doppler radar indicated thunderstorms producing\nheavy rain across the warned area. Between 2 and 4 inches of rain\nhave fallen. Additional rainfall amounts of 1 to 3 inches are\npossible in the warned area. Flash flooding is ongoing or expected\nto begin shortly.\n\nHAZARD...Flash flooding caused by thunderstorms.\n\nSOURCE...Radar indicated.\n\nIMPACT...Flash flooding of small creeks and streams, urban areas,\nhighways, streets and underpasses as well as other poor\ndrainage and low-lying areas.\n\n* Some locations that will experience flash flooding include...\nMiami Beach and Fisher Island.",
+  "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nBe especially cautious at night when it is harder to recognize the\ndangers of flooding.",
+  "parameters": {
+   "VTEC": [
+    "/O.NEW.KMFL.FF.W.0026.261219T0330Z-261219T0530Z/"
+   ]
+  }
+ },
+ "floodWarning": {
+  "id": "urn:oid:2.49.0.1.840.0.96d36f5feff144811133a641288eed27652f4efc.001.1",
+  "areaDesc": "Lake, FL; Volusia, FL",
+  "sent": "2026-12-22T21:37:00-05:00",
+  "effective": "2026-12-22T21:37:00-05:00",
+  "onset": "2026-12-22T21:37:00-05:00",
+  "expires": "2026-12-23T12:15:00-05:00",
+  "ends": null,
+  "status": "Actual",
+  "messageType": "Update",
+  "severity": "Severe",
+  "certainty": "Observed",
+  "urgency": "Immediate",
+  "event": "Flood Warning",
+  "senderName": "NWS Melbourne FL",
+  "headline": "Flood Warning issued December 22 at 9:37PM EST by NWS Melbourne FL",
+  "description": "...The Flood Warning continues for the following rivers in Florida...\n\nSt Johns River Near Astor affecting Lake and Volusia Counties.\n\n.Water levels on the St Johns River at Astor will continue a very\nslow decline as past upstream heavy rainfall drains through the\nbasin. It will be weeks to months before levels drop below flood\nstage. Downstream wind and tidal effects, and any additional rainfall\nnear or upstream of Astor, could slow the rate of decline or produce\nadditional rises.\n\nFor the St. Johns River...including Astor...Major flooding is\nforecast.\n\n* WHAT...Major flooding is occurring and major flooding is forecast.\n\n* WHERE...St Johns River near Astor.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 4.0 feet, Major flooding occurs with water entering\nmany structures on canals and along the river. Long duration\nflooding will occur, with levels taking weeks to months to return\nbelow flood stage. Water rescues will be necessary. River Road\nbecomes inaccessible, with 1 to 2 feet water depth in numerous\nhomes on Wildhog, Possum, and Bonnet roads. Roads along Blue Creek\nare inaccessible with major flooding of homes on Otter, Branch and\nChestnut roads. Camp South Moon Road and Juno Trail are\ninaccessible.\n\n* ADDITIONAL DETAILS...\n- At 8:30 PM EST Tuesday the stage was 4.1 feet.\n- Bankfull stage is 2.0 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 8:30 PM EST Tuesday was 4.1 feet.\n- Forecast...The river is expected to rise to a crest of 4.1 feet\njust after midnight tonight.\n- Flood stage is 2.3 feet.\n- http://www.weather.gov/safety/flood",
+  "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nCaution is urged when walking near riverbanks.\n\nAdditional information is available at www.weather.gov.\n\nThe next statement will be issued Wednesday afternoon at 1215 PM EST.",
+  "parameters": {
+   "VTEC": [
+    "/O.CON.KMLB.FL.W.0003.000000T0000Z-000000T0000Z/"
+   ]
+  }
+ },
+ "statement": {
+  "id": "urn:oid:2.49.0.1.840.0.51f0428767cdf209b14c3c5916107e385141fb52.001.1",
+  "areaDesc": "Montgomery; Inland Harris; Chambers; Inland Brazoria; Inland Galveston; Coastal Harris",
+  "sent": "2026-12-22T15:30:00-06:00",
+  "effective": "2026-12-22T15:30:00-06:00",
+  "onset": "2026-12-22T15:30:00-06:00",
+  "expires": "2026-12-22T16:15:00-06:00",
+  "ends": null,
+  "status": "Actual",
+  "messageType": "Alert",
+  "severity": "Moderate",
+  "certainty": "Observed",
+  "urgency": "Expected",
+  "event": "Special Weather Statement",
+  "senderName": "NWS Houston/Galveston TX",
+  "headline": "Special Weather Statement issued December 22 at 3:30PM CST by NWS Houston/Galveston TX",
+  "description": "At 330 PM CST, Public reported a line of thunderstorms extending from\nnear Cypress to over Edgebrook Area, or extending from 10 miles\nsouthwest of Tomball to near South Houston, moving northeast at 30\nmph.\n\nHAZARD...Any stronger bands could produce wind gusts up to 40 mph and\nhalf inch size hail.\n\nSOURCE...Public reported.\n\nIMPACT...Gusty winds could knock down tree limbs and blow around\nunsecured objects. Minor damage to outdoor objects is\npossible.\n\nLocations impacted include...\nPasadena, eastern Pearland, Baytown, Friendswood, La Porte, Deer\nPark, South Houston, Bellaire, Humble, West University Place and\nnorthwestern Seabrook.",
+  "instruction": "Monitor the weather situation closely and be alert for threatening\nweather conditions.\n\nFrequent cloud to ground lightning is occurring with this storm.\nLightning can strike 10 miles away from a thunderstorm. Seek a safe\nshelter inside a building or vehicle.",
+  "parameters": {}
+ },
+ "freezeWarning": {
+  "id": "urn:oid:2.49.0.1.840.0.60904ebde8da733ff89c55b01aee7367076e9f1e.001.1",
+  "areaDesc": "Los Banos - Dos Palos; Merced - Madera - Mendota; Planada - Le Grand - Snelling; Coalinga - Avenal; West Side of Fresno and Kings Counties; Caruthers - San Joaquin - Selma; Fresno-Clovis; Buttonwillow - Lost Hills - I5; Delano-Wasco-Shafter; Hanford - Corcoran - Lemoore; Visalia - Porterville - Reedley; Bakersfield; Southeast San Joaquin Valley; South End San Joaquin Valley",
+  "sent": "2026-12-22T17:32:00-08:00",
+  "effective": "2026-12-22T17:32:00-08:00",
+  "onset": "2026-12-23T02:00:00-08:00",
+  "expires": "2026-12-23T01:45:00-08:00",
+  "ends": "2026-12-23T09:00:00-08:00",
+  "status": "Actual",
+  "messageType": "Update",
+  "severity": "Severe",
+  "certainty": "Likely",
+  "urgency": "Expected",
+  "event": "Freeze Warning",
+  "senderName": "NWS Hanford CA",
+  "headline": "Freeze Warning issued December 22 at 5:32PM PST until December 23 at 9:00AM PST by NWS Hanford CA",
+  "description": "* WHAT...Sub-freezing temperatures as low as 28 expected.\n\n* WHERE...A portion of central California.\n\n* WHEN...From 2 AM to 9 AM PST Wednesday.\n\n* IMPACTS...Frost and freeze conditions could kill crops, other\nsensitive vegetation and possibly damage unprotected outdoor\nplumbing.",
+  "instruction": "Take steps now to protect tender plants from the cold.",
+  "parameters": {
+   "VTEC": [
+    "/O.CON.KHNX.FZ.W.0006.261223T1000Z-261223T1700Z/"
+   ]
+  }
+ },
+ "replacedWatch": {
+  "id": "urn:oid:2.49.0.1.840.0.c88612d4ce89a1b685b303d5af359730789d61e4.002.1",
+  "areaDesc": "San Diego County Coastal Areas",
+  "sent": "2026-12-22T00:00:00-08:00",
+  "effective": "2026-12-22T00:00:00-08:00",
+  "onset": "2026-12-22T04:00:00-08:00",
+  "expires": "2026-12-22T00:15:27-08:00",
+  "ends": "2026-12-24T15:00:00-08:00",
+  "status": "Actual",
+  "messageType": "Alert",
+  "severity": "Moderate",
+  "certainty": "Observed",
+  "urgency": "Past",
+  "event": "Coastal Flood Watch",
+  "senderName": "NWS San Diego CA",
+  "headline": "The Coastal Flood Watch has been replaced. Please see the latest information from NWS San Diego CA on this developing situation.",
+  "description": "The Coastal Flood Watch has been replaced. Please see the latest information from NWS San Diego CA on this developing situation.",
+  "instruction": "Take the necessary actions to protect flood-prone property. If\ntravel is required, do not drive around barricades or through\nwater of unknown depth.\n\nInexperienced swimmers should remain out of the water due to\ndangerous surf conditions.",
+  "parameters": {
+   "VTEC": [
+    "/O.UPG.KSGX.CF.A.0002.261222T1200Z-261224T2300Z/"
+   ]
+  }
+ },
+ "testMessage": {
+  "id": "urn:oid:2.49.0.1.840.0-KEEPALIVE-9518",
+  "areaDesc": "Montgomery",
+  "sent": "2026-12-23T02:35:41+00:00",
+  "effective": "2026-12-23T02:35:41+00:00",
+  "onset": null,
+  "expires": "2026-12-23T02:45:41+00:00",
+  "ends": null,
+  "status": "Test",
+  "messageType": "Alert",
+  "severity": "Unknown",
+  "certainty": "Unknown",
+  "urgency": "Unknown",
+  "event": "Test Message",
+  "senderName": "NWS",
+  "headline": null,
+  "description": "Monitoring message only. Please disregard.",
+  "instruction": "Monitoring message only. Please disregard.",
+  "parameters": {}
+ }
+}
