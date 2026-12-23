@@ -37,7 +37,7 @@ page does not 502.
 - Canonical `https://crosbynews.com/radar` · Spanish `/es/radar`
 - `hreflangTags("/radar")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: daily`, `priority: 0.7`, no `lastmod`
+- `sitemap.xml`: yes — no `<lastmod>`, because no feed dates the page
 
 ## Meta
 

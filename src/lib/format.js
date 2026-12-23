@@ -48,6 +48,14 @@ export function fmt(iso, opts, lang) {
 }
 export const fullTime = (iso, lang) => fmt(iso, { dateStyle: "medium", timeStyle: "short" }, lang);
 export const clockTime = (iso, lang) => fmt(iso, { hour: "numeric", minute: "2-digit" }, lang);
+// "9:45 PM" for an instant of today, Crosby time, and "Nov 8, 2026, 9:45 PM" for any
+// other. A bare clock time reads as today's, so a two-day-old reading said "Updated
+// 8:30 PM" (2026-12-23 audit, LIVE-15).
+const ctDate = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
+export function clockOrDate(iso, lang, now = Date.now()) {
+  const t = Date.parse(iso ?? "");
+  return Number.isFinite(t) && ctDate(t) !== ctDate(now) ? fullTime(iso, lang) : clockTime(iso, lang);
+}
 export const hourLabel = (iso, lang) => fmt(iso, { hour: "numeric" }, lang);
 // A full stamp for humans: "Friday, Aug 7, 2026, 11:20:35 AM CDT". Used by
 // /api/health, where every value is a moment in time and a bare ISO string in
@@ -79,8 +87,9 @@ export function timeTag(iso, text) {
 // "Nov 10, 2026, 9:45 PM CT" — the dated form, for the one stamp per page that
 // has to make sense out of context.
 export const dateStamp = (iso, lang) => timeTag(iso, `${fullTime(iso, lang)} CT`);
-// "9:45 PM" — for a secondary stamp beside a dated one.
-export const clockStamp = (iso, lang) => timeTag(iso, clockTime(iso, lang));
+// "9:45 PM", for a secondary stamp beside a dated one; dated itself when it is not
+// from today.
+export const clockStamp = (iso, lang) => timeTag(iso, clockOrDate(iso, lang));
 export const dayLabel = (iso, lang) => fmt(iso, { weekday: "long", month: "short", day: "numeric" }, lang);
 // Spanish correctly lowercases weekday/month names in running text, but our
 // UI uses them as HEADINGS ("Sábado 4 de jul"), where a leading capital is

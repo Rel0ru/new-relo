@@ -19,13 +19,21 @@ the D1 record.
 |---|---|
 | Station cards grouped by water body (`fishingGroups`) | `fishing` KV |
 | Per-station metrics (`fishingMetrics`) — water temp (°F), dissolved oxygen, pH, turbidity (FNU; labelled "Turbidity", never "clarity", which on this page means the samples' Secchi depth), gage height | `fishing` KV `params` |
-| Dissolved-oxygen badge (`fishingState`) — > 6 healthy, 4–6 moderate, < 4 low | derived from `params.do` |
-| Station note (`fishingNote`) — full sentences on what stands out: moderate or low oxygen, water at 85°F or more or 55°F or less, turbidity under 10 (clear) or 50 and over (stained). Healthy oxygen adds nothing, because the badge says it, so a station with nothing else to remark on has no note. A level-only station says it has no water-quality sensor | derived from `params` |
-| "How to read it" — oxygen bands, turbidity defined (formazin nephelometric units, higher is cloudier, the clear and stained cutoffs), and that the numbers cannot promise a bite | static |
+| Dissolved-oxygen badge (`fishingState`) — > 6 healthy, 4–6 moderate, < 4 low; "No oxygen reading" when a station's sensor is silent; "Water level only" at the three stations USGS lists no water-quality sensor for (`levelOnly` in `FISHING_SITES`). The last two were one until the 2026-12-23 audit (UI-22) | derived from `params.do` |
+| Station note (`fishingNote`) — full sentences on what stands out: moderate or low oxygen, water at 85°F or more or 55°F or less, turbidity under 10 (clear) or 50 and over (stained). Healthy oxygen adds nothing, because the badge says it, so a station with nothing else to remark on has no note. A level-only station says it has no water-quality sensor, and one whose oxygen sensor is silent says that | derived from `params` |
+| "How to read it" — oxygen bands and when it is lowest (around sunrise, near the surface; see "Oxygen through the day"), turbidity defined (formazin nephelometric units, higher is cloudier, the clear and stained cutoffs), and that the numbers cannot promise a bite | static |
 | **Galveston Bay tides at Morgans Point** (`tidesHtml()` / `tidesMarkdown()`, `src/features/tides.js`, #95): the water level NOAA last measured, beside its prediction for the same six minutes ("0.1 ft above the tide prediction"), then the next four predicted highs and lows in Central time, and a note that the tide here is about a foot and wind often moves the bay more. An observed level older than two hours is not shown; `data-nosnippet` on the readings. Both languages | `tides` KV (Data, below) |
 | TPWD license + water-safety note linking `/water` | static |
 | Per-station link to the USGS monitoring-location page | `usgsSiteUrl(id)` |
 | Water samples: for each of the four TCEQ stations, the latest 6 sampling days (E. coli, oxygen, Secchi clarity in inches), its span on record, a link to its portal page, the three limits a reader needs (`waterSampleLimits`: how old the results are, what one result can say, how to read a cell) and a link to `/methods#samples`, which holds the rest (same-day duplicates, day-long meter readings, depth, missing less-than flags). Not `data-nosnippet`: it is the record | D1 `water_samples` |
+
+**Oxygen through the day.** Hourly means for July and August 2026 at the six
+stations that measure it (USGS instantaneous values, parameter 00300): lowest
+between 6 and 8 AM and highest between 3 and 7 PM at the surface sensors, a swing
+of 1.4 to 3.5 mg/L. At Jack's Ditch the sensors at 12 and 14 ft averaged 3.4 to 5.2
+mg/L, 2 to 5 less than the one at 1 ft. So a low reading points to the late
+afternoon or moving water. Until the 2026-12-23 audit (UI-24) it pointed to dawn
+and deeper water.
 
 **Location selection is fishing-first, not data-first.** Only waters people fish,
 each matched to its nearest USGS station. Lake Houston (three in-lake stations
@@ -145,7 +153,7 @@ only on their waterway's gauge page (`docs/pages/water-gauges.md`).
 - Canonical `https://crosbynews.com/fishing` · Spanish `/es/fishing`
 - `hreflangTags("/fishing")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: hourly`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `fishing` or `tides` data last changed
 
 ## Tested
 

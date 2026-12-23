@@ -97,6 +97,12 @@ export function newsList(items, lang, admin) {
     .join("")}</ul>`;
 }
 
+// An empty list that was read, and one that could not be.
+const noHeadlines = (data, lang) =>
+  data.updated
+    ? T(lang, "No Crosby headlines in the last few days.", "Sin titulares de Crosby en los últimos días.")
+    : T(lang, "Headlines are not available right now.", "Los titulares no están disponibles en este momento.");
+
 export function newsHtml(data, lang, admin) {
   const items = data.items ?? [];
   const community = items.filter((n) => !n.crime);
@@ -107,7 +113,7 @@ export function newsHtml(data, lang, admin) {
           ? `<h2 class="incidents-head">${T(lang, "Public safety &amp; incidents", "Seguridad pública e incidentes")}</h2>${newsList(incidents, lang, admin)}`
           : ""
       }`
-    : `<p class="none">${T(lang, "No recent Crosby news right now. This page refreshes automatically.", "No hay noticias recientes de Crosby por ahora. Esta página se actualiza automáticamente.")}</p>`;
+    : `<p class="none">${noHeadlines(data, lang)}</p>`;
   return `<!DOCTYPE html>
 <html lang="${T(lang, "en", "es-MX")}">
 <head>
@@ -173,7 +179,7 @@ export function newsMarkdown(data, lang) {
       for (const n of incidents) out.push(row(n));
     }
   } else {
-    out.push(T(lang, "No recent Crosby news right now.", "No hay noticias recientes de Crosby por ahora."));
+    out.push(noHeadlines(data, lang));
   }
   out.push("", "---", `${T(lang, "Headlines aggregated from public sources, filtered for Crosby, TX.", "Titulares recopilados de fuentes públicas, filtrados para Crosby, TX.")} · [crosbynews.com](${canonicalFor("/", lang)})`);
   return out.join("\n");

@@ -15,8 +15,9 @@ Live flood gauges for the waters that flood Crosby and NE Harris County.
 
 | Block | Source |
 |---|---|
+| Status panel — one judgement of all the gauges, `waterOverview()` in words (`waterOverviewText()`), shared with the front page's card, the Markdown and MCP `get_river_levels` (see "What the gauges say together") | `water` KV |
 | Intro — what the page compares, then what action stage means (where preparation starts; flooding begins at minor) and that flow is in cubic feet per second (cfs) | static |
-| Per-gauge cards — name, colored flood-category badge, observed stage (ft), flow (cfs), threshold line, context line. A gauge with no NWS flood categories ("Monitored", Lake Houston) shows `noStagesNote()` in place of the threshold line, the same sentence as its gauge page | `water` KV |
+| Per-gauge cards — name, colored flood-category badge, observed stage (ft), flow (cfs), threshold line, context line, and when it was read, with the date when that was not today. A gauge with no NWS flood categories ("Monitored", Lake Houston) shows `noStagesNote()` in place of the threshold line, the same sentence as its gauge page | `water` KV |
 | Safety note — 911, turn around don't drown | static |
 | Per-gauge link to the official NWPS page | `nwpsGaugeUrl(lid)` |
 | Link row after the safety note: Rain totals, Radar, Forecast, Groundwater (`/water/groundwater`, `docs/pages/groundwater.md`); the Markdown gives the groundwater page as a line before its footer | static |
@@ -29,7 +30,27 @@ E Fork San Jacinto.
 **The badge is NWPS's own `floodCategory`** — Normal → Action → Minor → Moderate
 → Major, via `waterCatLabel` / `waterCatClass`. The site never invents a classification.
 Reading and thresholds come from the same gauge datum, so they are directly
-comparable and are never mixed across data.
+comparable and are never mixed across data. One label is the site's own: "No
+recent reading", for a level more than four hours old that NWPS still calls normal
+(`gaugeSilent()`).
+
+## What the gauges say together
+
+| State | When | Panel |
+|---|---|---|
+| `flood` | a gauge at NWS's minor stage or above | red: "Flooding at 2 gauges", each named with its category, the worst first |
+| `action` | none flooding, one at action stage | amber: "High water, below flood stage" |
+| `unread` | neither, and the snapshot is over 2 hours old (`READ_LIMIT_MS`, `src/lib/freshness.js`) | grey: "River levels have not been checked since …" |
+| `silent` | no gauge has a reading from the last 4 hours | grey: "No gauge near Crosby is reporting right now" |
+| `normal` | the rest | green: "All gauges are normal", or "No flooding" with how many of the six are reporting and which are not |
+
+The grey panels link to the Harris County Flood Warning System, which runs its own
+gauges. A flood or action stage outranks an old snapshot: it stays, with the date
+it was read. Until the 2026-12-23 audit "All gauges are normal" only meant that
+none reported high water, so Goose Creek counted as normal for the week after it
+went silent, six silent gauges would have too, and action stage was called "at or
+above flood stage" (LIVE-15, UI-21). `scripts/test-old-data.mjs` pins every state in
+both languages.
 
 `-9999` (undefined threshold) and `-999` (no forecast) are NWPS sentinels,
 filtered by `waterNum()` so they never render as numbers. Flow is stored in
@@ -69,7 +90,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/water` · Spanish `/es/water`
 - `hreflangTags("/water")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `<lastmod>` is the `water` feed's `changedAt` (no changefreq/priority)
+- `sitemap.xml`: yes — `<lastmod>` is when the `water` data last changed
 
 ## Meta
 

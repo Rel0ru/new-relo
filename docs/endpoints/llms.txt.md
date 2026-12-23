@@ -12,11 +12,11 @@ Plain-language site summary for LLMs (llmstxt.org).
 
 | Section | Contents |
 |---|---|
-| Intro | what the site is, where weather data comes from, the 15-minute cadence |
-| `## Pages` | 20 of the 21 content pages, one line each — `/mcp` is deliberately listed under `## API & agent access` instead, as the endpoint it mostly is |
+| Intro | what the site is, where the forecasts and alerts come from and how often each is read |
+| `## Pages` | every page in the registry, `/mcp` included, one line each (`llms` in `src/registry.js`) |
 | `## Languages` | the `/es` prefix, hreflang pairing, and the explicit note that free-form NWS text and alerts stay in English while the JSON API and MCP server are English-only |
-| `## API & agent access` | the public endpoints, the OpenAPI spec, the MCP endpoint and its 13 tool names, the server card |
-| `## Data policy` | public domain, no auth, no rate limits except `/mcp` (100 requests per 10 s per IP), attribution string |
+| `## API & agent access` | the public endpoints, the OpenAPI spec, the MCP endpoint and its 17 tool names, the server card |
+| `## Data policy` | `DATA_TERMS` (`src/seo.js`): what is public domain, what is not and how to credit it. No auth, no rate limits except `/mcp` (100 requests per 10 s per IP) |
 | `## Optional` | the spec's skippable-links section: both RSS feeds, `/badge.svg`, `/sitemap.xml`, the api-catalog, security.txt |
 
 The `## Pages` list is every `PAGES` entry in `src/registry.js` (name + its

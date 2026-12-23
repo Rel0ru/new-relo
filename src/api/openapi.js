@@ -10,6 +10,7 @@
 // tool surface.
 
 import { SITE } from "../config.js";
+import { DATA_TERMS } from "../seo.js";
 
 // RFC 9727 / RFC 9264 API catalog (application/linkset+json).
 export function apiCatalog() {
@@ -115,14 +116,15 @@ export function openApiSpec() {
     properties: {
       id: { type: "string", description: "NHC storm id (e.g. al052026). Atlantic basin only." },
       name: { type: "string" },
-      classification: { type: "string", description: "NHC classification code: TD/TS/HU/MH/STD/STS/PTC (post-tropical)/RL." },
+      classification: { type: "string", description: "NHC classification code: TD/TS/HU/MH/STD/STS/PTC (post-tropical)/PC (potential tropical cyclone)/RL." },
       classificationLabel: { type: "string", description: "Human-readable classification (e.g. Hurricane, Tropical Storm)." },
       windMph: { type: ["integer", "null"], description: "Max sustained winds in mph, rounded to 5 like NHC advisories (converted from NHC's knots)." },
       intensityKt: { type: ["number", "null"], description: "Max sustained winds in knots, as NHC reports them." },
       pressureMb: { type: ["number", "null"] },
       lat: { type: ["number", "null"] },
       lon: { type: ["number", "null"] },
-      movementDirection: { type: ["string", "null"], description: "Compass direction of movement (speed omitted — NHC's unit for it is not clearly documented)." },
+      movementDirection: { type: ["string", "null"], description: "Compass direction of movement. Null when the storm is stationary or nearly so." },
+      movementMph: { type: ["number", "null"], description: "Forward speed in mph, as NHC reports it. 0 is a storm that is stationary or nearly so." },
       lastUpdate: { type: ["string", "null"], format: "date-time" },
       advisoryUrl: { type: "string", format: "uri", description: "The official NHC public advisory." },
     },
@@ -151,6 +153,8 @@ export function openApiSpec() {
       modeled: { type: "boolean", description: "Inverse of measured; retained for back-compat." },
       reportingArea: { type: ["string", "null"], description: "AirNow reporting area (measured source only)." },
       observed: { type: ["string", "null"], description: "Local observation time (measured source only)." },
+      attribution: { type: "string", description: "Present only for modeled data: the credit Open-Meteo's licence requires, with its link, wherever the numbers are shown." },
+      license: { type: "string", description: "Present only for modeled data: CC BY 4.0." },
       source: { type: "string" },
       nearbyMonitor: {
         type: ["object", "null"],
@@ -229,11 +233,11 @@ export function openApiSpec() {
     openapi: "3.1.0",
     info: {
       title: "crosbynews.com API",
-      version: "1.8.0",
+      version: "1.8.1",
       description:
-        "Crosby, Texas community data: current conditions, hourly and 7-day forecast, active alerts, the EPA UV index, and a measured air-quality index (EPA/AirNow monitors, with an Open-Meteo modeled fallback) from the U.S. National Weather Service, EPA/AirNow, and Open-Meteo; river/bayou flood levels; the Atlantic tropical outlook; the Houston Health Department's measured daily pollen and mold count; the Harris County burn-ban status from the Texas A&M Forest Service; road incidents and lane closures from Houston TranStar; recent local news headlines; and the Crosby ISD school calendar. Public, no authentication.",
+        "Crosby, Texas community data: current conditions, hourly and 7-day forecast, active alerts, the EPA UV index, and an air-quality index (measured by EPA/AirNow monitors, or modeled by Open-Meteo when they are not reporting); river/bayou flood levels; the Atlantic tropical outlook; the Houston Health Department's measured daily pollen and mold count; the Harris County burn-ban status from the Texas A&M Forest Service; road incidents and lane closures from Houston TranStar; recent local news headlines; and the Crosby ISD school calendar. Public, no authentication. " + DATA_TERMS,
       contact: { url: `${SITE}/` },
-      license: { name: "Public domain (NWS source data)", url: "https://www.weather.gov/disclaimer" },
+      license: { name: "U.S. government data is public domain; other sources keep their own terms", url: `${SITE}/developers` },
     },
     servers: [{ url: SITE }],
     // Deliberately unauthenticated. An empty root `security` says so in a way a

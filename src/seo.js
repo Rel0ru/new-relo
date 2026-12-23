@@ -52,7 +52,7 @@ export const JSONLD_DATASET = jsonLdScript({
   "@id": SITE + "/#weather-dataset",
   name: "Crosby, TX weather — current conditions, forecast, and alerts",
   description:
-    "Current conditions, hourly forecast, 7-day forecast, and active National Weather Service alerts for Crosby, Texas (northeast Harris County), refreshed every 15 minutes from the U.S. National Weather Service (api.weather.gov). Free public JSON API, no authentication.",
+    "Current conditions, hourly forecast, 7-day forecast, and active National Weather Service alerts for Crosby, Texas (northeast Harris County), refreshed every 15 minutes, alerts every minute, from the U.S. National Weather Service (api.weather.gov). Free public JSON API, no authentication.",
   url: SITE + "/developers",
   isAccessibleForFree: true,
   license: "https://www.weather.gov/disclaimer",
@@ -102,3 +102,15 @@ export function sharedHead(lang, { manifest = true } = {}) {
 <link rel="apple-touch-icon" sizes="180x180" href="${APPLE_TOUCH_ICON_DATA_URI}">${manifest ? `
 <link rel="manifest" href="/manifest.json">` : ""}`;
 }
+
+// What the site's data may be used for, as told to agents: /llms.txt, the agent
+// skill and /openapi.json. /developers says the same in both languages. Until the
+// 2026-12-23 audit (DOC-7) all four called everything U.S. public domain, although
+// two licences ask for a link wherever the numbers are shown (open-meteo.com/en/license,
+// uvindexapi.com) and AirNow asks for credit and the word "preliminary"
+// (docs.airnowapi.org/docs/DataUseGuidelines.pdf).
+export const DATA_TERMS =
+  "Forecasts, alerts, river levels, the tropical outlook, rain, radar, water quality and EPA's UV forecast come from U.S. government agencies (NWS, NOAA, USGS, EPA) and are in the public domain; credit the agency. Every other source keeps its own terms. " +
+  "Measured air quality is preliminary; credit EPA AirNow and the agency that runs the monitor. Modeled air quality is Open-Meteo's, CC BY 4.0, and needs a link to https://open-meteo.com/ wherever it is shown. " +
+  "The UV forecast used when EPA's hourly product is unavailable is uvindexapi.com's, CC BY-SA 4.0, and needs a link to https://uvindexapi.com/ too. " +
+  "Pollen counts belong to the Houston Health Department, traffic to Houston TranStar, the burn ban to the Texas A&M Forest Service, the school calendar to Crosby ISD, and headlines to their publishers. Each API response names its source.";

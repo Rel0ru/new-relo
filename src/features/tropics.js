@@ -1,12 +1,10 @@
 // Atlantic tropical outlook from the NOAA National Hurricane Center.
 //
 // An empty storms array is the normal quiet-basin state, not an error.
-// Movement shows a compass direction only: movementSpeed's unit is not clearly
-// documented upstream, and guessing it would put a wrong number on a
-// hurricane page.
 
 import { T, inEnglish, canonicalFor, hreflangTags, translateDir } from "../i18n.js";
 import { esc, fullTime, dateStamp } from "../lib/format.js";
+import { notReadText, readRecently } from "../lib/freshness.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { TZ, UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { topbar, footer } from "../chrome.js";
@@ -77,10 +75,14 @@ export const NHC_CLASS = {
   STD: ["Subtropical Depression", "Depresión subtropical"],
   STS: ["Subtropical Storm", "Tormenta subtropical"],
   // PTC is POST-tropical: NHC advisories for systems carrying it are headed
-  // "Post-Tropical Cyclone <name>". The code NHC uses for a potential tropical
-  // cyclone is not documented anywhere checked, so none is mapped; an unmapped
-  // code renders as itself rather than as a guessed label.
+  // "Post-Tropical Cyclone <name>". PC is a potential tropical cyclone, a system
+  // that gets advisories before it forms because it is close to land: NHC's own
+  // reference for this file lists it, and its 2024 archive carries it for "One",
+  // which became Alberto (2026-12-23 audit, DATA-14). The Spanish is the National
+  // Weather Service's ("Potencial Ciclón Tropical Uno"). Any other code renders as
+  // itself rather than as a guessed label.
   PTC: ["Post-tropical Cyclone", "Ciclón postropical"],
+  PC: ["Potential Tropical Cyclone", "Potencial ciclón tropical"],
   RL: ["Remnant Low", "Baja remanente"],
 };
 export function tropicsClassLabel(code, lang) {
@@ -89,15 +91,29 @@ export function tropicsClassLabel(code, lang) {
 }
 
 // NHC's CurrentStorms.json reports intensity in KNOTS; advisories quote mph
-// rounded to 5, so match that. (movementSpeed's unit isn't clearly documented,
-// so we show movement direction only — never guess a unit.)
-export const ktToMph = (kt) => (Number.isFinite(Number(kt)) ? Math.round((Number(kt) * 1.15078) / 5) * 5 : null);
+// rounded to 5, so match that.
+export const ktToMph = (kt) => (kt != null && Number.isFinite(Number(kt)) ? Math.round((Number(kt) * 1.15078) / 5) * 5 : null);
+// A number NHC sent, or null. Number(null) is 0, which is a pressure of 0 mb.
+const nhcNum = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 export function degToCompass(deg) {
-  const d = Number(deg);
-  if (!Number.isFinite(d)) return null;
+  const d = nhcNum(deg);
+  if (d == null) return null;
   const pts = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
   return pts[Math.round((((d % 360) + 360) % 360) / 22.5) % 16];
 }
+
+// How a storm is moving: "NW at 12 mph", "Barely moving", or "" when NHC did not
+// say. NHC's file gives the speed in mph. For a storm its advisory calls stationary
+// it sends null or 0, and 0 for one drifting at 2 mph (13 of 806 entries sampled
+// from its 2024-2026 archive, each compared with its advisory). This page printed
+// those as "Moving N", the compass point of 0 degrees (2026-12-23 audit, DATA-14).
+export function stormMovement(s, lang) {
+  if (s.movementMph === 0) return T(lang, "Barely moving", "Casi no se mueve");
+  const dir = translateDir(degToCompass(s.movementDeg), lang);
+  return dir && s.movementMph ? `${dir} ${T(lang, "at", "a")} ${s.movementMph} mph` : dir || "";
+}
+const stormPosition = (s, lang) =>
+  s.lat != null && s.lon != null ? `${Math.abs(s.lat).toFixed(1)}°${s.lat >= 0 ? "N" : "S"}, ${Math.abs(s.lon).toFixed(1)}°${s.lon >= 0 ? "E" : T(lang, "W", "O")}` : "";
 
 // NHC's Tropical Weather Outlook, which is a SEPARATE product from
 // CurrentStorms.json and the reason this file grew a second fetch.
@@ -333,11 +349,13 @@ export async function fetchTropics() {
       // straight into markdown, which esc() does not cover.
       name: safeAreaName(s.name),
       classification: String(s.classification || "").toUpperCase(),
-      intensityKt: Number.isFinite(Number(s.intensity)) ? Number(s.intensity) : null,
-      pressureMb: Number.isFinite(Number(s.pressure)) ? Number(s.pressure) : null,
+      intensityKt: nhcNum(s.intensity),
+      pressureMb: nhcNum(s.pressure),
       lat: typeof s.latitudeNumeric === "number" ? s.latitudeNumeric : null,
       lon: typeof s.longitudeNumeric === "number" ? s.longitudeNumeric : null,
-      movementDeg: Number.isFinite(Number(s.movementDir)) ? Number(s.movementDir) : null,
+      movementDeg: nhcNum(s.movementDir),
+      // null from NHC is a stationary storm; a missing field is not known.
+      movementMph: s.movementSpeed === undefined ? null : nhcNum(s.movementSpeed) ?? 0,
       lastUpdate: s.lastUpdate || null,
       advisoryUrl: s.publicAdvisory?.url || "https://www.nhc.noaa.gov/",
     }));
@@ -503,7 +521,8 @@ export function apiTropics(data) {
       pressureMb: s.pressureMb,
       lat: s.lat,
       lon: s.lon,
-      movementDirection: degToCompass(s.movementDeg),
+      movementDirection: s.movementMph === 0 ? null : degToCompass(s.movementDeg),
+      movementMph: s.movementMph ?? null,
       lastUpdate: s.lastUpdate,
       advisoryUrl: s.advisoryUrl,
     })),
@@ -522,12 +541,12 @@ export function tropicsHtml(data, lang, c = {}) {
   const cards = storms
     .map((s) => {
       const mph = ktToMph(s.intensityKt);
-      const compass = degToCompass(s.movementDeg);
+      const moving = stormMovement(s, lang);
       const rows = [];
       if (mph != null) rows.push(`<li><span class="pk-label">${T(lang, "Max sustained winds", "Vientos máximos sostenidos")}</span><span class="pk-val">${mph} mph</span></li>`);
       if (s.pressureMb != null) rows.push(`<li><span class="pk-label">${T(lang, "Central pressure", "Presión central")}</span><span class="pk-val">${esc(s.pressureMb)} mb</span></li>`);
-      if (s.lat != null && s.lon != null) rows.push(`<li><span class="pk-label">${T(lang, "Position", "Posición")}</span><span class="pk-val">${Math.abs(s.lat).toFixed(1)}°${s.lat >= 0 ? "N" : "S"}, ${Math.abs(s.lon).toFixed(1)}°${s.lon >= 0 ? "E" : "W"}</span></li>`);
-      if (compass) rows.push(`<li><span class="pk-label">${T(lang, "Moving", "Movimiento")}</span><span class="pk-val">${translateDir(compass, lang)}</span></li>`);
+      if (stormPosition(s, lang)) rows.push(`<li><span class="pk-label">${T(lang, "Position", "Posición")}</span><span class="pk-val">${stormPosition(s, lang)}</span></li>`);
+      if (moving) rows.push(`<li><span class="pk-label">${T(lang, "Movement", "Movimiento")}</span><span class="pk-val">${moving}</span></li>`);
       return `      <article class="storm">
         <div class="storm-head">
           <h2>${esc(tropicsClassLabel(s.classification, lang))} ${esc(s.name)}</h2>
@@ -574,6 +593,13 @@ export function tropicsHtml(data, lang, c = {}) {
               `No named storms right now. The National Hurricane Center gives ${peak != null ? `the most likely of these a ${peak}% chance` : "these a chance"} of forming a tropical cyclone within 7 days. That is a chance of forming. It says nothing yet about where a system would go.`,
               `No hay tormentas con nombre en este momento. El Centro Nacional de Huracanes da ${peak != null ? `a la m\u00e1s probable un ${peak}% de probabilidad` : "a estas una probabilidad"} de formar un cicl\u00f3n tropical en 7 d\u00edas. Es una probabilidad de formaci\u00f3n. Todav\u00eda no dice nada sobre ad\u00f3nde ir\u00eda un sistema.`
             )
+          )
+        : !readRecently("tropics", data)
+        ? panel(
+            "status-unknown",
+            "&#8212;",
+            esc(notReadText("tropics", data, lang)),
+            T(lang, `This site could not reach the National Hurricane Center. See <a href="https://www.nhc.noaa.gov/gtwo.php?basin=atlc">its Atlantic outlook</a> for what it is watching now.`, `Este sitio no pudo conectarse con el Centro Nacional de Huracanes. Consulta <a href="https://www.nhc.noaa.gov/gtwo.php?basin=atlc">su perspectiva del Atlántico</a> para ver qué vigila ahora.`)
           )
         : panel(
             "status-ok",
@@ -622,7 +648,7 @@ ${JSONLD_SITE}
      Both stops clear 4.5:1 against the white text (6.86 and 4.67), which the
      older panel gradients on this site do not. */
   .status-watch { background:linear-gradient(135deg,#8a4a00,#a86412); }
-  .status-unknown { background:linear-gradient(135deg,#5b6470,#6b7585); }
+  .status-unknown { background:#5b6470; } .status-unknown a { color:#fff; }
   .watch { display:grid; gap:0.7rem; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); margin-top:0.9rem; }
   .dz { background:var(--card); border-radius:12px; padding:0.75rem 0.9rem; box-shadow:0 1px 3px rgba(0,0,0,0.07); border-left:5px solid #a86412; }
   .dz h3 { margin:0 0 0.35rem; font-size:1rem; }
@@ -707,12 +733,11 @@ export function tropicsMarkdown(data, lang, c = {}) {
   if (storms.length) {
     for (const s of storms) {
       const mph = ktToMph(s.intensityKt);
-      const compass = degToCompass(s.movementDeg);
       out.push(`## ${tropicsClassLabel(s.classification, lang)} ${s.name}`);
       if (mph != null) out.push(`- ${T(lang, "Max sustained winds", "Vientos máximos sostenidos")}: ${mph} mph`);
       if (s.pressureMb != null) out.push(`- ${T(lang, "Central pressure", "Presión central")}: ${s.pressureMb} mb`);
-      if (s.lat != null && s.lon != null) out.push(`- ${T(lang, "Position", "Posición")}: ${Math.abs(s.lat).toFixed(1)}°${s.lat >= 0 ? "N" : "S"}, ${Math.abs(s.lon).toFixed(1)}°${s.lon >= 0 ? "E" : "W"}`);
-      if (compass) out.push(`- ${T(lang, "Moving", "Movimiento")}: ${translateDir(compass, lang)}`);
+      if (stormPosition(s, lang)) out.push(`- ${T(lang, "Position", "Posición")}: ${stormPosition(s, lang)}`);
+      if (stormMovement(s, lang)) out.push(`- ${T(lang, "Movement", "Movimiento")}: ${stormMovement(s, lang)}`);
       out.push(`- ${T(lang, "Official advisory", "Aviso oficial")}: ${s.advisoryUrl}`, "");
     }
   }
@@ -740,6 +765,8 @@ export function tropicsMarkdown(data, lang, c = {}) {
       if (Number.isFinite(d.chance7)) out.push(`  - ${T(lang, "Next 7 days", "Próximos 7 días")}: ${d.chance7}%${d.category7 ? ` (${twoCategoryLabel(d.category7, lang)})` : ""}`);
     }
     out.push("");
+  } else if (!storms.length && !readRecently("tropics", data)) {
+    out.push(`**${notReadText("tropics", data, lang)}** https://www.nhc.noaa.gov/gtwo.php?basin=atlc`, "");
   } else if (!storms.length) {
     out.push(T(lang, "No named storms and no areas under watch for development in the Atlantic basin right now. ✓", "No hay tormentas con nombre ni zonas bajo vigilancia por posible desarrollo en la cuenca del Atlántico en este momento. ✓"), "");
   }

@@ -12,7 +12,7 @@ Shared contract: `docs/endpoints/api/README.md`.
 
 ## Response
 
-Per-storm `id`, `name`, `classification` + human `classificationLabel`, `windMph` (converted from NHC knots, rounded to 5), `intensityKt`, `pressureMb`, position, `movementDirection` (compass only — `movementSpeed`'s unit is not clearly documented upstream), and `advisoryUrl`. **An empty `storms` array is the normal quiet-basin state, not an error.**
+Per-storm `id`, `name`, `classification` + human `classificationLabel`, `windMph` (converted from NHC knots, rounded to 5), `intensityKt`, `pressureMb`, position, `movementDirection` (a compass point) and `movementMph` (0 with a `null` direction for a storm that is stationary or nearly so), and `advisoryUrl`. **An empty `storms` array is the normal quiet-basin state, not an error.**
 
 ## Page
 

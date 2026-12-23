@@ -12,14 +12,15 @@
 import { TZ } from "../config.js";
 import { T, esPath, canonicalFor, hreflangTags,
          translateConditions, translatePeriodName, translateWind, translateDir, inEnglish } from "../i18n.js";
-import { esc, iconUrl, clockTime, fullTime, dayLabel, capFirst, dateStamp, clockStamp } from "../lib/format.js";
+import { esc, iconUrl, clockOrDate, fullTime, dayLabel, capFirst, dateStamp, clockStamp } from "../lib/format.js";
 import { pop, feelsLikeF, feelsLikeRawF, currentHourly, FEELS_LIKE_GAP } from "../lib/derived.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { HOME_SCRIPT } from "../assets/client-scripts.js";
 import { topbar, footer, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
-import { uvPeakOn, uvCategory, aqiCategory, uvAltSource, uvAttributionHtml, uvAttributionMd } from "./air.js";
-import { waterCatLabel, waterCatClass, WATER_FLOOD_CATS, WATER_CAT_ORDER } from "./water.js";
+import { uvPeakOn, uvCategory, aqiCategory, uvAltSource, uvAttributionHtml, uvAttributionMd, OPEN_METEO } from "./air.js";
+import { waterCatLabel, waterCatClass, gaugeName, gaugeNames, waterOverview, waterOverviewText } from "./water.js";
+import { notReadText, readRecently } from "../lib/freshness.js";
 import { tropicsStormLine, tropicsDisturbanceLine, tropicsDisturbanceLineHtml, tropicsWatchPeak, tropicsWatchAreas } from "./tropics.js";
 import { alertsBanner, ALERT_BANNER_CSS, alertSummaryLine } from "./alerts.js";
 import { alertsChecked, alertsStamp, alertsUncheckedText, mostSerious } from "../lib/alert-status.js";
@@ -32,21 +33,26 @@ import { upcomingEvents, translateEvent, eventTitleHtml, eventWhen, eventWhenSho
 // full forecast lives at /weather. The hub loads all five datasets in parallel
 // (cheap KV reads) so one slow source can't serially block the page.
 export function hubWaterSummary(water, lang) {
-  const gauges = water.gauges ?? [];
-  const flooding = gauges.filter((g) => WATER_FLOOD_CATS.includes(g.category));
-  if (flooding.length) {
-    const rank = (c) => WATER_CAT_ORDER.indexOf(c);
-    const worst = flooding.reduce((a, b) => (rank(b.category) > rank(a.category) ? b : a));
+  const o = waterOverview(water);
+  const says = waterOverviewText(water, lang);
+  const [worst] = o.flooding;
+  if (worst) {
     // Raw, NOT esc()'d — this struct feeds an HTML renderer and a markdown one,
     // so escaping here would be wrong for one of them. Both fields are escaped
     // at the point of HTML use instead (see hubHtml), which is what `label` has
     // always done. Escaping at construction meant markdown received `&amp;` for
     // a gauge name containing "&", and forced a tag-stripping regex downstream
     // that CodeQL flagged (js/incomplete-multi-character-sanitization, #5).
-    return { cls: waterCatClass(worst.category), label: waterCatLabel(worst.category, lang), detail: String(worst.name ?? "") };
+    const more = o.flooding.length - 1;
+    return { cls: waterCatClass(worst.category), label: waterCatLabel(worst.category, lang), detail: `${gaugeName(worst, lang)}${more ? T(lang, ` and ${more} more`, ` y ${more} más`) : ""}` };
   }
-  if (!gauges.length) return { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible"), detail: T(lang, "Water levels not available right now", "Niveles de agua no disponibles en este momento") };
-  return { cls: "w-normal", label: T(lang, "All normal", "Todo normal"), detail: T(lang, "No gauge near Crosby is at flood stage", "Ningún medidor cerca de Crosby está en etapa de inundación") };
+  if (o.state === "action") {
+    const names = gaugeNames(o.action, lang);
+    return { cls: "w-action", label: waterCatLabel("action", lang), detail: T(lang, `${names}, below flood stage`, `${names}, por debajo de la etapa de inundación`) };
+  }
+  if (o.state !== "normal") return { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible"), detail: says.title };
+  if (!o.silent.length) return { cls: "w-normal", label: T(lang, "All normal", "Todo normal"), detail: T(lang, "No gauge near Crosby is at flood stage", "Ningún medidor cerca de Crosby está en etapa de inundación") };
+  return { cls: "w-normal", label: says.title, detail: says.sub };
 }
 
 // Same hub-water badge language as hubWaterSummary — w-moderate (the same
@@ -55,6 +61,7 @@ export function hubWaterSummary(water, lang) {
 // when the last check didn't come back with a recognized status.
 export function hubBurnBanSummary(burnban, lang) {
   if (burnban?.status === "Yes") return { cls: "w-moderate", label: T(lang, "In effect", "Vigente"), detail: T(lang, "Applies to all of Harris County", "Aplica a todo el condado de Harris") };
+  if (burnban?.status === "No" && !readRecently("burnban", burnban)) return { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible"), detail: notReadText("burnban", burnban, lang) };
   if (burnban?.status === "No") return { cls: "w-normal", label: T(lang, "None", "Ninguna"), detail: "" };
   return { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible"), detail: T(lang, "Burn ban status not available right now", "Estado de la prohibición de quemas no disponible en este momento") };
 }
@@ -155,8 +162,8 @@ export function todayGlance(weather, lang) {
   // Shown only when it adds something: at least FEELS_LIKE_GAP above the high,
   // the rule feelsLikeF() applies everywhere else.
   if (feelsMax > -Infinity && dayP && feelsMax >= dayP.temperature + FEELS_LIKE_GAP) addDay(T(lang, "Feels like", "Sensación térmica"), `${feelsMax}°`);
-  const popMax = hours.reduce((m, h) => Math.max(m, pop(h)), 0);
-  addDay(T(lang, "Rain chance", "Prob. de lluvia"), `${popMax}%`);
+  // Nothing to say without an hourly forecast: "0%" would be a promise of no rain.
+  if (hours.length) addDay(T(lang, "Rain chance", "Prob. de lluvia"), `${hours.reduce((m, h) => Math.max(m, pop(h)), 0)}%`);
   // UV follows the High row: once today's daytime period is gone, today's UV
   // peak is behind us and tomorrow's is the useful number, so it relabels.
   const uvDate = dayP && !dayIsToday ? ctDay(dayP.startTime) : today;
@@ -201,7 +208,7 @@ export function glanceSourceLine(weather, lang, html = false) {
   // ES: "Datos" + "del Servicio…" so it reads "Datos del…" (not "de el").
   // The AQI source depends on which one answered this refresh (AirNow measured
   // vs Open-Meteo modeled), so name it accordingly.
-  const aqiSrc = weather.aqi?.measured ? T(lang, "AirNow", "AirNow") : T(lang, "Open-Meteo", "Open-Meteo");
+  const aqiSrc = weather.aqi?.measured ? "AirNow" : html ? `<a href="${OPEN_METEO.url}">Open-Meteo</a>` : `[Open-Meteo](${OPEN_METEO.url})`;
   const src = T(lang, `the National Weather Service, EPA, and ${aqiSrc}`, `del Servicio Meteorológico Nacional, la EPA y ${aqiSrc}`);
   const when = html ? dateStamp(weather.updated, lang) : `${fullTime(weather.updated, lang)} CT`;
   return `${T(lang, "Data from", "Datos")} ${src} · ${T(lang, "updated", "actualizado")} ${when}`;
@@ -283,7 +290,7 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
   const newsItems = (news.items ?? []).filter((n) => !n.crime).slice(0, 3);
   const newsList = newsItems.length
     ? newsItems.map((n) => `<li><a href="${esc(n.link)}" target="_blank" rel="noopener nofollow">${inEnglish(lang, esc(n.title))}</a></li>`).join("")
-    : `<li class="muted">${T(lang, "No headlines in the last few days.", "Sin titulares en los últimos días.")}</li>`;
+    : `<li class="muted">${news.updated ? T(lang, "No headlines in the last few days.", "Sin titulares en los últimos días.") : T(lang, "Headlines are not available right now.", "Los titulares no están disponibles en este momento.")}</li>`;
   const events = upcomingEvents(cal.events ?? []).slice(0, 3);
   const calList = events.length
     ? events
@@ -291,7 +298,7 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
           return `<li><span class="pk-label">${esc(eventWhenShort(e, lang))}</span><span class="pk-val">${eventTitleHtml(e.summary, lang)}</span></li>`;
         })
         .join("")
-    : `<li class="muted">${T(lang, "The district has no upcoming events posted.", "El distrito no tiene eventos próximos publicados.")}</li>`;
+    : `<li class="muted">${cal.updated ? T(lang, "The district has no upcoming events posted.", "El distrito no tiene eventos próximos publicados.") : T(lang, "The school calendar is not available right now.", "El calendario escolar no está disponible en este momento.")}</li>`;
 
   const lk = (en, es) => (lang === "es" ? esPath(en) : en);
   const glance = todayGlance(weather, lang);
@@ -305,9 +312,10 @@ export function homeHtml(weather, water, news, cal, tropics, burnban, lang) {
   const alertsNone = alertsChecked(weather)
     ? { cls: "w-normal", label: T(lang, "None", "Ninguna"), detail: T(lang, "No active weather alerts", "Sin alertas meteorológicas activas") }
     : { cls: "w-unknown", label: T(lang, "Unavailable", "No disponible"), detail: esc(alertsUncheckedText(weather, lang)) };
-  const waterUpdated = water.updated ? `${T(lang, "Updated", "Actualizado")} ${clockStamp(water.updated, lang)}` : "";
+  // An "Unavailable" card already says when its source was last read.
+  const waterUpdated = water.updated && ws.cls !== "w-unknown" ? `${T(lang, "Updated", "Actualizado")} ${clockStamp(water.updated, lang)}` : "";
   const bb = hubBurnBanSummary(burnban, lang);
-  const bbUpdated = burnban?.updated ? `${T(lang, "Checked", "Verificado")} ${clockStamp(burnban.updated, lang)}` : "";
+  const bbUpdated = burnban?.updated && bb.cls !== "w-unknown" ? `${T(lang, "Checked", "Verificado")} ${clockStamp(burnban.updated, lang)}` : "";
   const alertTypes = [...new Set([...alerts].sort(mostSerious).map((a) => a.event))];
   const cards = `<div class="hub-grid">
       ${glanceTodayRows || glanceNowRows ? `<section class="hub-card" data-nosnippet>
@@ -464,7 +472,7 @@ export function homeMarkdown(weather, water, news, cal, tropics, burnban, lang) 
     const windLine = now.windSpeed && now.windDirection ? `; ${T(lang, "wind", "viento")} ${translateWind(now.windSpeed, lang)} ${T(lang, "from the", "del")} ${dirWord(now.windDirection, lang)}` : "";
     const popNow = pop(now) ? `; ${pop(now)}% ${T(lang, "chance of precipitation", "de probabilidad de lluvia")}` : "";
     out.push(`**${T(lang, "Currently in Crosby, Texas", "Actualmente en Crosby, Texas")}:** ${now.temperature}°${now.temperatureUnit} — ${translateConditions(now.shortForecast, lang)}${feels != null ? ` (${T(lang, "feels like", "sensación térmica de")} ${feels}°)` : ""}${windLine}${popNow}. [${T(lang, "Full forecast", "Pronóstico completo")}](${canonicalFor("/weather", lang)})`, "");
-    if (weather.updated) out.push(`_${T(lang, "Updated", "Actualizado")} ${clockTime(weather.updated, lang)} CT_`, "");
+    if (weather.updated) out.push(`_${T(lang, "Updated", "Actualizado")} ${clockOrDate(weather.updated, lang)} CT_`, "");
   }
   const alerts = weather.alerts ?? [];
   if (alerts.length) {
@@ -503,14 +511,14 @@ export function homeMarkdown(weather, water, news, cal, tropics, burnban, lang) 
     out.push("");
   }
   const ws = hubWaterSummary(water, lang);
-  const wsStamp = water.updated ? ` (${T(lang, "updated", "actualizado")} ${clockTime(water.updated, lang)} CT)` : "";
+  const wsStamp = water.updated && ws.cls !== "w-unknown" ? ` (${T(lang, "updated", "actualizado")} ${clockOrDate(water.updated, lang)} CT)` : "";
   // Both fields arrive raw from hubWaterSummary, so markdown uses them as-is.
   // The entity-strip and tag-strip that used to sit here were no-ops undoing an
   // esc() applied at construction — waterCatLabel returns plain text, and the
   // pre-escaped detail had no literal "<" left to strip.
-  out.push(`**${T(lang, "Water levels", "Niveles de agua")}:** ${ws.label}${ws.detail ? ` — ${ws.detail}` : ""}${wsStamp}. [${T(lang, "All gauges", "Todos los medidores")}](${canonicalFor("/water", lang)})`, "");
+  out.push(`**${T(lang, "Water levels", "Niveles de agua")}:** ${ws.label}${ws.detail ? `. ${ws.detail.replace(/[.]$/, "")}` : ""}${wsStamp}. [${T(lang, "All gauges", "Todos los medidores")}](${canonicalFor("/water", lang)})`, "");
   const bb = hubBurnBanSummary(burnban, lang);
-  out.push(`**${T(lang, "Burn ban", "Prohibición de quemas")}:** ${bb.label}${bb.cls === "w-normal" ? "" : ` — ${bb.detail}`}. [${T(lang, "Details", "Detalles")}](${canonicalFor("/burn-ban", lang)})`, "");
+  out.push(`**${T(lang, "Burn ban", "Prohibición de quemas")}:** ${bb.label}${bb.cls === "w-normal" ? "" : `. ${bb.detail.replace(/[.]$/, "")}`}. [${T(lang, "Details", "Detalles")}](${canonicalFor("/burn-ban", lang)})`, "");
   const newsItems = (news.items ?? []).filter((n) => !n.crime).slice(0, 3);
   if (newsItems.length) {
     out.push("", `## ${T(lang, "Local news", "Noticias locales")}`, "");

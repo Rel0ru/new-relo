@@ -20,7 +20,7 @@ Incidents and lane closures on the Crosby-area corridors, from Houston TranStar.
 | Lane-closure cards — location, schedule, lanes, status | `traffic` KV `closures` |
 | Camera links (`TRAFFIC_CAMERAS` → `transtarCameraPage`) | static catalog → TranStar's own per-roadway camera pages |
 | Live map link | `TRANSTAR_MAP_URL` |
-| Quiet-roads all-clear + evergreen "when water covers the road" guide | static |
+| Status panel: the count, an all-clear, or, when the list is over an hour old, a grey "Traffic incidents have not been checked since …" linking to TranStar's map. Incidents that old are not listed either, since they clear within hours (`currentIncidents()`; 2026-12-23 audit, LIVE-15) + evergreen "when water covers the road" guide | static |
 
 **Camera images are never embedded or proxied.** TxDOT's terms prohibit
 hotlinking and framing, so the page links TranStar's per-roadway camera pages
@@ -86,7 +86,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/traffic` · Spanish `/es/traffic`
 - `hreflangTags("/traffic")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: hourly`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `traffic` data last changed
 
 ## Meta
 

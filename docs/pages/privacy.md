@@ -59,7 +59,7 @@ message content is transmitted, which is exactly what the policy claims.
 - Canonical `https://crosbynews.com/privacy` · Spanish `/es/privacy`
 - `hreflangTags("/privacy")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: monthly`, `priority: 0.3`, no `lastmod`
+- `sitemap.xml`: yes — no `<lastmod>`, because no feed dates the page
 
 ## Meta
 

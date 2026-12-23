@@ -11,15 +11,16 @@
 
 import { SITE } from "./config.js";
 import { esPath } from "./i18n.js";
+import { DATA_TERMS } from "./seo.js";
 import { PAGES, ENDPOINTS } from "./registry.js";
 import { HOME_SCRIPT, NEWS_ADMIN_SCRIPT, PUSH_CLIENT_SCRIPT, RELOAD_SCRIPT } from "./assets/client-scripts.js";
 // /llms.txt — concise site summary for LLMs (llmstxt.org spec).
 export function llmsTxt() {
   return `# crosbynews.com
 
-> Live weather and local news for Crosby, Texas — fast, no ads, no trackers.
+> Weather, local news and town records for Crosby, Texas. No ads, no trackers.
 
-crosbynews.com is an independent weather and news site for Crosby, TX (northeast Harris County). Weather data comes exclusively from the U.S. National Weather Service (api.weather.gov) and is refreshed every 15 minutes. Local news headlines are aggregated daily from Texas and Houston-area outlets and filtered for relevance to the Crosby community.
+crosbynews.com is an independent weather and news site for Crosby, TX (northeast Harris County). Forecasts and alerts come from the U.S. National Weather Service (api.weather.gov): alerts are read every minute, forecasts every 15 minutes. UV, air quality, river levels, pollen, traffic and the burn ban come from the agencies each page names. Local news headlines are aggregated daily from Texas and Houston-area outlets and filtered for relevance to the Crosby community.
 
 ## Pages
 
@@ -39,7 +40,9 @@ ${ENDPOINTS.filter((e) => e.group === "api").map((e) => `- ${e.name.en}: \`GET $
 
 ## Data policy
 
-Source data is U.S. government public domain (NWS). No authentication required. No rate limits, except the MCP endpoint (/mcp), which allows 100 requests per 10 seconds per IP. Attribution: "U.S. National Weather Service".
+${DATA_TERMS}
+
+No authentication required. No rate limits, except the MCP endpoint (/mcp), which allows 100 requests per 10 seconds per IP.
 
 ## Optional
 
@@ -165,13 +168,14 @@ export const SKILLS_SCHEMA = "https://schemas.agentskills.io/discovery/0.2.0/sch
 export const CROSBY_WEATHER_SKILL = `---
 name: crosby-weather
 description: Get current conditions, forecast, and active weather alerts for Crosby, Texas (USA).
-license: Public domain (U.S. National Weather Service source data)
+license: U.S. government data is public domain; other sources keep their own terms (see Notes)
 ---
 
 # Crosby, TX Weather
 
-Live weather for Crosby, Texas (lat 29.9119, lon -95.0608), sourced from the
-U.S. National Weather Service and refreshed every 15 minutes.
+Live weather for Crosby, Texas (lat 29.9119, lon -95.0608), from the U.S.
+National Weather Service. Alerts are read every minute, the forecast every 15
+minutes.
 
 ## When to use this skill
 
@@ -212,8 +216,9 @@ MCP server (Streamable HTTP, JSON-RPC):
 - GET https://crosbynews.com/api/burn-ban - Harris County's current outdoor-
   burning ban status from the Texas A&M Forest Service (JSON; countywide
   only); MCP tool: get_burn_ban
-- GET https://crosbynews.com/api/air - measured US AQI for the Houston metro
-  area incl. Crosby (EPA/AirNow, JSON); MCP tool: get_air_quality
+- GET https://crosbynews.com/api/air - US AQI for the Houston metro area incl.
+  Crosby, from EPA/AirNow monitors, or modeled by Open-Meteo when they are not
+  reporting (JSON); MCP tool: get_air_quality
 - GET https://crosbynews.com/api/traffic - Crosby-corridor road incidents and
   lane closures from Houston TranStar (JSON); MCP tool: get_traffic
 - GET https://crosbynews.com/api/fishing - water conditions (temperature,
@@ -228,7 +233,7 @@ MCP server (Streamable HTTP, JSON-RPC):
 ## Notes
 
 - Public and unauthenticated; no rate limits, except /mcp (100 requests per 10 seconds per IP, then HTTP 429).
-- Source data is public domain. Attribute "U.S. National Weather Service".
+- ${DATA_TERMS}
 `;
 
 export async function sha256Hex(str) {

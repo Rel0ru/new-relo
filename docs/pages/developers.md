@@ -19,14 +19,14 @@ Static, from the `DEVELOPERS` object:
 
 | Section | Covers |
 |---|---|
-| Public JSON API | the nine public `/api/*` endpoints, CORS, no auth, no rate limits |
+| Public JSON API | the ten public data endpoints and `/api/health`, CORS, no auth, no rate limits |
 | Specs & discovery | `/openapi.json`, `/.well-known/api-catalog` |
 | Markdown for every page | `Accept: text/markdown` / `?format=md` |
-| MCP server | `/mcp`, the 13 tools by name, the server card |
+| MCP server | `/mcp`, the 17 tools by name, the server card |
 | Agent skills | `/.well-known/agent-skills/index.json` and the served `SKILL.md` |
 | RSS feeds | `/alerts.xml`, `/news.xml` |
 | Embeddable weather badge | `/badge.svg`, with a copy-paste `<img>` snippet in `<code class="snippet">`, which may wrap anywhere so a 320 px screen does not scroll sideways |
-| Terms & attribution | public-domain source data, attribution string |
+| Terms & attribution | the `/mcp` rate limit, what is public domain and what is not, and links to the two sources whose licences ask for one. The same facts as `DATA_TERMS` (`src/seo.js`), which `/llms.txt`, the agent skill and `/openapi.json` print (2026-12-23 audit, DOC-7) |
 
 **Both languages list the same English-only endpoints.** Only the prose and the
 self-referential markdown link localize — the API and the MCP protocol are
@@ -35,7 +35,7 @@ English-only by design.
 ## Tool-name drift warning
 
 The `MCP server` section of **both** `DEVELOPERS` and `DEVELOPERS_ES` names the
-13 tools in prose. These are two of the hand-maintained places that go stale
+17 tools in prose. These are two of the hand-maintained places that go stale
 silently when a tool is added. The others are `CROSBY_WEATHER_SKILL`, `llmsTxt()`
 and `README.md`. Only `mcpTools()` is generated; `mcpServerCard()` derives from
 it, and the MCP `initialize` `instructions` string names no tools at all.
@@ -48,7 +48,7 @@ PR.
 - Canonical `https://crosbynews.com/developers` · Spanish `/es/developers`
 - `hreflangTags("/developers")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: monthly`, `priority: 0.4`, no `lastmod`
+- `sitemap.xml`: yes — no `<lastmod>`, because no feed dates the page
 
 ## Meta
 

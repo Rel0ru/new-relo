@@ -10,7 +10,7 @@
 // Run: node scripts/test-tropics.mjs
 
 import { createHarness, freezeClock } from "./lib/harness.mjs";
-import { tropicsDue, inRoutineOutlookSeason, TROPICS_MAX_AGE_MS } from "../src/features/tropics.js";
+import { fetchTropics, stormMovement, tropicsDue, inRoutineOutlookSeason, TROPICS_MAX_AGE_MS } from "../src/features/tropics.js";
 import { mcpCallTool } from "../src/mcp/server.js";
 
 let failures = 0;
@@ -104,13 +104,14 @@ freezeClock(at("2026-12-01T18:00:00Z"));
 
 // In season: Aug 20, noon CDT. No off-season sentence.
 freezeClock(at("2027-08-20T17:00:00Z"));
+await h.env.WEATHER.put("tropics", JSON.stringify({ ...(await h.env.WEATHER.get("tropics", "json")), updated: "2027-08-20T16:30:00.000Z" }));
 {
   const en = await text("/tropics", { headers: { accept: "text/html" } });
   check("in season: publish time still printed", en.body.includes(`<time datetime="2026-11-30T11:14:48.000Z">Nov 30, 2026, 5:14 AM CT</time>.`));
   check("in season: no off-season sentence", !en.body.includes("From December 1 to May 14"));
   const r = await mcpCallTool("get_tropical_outlook", {}, h.env);
   const t = r?.content?.[0]?.text ?? "";
-  check("in season: MCP text has no off-season sentence", t.endsWith("NHC published this outlook Nov 30, 2026, 5:14 AM CT (2026-11-30T11:14:48.000Z)."), t);
+  check("in season: MCP text has no off-season sentence", t.endsWith("NHC published this outlook Nov 30, 2026, 5:14 AM CT (2026-11-30T11:14:48.000Z).\n\nRead Aug 20, 2027, 11:30 AM CT."), t);
 }
 
 // Storm surge. NHC's risk maps put water on Crosby's river side, so no page may
@@ -131,6 +132,49 @@ freezeClock(at("2027-08-20T17:00:00Z"));
   }
   const t = (await mcpCallTool("get_tropical_outlook", {}, h.env))?.content?.[0]?.text ?? "";
   check("get_tropical_outlook says it too", t.includes("Storm surge does not reach the town but can come up the San Jacinto River on its west side: https://www.nhc.noaa.gov/nationalsurge/"), t);
+}
+
+// --- a storm that is not moving, and one that has not formed --------------------
+// NHC's own CurrentStorms.json entries: Melissa on 2025-10-24 (its advisory said
+// STATIONARY), Emilia on 2024-08-05 (its advisory said S at 2 mph) and Potential
+// Tropical Cyclone One on 2024-06-17, in the Gulf two days before it became Alberto.
+// The page said "Moving N", "Moving S" and "PC One" (2026-12-23 audit, DATA-14).
+// Emilia was in the Pacific; its id is an Atlantic one here so the page lists it.
+{
+  const nhc = [
+    { id: "al132025", name: "Melissa", classification: "TS", intensity: "40", pressure: "1001", latitudeNumeric: 16, longitudeNumeric: -75.5, movementDir: null, movementSpeed: null, lastUpdate: "2025-10-24T09:00:00.000Z" },
+    { id: "al052024", name: "Emilia", classification: "TS", intensity: "45", pressure: "1001", latitudeNumeric: 13.6, longitudeNumeric: -114.0, movementDir: 180, movementSpeed: 0, lastUpdate: "2024-08-05T21:00:00.000Z" },
+    { id: "al012024", name: "One", classification: "PC", intensity: "35", pressure: null, latitudeNumeric: 20.3, longitudeNumeric: -93.2, movementDir: 345, movementSpeed: 7, lastUpdate: "2024-06-17T21:00:00.000Z" },
+  ];
+  const offline = globalThis.fetch;
+  const err = console.error;
+  console.error = () => {};
+  globalThis.fetch = async (u) => {
+    if (new URL(typeof u === "string" ? u : u.url).pathname.endsWith("/CurrentStorms.json")) return Response.json({ activeStorms: nhc });
+    return new Response("<rss><channel><item><description><![CDATA[Tropical Weather Outlook<br />NWS National Hurricane Center Miami FL<br /><br />Tropical cyclone formation is not expected during the next 7 days.]]></description></item></channel></rss>");
+  };
+  const got = await fetchTropics().finally(() => { globalThis.fetch = offline; console.error = err; });
+  const before = await h.env.WEATHER.get("tropics");
+  h.kv.store.set("tropics", JSON.stringify(got));
+  const plain = async (path) => {
+    const { body } = await text(path, { headers: { accept: "text/html" } });
+    return body.slice(body.indexOf("<main"), body.indexOf("</main>")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  };
+  const en = await plain("/tropics");
+  const es = await plain("/es/tropics");
+  check("a stationary storm is barely moving, never N", en.includes("Tropical Storm Melissa Max sustained winds 45 mph Central pressure 1001 mb Position 16.0°N, 75.5°W Movement Barely moving"), en.slice(en.indexOf("Melissa"), en.indexOf("Melissa") + 200));
+  check("so is one NHC gives a direction and no speed", en.includes("13.6°N, 114.0°W Movement Barely moving"));
+  check("a potential tropical cyclone is named, with its speed", en.includes("Potential Tropical Cyclone One Max sustained winds 40 mph Position 20.3°N, 93.2°W Movement NNW at 7 mph"), en.slice(en.indexOf("Cyclone One") - 40, en.indexOf("Cyclone One") + 200));
+  check("no pressure is not 0 mb", !/\b0 mb/.test(en + es));
+  check("the same in Spanish, longitude west as O", es.includes("Potencial ciclón tropical One Vientos máximos sostenidos 40 mph Posición 20.3°N, 93.2°O Movimiento NNO a 7 mph") && es.includes("Movimiento Casi no se mueve"), es.slice(es.indexOf("tropical One") - 40, es.indexOf("tropical One") + 200));
+  const md = (await text("/tropics?format=md")).body;
+  check("the Markdown too", md.includes("- Movement: Barely moving") && md.includes("- Movement: NNW at 7 mph") && md.includes("## Potential Tropical Cyclone One"));
+  const t = (await mcpCallTool("get_tropical_outlook", {}, h.env)).content[0].text;
+  check("get_tropical_outlook too", t.includes("Tropical Storm Melissa — 45 mph winds, 1001 mb, near 16°N 75.5°W, barely moving") && t.includes("Potential Tropical Cyclone One — 40 mph winds, near 20.3°N 93.2°W, moving NNW at 7 mph"), t);
+  const api = JSON.parse((await text("/api/tropics")).body).storms;
+  check("/api/tropics: no direction for a storm at 0 mph", JSON.stringify(api.map((s) => [s.movementDirection, s.movementMph, s.pressureMb])) === JSON.stringify([[null, 0, 1001], [null, 0, 1001], ["NNW", 7, null]]), JSON.stringify(api));
+  check("an entry stored before the speed was kept still shows its direction", stormMovement({ movementDeg: 315 }, "en") === "NW" && stormMovement({ movementDeg: null }, "en") === "");
+  h.kv.store.set("tropics", before);
 }
 
 // No publish time (an entry written before the field existed): no sentence about it.

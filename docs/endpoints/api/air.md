@@ -30,7 +30,8 @@ Inside `airQuality`:
 | `measured` | `true` = AirNow monitors, `false` = Open-Meteo modeled |
 | `modeled` | `!measured`, kept for backward compatibility |
 | `dominantMonitor`, `monitors` | monitor site names, per pollutant. AirNow path only. |
-| `reportingAgency`, `reportingArea`, `observed`, `source` | provenance |
+| `reportingAgency`, `reportingArea`, `observed`, `source` | provenance. AirNow's data guidelines ask every display to call its readings preliminary, so `source` and `/air` do |
+| `attribution`, `license` | only when modeled: Open-Meteo's CC BY 4.0 asks for a link wherever its numbers are shown, so `/`, `/weather`, `/air`, the Markdown and the MCP texts carry one too |
 | `pm2_5`, `pm10`, `ozone`, `concentrationUnit` | raw concentrations — **Open-Meteo only**, `null` on the AirNow path |
 | `nearbyMonitor` | `{site, pollutant, usAqi, category, distanceMiles, observed, reportingAgency, note}` for Channelview C15 ozone — the nearest *dedicated* ozone monitor, a cross-check so a locally elevated reading can't hide behind the closest-per-pollutant headline. `null` when that monitor didn't report in the last refresh window, or when the headline AQI is itself unavailable. |
 

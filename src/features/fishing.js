@@ -5,7 +5,7 @@
 
 import { UPSTREAM_TIMEOUT_MS } from "../config.js";
 import { T, canonicalFor, hreflangTags } from "../i18n.js";
-import { esc, fullTime, clockTime, dateStamp } from "../lib/format.js";
+import { esc, fullTime, clockOrDate, dateStamp, timeTag } from "../lib/format.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer, linkRow } from "../chrome.js";
 import { JSONLD_SITE, sharedHead } from "../seo.js";
@@ -52,9 +52,11 @@ export const FISHING_SITES = [
   { id: "08069500", water: "San Jacinto River — West Fork", es: "Río San Jacinto — Bifurcación Oeste", spot: "near Humble", esSpot: "cerca de Humble", fish: "largemouth bass, catfish", esFish: "lobina negra, bagre" },
   { id: "08070200", water: "San Jacinto River — East Fork", es: "Río San Jacinto — Bifurcación Este", spot: "near New Caney", esSpot: "cerca de New Caney", fish: "largemouth bass, catfish", esFish: "lobina negra, bagre" },
   { id: "08067000", water: "Trinity River", es: "Río Trinity", spot: "at Liberty", esSpot: "en Liberty", fish: "blue & channel catfish", esFish: "bagre azul y de canal" },
-  { id: "08067500", water: "Cedar Bayou", es: "Cedar Bayou", spot: "near Crosby", esSpot: "cerca de Crosby", fish: "crappie, bream, bass, catfish", esFish: "crappie, mojarra, lobina, bagre" },
-  { id: "08071250", water: "Luce Bayou", es: "Luce Bayou", spot: "at SH-99 near Huffman", esSpot: "en SH-99 cerca de Huffman", fish: "bass, catfish", esFish: "lobina, bagre" },
-  { id: "08072050", water: "San Jacinto River — below the lake", es: "Río San Jacinto — debajo del lago", spot: "near Sheldon", esSpot: "cerca de Sheldon", fish: "catfish, bass", esFish: "bagre, lobina" },
+  // levelOnly: USGS's list of time series here has level and flow and no
+  // water-quality sensor (read 2026-12-23).
+  { id: "08067500", levelOnly: true, water: "Cedar Bayou", es: "Cedar Bayou", spot: "near Crosby", esSpot: "cerca de Crosby", fish: "crappie, bream, bass, catfish", esFish: "crappie, mojarra, lobina, bagre" },
+  { id: "08071250", levelOnly: true, water: "Luce Bayou", es: "Luce Bayou", spot: "at SH-99 near Huffman", esSpot: "en SH-99 cerca de Huffman", fish: "bass, catfish", esFish: "lobina, bagre" },
+  { id: "08072050", levelOnly: true, water: "San Jacinto River — below the lake", es: "Río San Jacinto — debajo del lago", spot: "near Sheldon", esSpot: "cerca de Sheldon", fish: "catfish, bass", esFish: "bagre, lobina" },
 ];
 export const usgsSiteUrl = (id) => `https://waterdata.usgs.gov/monitoring-location/${id}/`;
 export const usgsNum = (v) => (v === "" || v == null || v === "-999999" || Number.isNaN(Number(v)) ? null : Number(v));
@@ -155,26 +157,37 @@ export async function loadFishing(env) {
   return data;
 }
 
-// Dissolved oxygen (mg/L) is the main water-quality driver for fish activity;
-// stations with only a stage gauge get a neutral "water level only" state.
+// Dissolved oxygen (mg/L) is the main water-quality driver for fish activity. A
+// station without an oxygen sensor and one whose sensor is silent both send no
+// oxygen, and only the first is "water level only": until the 2026-12-23 audit
+// (UI-22) the page said a silent station "has no water-quality sensor".
 export function fishingState(st, lang) {
   const dov = st.params.do?.value;
-  if (dov == null) return { cls: "f-level", label: T(lang, "Water level only", "Solo nivel del agua") };
+  if (dov == null && fishMeta(st.id).levelOnly) return { cls: "f-level", label: T(lang, "Water level only", "Solo nivel del agua") };
+  if (dov == null) return { cls: "f-none", label: T(lang, "No oxygen reading", "Sin lectura de oxígeno") };
   if (dov >= 6) return { cls: "f-good", label: T(lang, "Healthy oxygen", "Oxígeno saludable") };
   if (dov >= 4) return { cls: "f-fair", label: T(lang, "Moderate oxygen", "Oxígeno moderado") };
   return { cls: "f-low", label: T(lang, "Low oxygen", "Oxígeno bajo") };
 }
 // A short, honest read of conditions — never a guaranteed-bite claim.
+//
+// Oxygen near the surface is lowest around sunrise and highest in the late
+// afternoon: July and August 2026 at the six stations here that measure it, hourly
+// means were lowest between 6 and 8 AM and highest between 3 and 7 PM, and at Jack's
+// Ditch the sensors at 12 and 14 ft averaged 2 to 5 mg/L less than the one at 1 ft.
+// The page used to say it ran lowest on summer afternoons, and sent people out at
+// dawn and into deeper water when it was low (2026-12-23 audit, UI-24).
 export function fishingNote(st, lang) {
   const dov = st.params.do?.value;
-  if (dov == null) return T(lang, "This station measures water level only. It has no water-quality sensor.", "Esta estación solo mide el nivel del agua. No tiene sensor de calidad del agua.");
+  if (dov == null && fishMeta(st.id).levelOnly) return T(lang, "This station has no water-quality sensor, so only its water level is shown.", "Esta estación no tiene sensor de calidad del agua, así que solo se muestra el nivel.");
   // Each part is a full sentence. Healthy oxygen adds none: the badge already
   // says it, and a station with nothing else to remark on gets no note.
   const parts = [];
-  if (dov < 4) parts.push(T(lang, "Oxygen is low and fish are likely sluggish, so try early morning or near inflows.", "El oxígeno está bajo y los peces probablemente están lentos, así que prueba temprano o cerca de entradas de agua."));
-  else if (dov < 6) parts.push(T(lang, "Oxygen is moderate, so fish may hold deeper or near moving water.", "El oxígeno es moderado, así que los peces pueden estar más profundo o cerca de agua en movimiento."));
+  if (dov == null) parts.push(T(lang, "The oxygen sensor here is not reporting right now.", "El sensor de oxígeno de esta estación no está reportando en este momento."));
+  else if (dov < 4) parts.push(T(lang, "Oxygen is low and fish are likely sluggish, so try late afternoon or near inflows.", "El oxígeno está bajo y los peces probablemente están lentos, así que prueba al final de la tarde o cerca de entradas de agua."));
+  else if (dov < 6) parts.push(T(lang, "Oxygen is moderate, so fish may hold near the surface or moving water.", "El oxígeno es moderado, así que los peces pueden estar cerca de la superficie o de agua en movimiento."));
   const tF = st.params.tempC ? cToF(st.params.tempC.value) : null;
-  if (tF != null && tF >= 85) parts.push(T(lang, `The water is warm at ${tF}°F, so try deeper, shaded water at midday.`, `El agua está tibia a ${tF}°F, así que prueba agua más profunda y con sombra al mediodía.`));
+  if (tF != null && tF >= 85) parts.push(T(lang, `The water is warm at ${tF}°F, so try shade or moving water at midday.`, `El agua está tibia a ${tF}°F, así que prueba a la sombra o en agua en movimiento al mediodía.`));
   else if (tF != null && tF <= 55) parts.push(T(lang, `The water is cool at ${tF}°F, so work baits slowly.`, `El agua está fría a ${tF}°F, así que mueve el señuelo despacio.`));
   const turb = st.params.turb?.value;
   if (turb != null && turb >= 50) parts.push(T(lang, "The water is stained, which suits baits with scent or vibration.", "El agua está turbia, lo que favorece señuelos con olor o vibración."));
@@ -239,7 +252,7 @@ export function fishingHtml(data, lang, samples = null, tides = null) {
           <div class="fmetrics">${fishingMetrics(st, lang)}</div>
           ${fishingNote(st, lang) ? `<p class="fnote">${esc(fishingNote(st, lang))}</p>` : ""}
           ${fishingDepthNote(st, lang) ? `<p class="fnote">${esc(fishingDepthNote(st, lang))}</p>` : ""}
-          <p class="fmeta">${st.observed ? `${T(lang, "as of", "a las")} ${esc(clockTime(st.observed, lang))} CT &middot; ` : ""}<a href="${usgsSiteUrl(st.id)}" target="_blank" rel="noopener">USGS</a></p>
+          <p class="fmeta">${st.observed ? `${T(lang, "Read", "Leído")} ${timeTag(st.observed, `${clockOrDate(st.observed, lang)} CT`)} &middot; ` : ""}<a href="${usgsSiteUrl(st.id)}" target="_blank" rel="noopener">USGS</a></p>
         </article>`;
             })
             .join("\n");
@@ -313,7 +326,7 @@ ${sections}
   <section class="fguide">
     <h2>${T(lang, "How to read it", "Cómo interpretarlo")}</h2>
     <ul>
-      <li>${T(lang, "<strong>Dissolved oxygen (mg/L).</strong> Above 6 is healthy, 4 to 6 is moderate, and below 4 the fish get sluggish. It runs lowest on summer afternoons and in warm, still water.", "<strong>Oxígeno disuelto (mg/L).</strong> Más de 6 es saludable, de 4 a 6 es moderado y por debajo de 4 los peces se ponen lentos. Baja más en las tardes de verano y en agua tibia y quieta.")}</li>
+      <li>${T(lang, "<strong>Dissolved oxygen (mg/L).</strong> Above 6 is healthy, 4 to 6 is moderate, and below 4 the fish get sluggish. Near the surface it is lowest around sunrise and highest in the late afternoon. Warm water holds less of it.", "<strong>Oxígeno disuelto (mg/L).</strong> Más de 6 es saludable, de 4 a 6 es moderado y por debajo de 4 los peces se ponen lentos. Cerca de la superficie es más bajo alrededor del amanecer y más alto al final de la tarde. El agua tibia retiene menos.")}</li>
       <li>${T(lang, "<strong>Temperature</strong> affects each species differently. <strong>Turbidity</strong> is how cloudy the water is, in FNU (formazin nephelometric units, the unit the USGS sensors report). A higher number means cloudier water. This page calls water under 10 clear and water at 50 or more stained. It helps with choosing bait: natural-looking baits in clear water, scent and vibration in stained water.", "<strong>La temperatura</strong> afecta a cada especie de manera distinta. <strong>La turbidez</strong> es qué tan turbia está el agua, en FNU (unidades nefelométricas de formazina, la unidad que reportan los sensores del USGS). Un número más alto significa agua más turbia. Esta página llama clara al agua con menos de 10 y turbia al agua con 50 o más. Ayuda a elegir el señuelo: de aspecto natural en agua clara, con olor y vibración en agua turbia.")}</li>
       <li>${T(lang, "These numbers describe the water. They cannot promise a bite: wind, pressure, season and time of day matter too.", "Estos números describen el agua. No pueden prometer que piquen: el viento, la presión, la temporada y la hora también cuentan.")}</li>
     </ul>
@@ -347,7 +360,7 @@ export function fishingMarkdown(data, lang, samples = null, tides = null) {
         if (p.ph) bits.push(`pH ${p.ph.value.toFixed(1)}`);
         if (p.turb) bits.push(`${T(lang, "turbidity", "turbidez")} ${Math.round(p.turb.value)} FNU`);
         if (p.gageFt && !p.do) bits.push(`${T(lang, "water level", "nivel")} ${p.gageFt.value.toFixed(2)} ft`);
-        out.push(`- **${T(lang, m.spot || "", m.esSpot || m.spot || "")}** (${fishingState(st, lang).label})${bits.length ? ` — ${bits.join(", ")}` : ""}${st.observed ? ` · ${T(lang, "as of", "a las")} ${clockTime(st.observed, lang)} CT` : ""}`);
+        out.push(`- **${T(lang, m.spot || "", m.esSpot || m.spot || "")}** (${fishingState(st, lang).label})${bits.length ? ` — ${bits.join(", ")}` : ""}${st.observed ? ` · ${T(lang, "read", "leído")} ${clockOrDate(st.observed, lang)} CT` : ""}`);
         if (fishingNote(st, lang)) out.push(`  ${fishingNote(st, lang)}`);
         if (fishingDepthNote(st, lang)) out.push(`  ${fishingDepthNote(st, lang)}`);
       }

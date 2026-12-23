@@ -138,13 +138,26 @@ see `docs/README.md`.
   — in the required job. The real cron at fixed clocks either side of NHC's
   routine season, refreshing about hourly all year, and the outlook's
   publish time on the page, its Markdown and the MCP text.
+- **Check alert refresh and end times** (`node scripts/test-alert-refresh.mjs`),
+  **Check storm alerts** (`node scripts/test-storm-alerts.mjs`), **Check old
+  pages** (`node scripts/test-old-page.mjs`) and **Check old data** (`node
+  scripts/test-old-data.mjs`) — in the required job. What the site says while
+  something is wrong: alerts read apart from the forecast; the warning named
+  before the watch and in its own words, against eleven real NWS messages; an open
+  or saved page that has gone old; and every all-clear once its feed, gauge or
+  sensor has stopped.
+- **Check credits** (`node scripts/test-credits.mjs`) — in the required job. The
+  link Open-Meteo's licence asks for beside its numbers, AirNow's readings called
+  preliminary, and the terms in `/llms.txt`, the agent skill, `/openapi.json` and
+  `/developers`.
 - **Check Web Push bounds** (`node scripts/test-push.mjs`) — in the required
   job. The only public route that writes to KV: push-service hosts only,
-  `{endpoint, added}` stored, every subscriber woken across `list()` pages,
-  the dispatch's KV budget at the cap, and the Spanish notifications.
+  `{endpoint, added}` stored, every subscriber woken across `list()` pages and
+  once per warning, one retry, the dispatch's KV budget at the cap, what the
+  notification says, and the Spanish one.
 - **Check fetch timeouts** (`node scripts/check-fetch-timeouts.mjs`) — in the
   required job. Every upstream `fetch()` in `src/` outside `src/assets/` passes
-  a timeout signal, and the number of calls (24) is written out by hand, so a
+  a timeout signal, and the number of calls (31) is written out by hand, so a
   new one fails until it is counted (2026-12-15 audit, LIVE-6).
 - **Check CI pins** (`node scripts/check-ci-pins.mjs`) — in the required job.
   Every `wranglerVersion` in `deploy.yml` equals `package-lock.json`'s

@@ -112,7 +112,7 @@ On throw: `renderError`, 502.
 - Canonical `https://crosbynews.com/air` · Spanish `/es/air`
 - `hreflangTags("/air")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: hourly`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `air` or `purpleair` data last changed
 
 ## Meta
 

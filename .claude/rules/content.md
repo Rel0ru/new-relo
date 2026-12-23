@@ -33,6 +33,12 @@ paths:
 - No relative times anywhere. Stamps go through `dateStamp()`, `clockStamp()`
   or `timeTag()` and carry `<time datetime>`: an ISO instant for a stamp, a
   bare date for something that is a date.
+- An all-clear ("No alerts", "All gauges are normal", "No burn ban") is printed
+  only from a recent reading: `alertsChecked()` for alerts, `readRecently()`
+  (`src/lib/freshness.js`) for rivers, traffic, tropics and the burn ban. Past
+  the limit the page, its Markdown and the MCP tool say since when nothing has
+  been read and where to look. A warning stays, with its date. `clockStamp()`
+  adds the date to an instant that is not today's. `test-old-data` pins it.
 - `data-nosnippet` goes on what is stale within hours (temperatures,
   readings, active alerts, live status), never on a guide or the record.
   Descriptions are 50–160 characters with no live value. `test-freshness`

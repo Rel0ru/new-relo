@@ -18,15 +18,16 @@ nav restructure.
 | Block | Source |
 |---|---|
 | Hero (`<div class="hub-hero">`: a div, since it has no heading of its own) — "Currently in Crosby, Texas" eyebrow, temp, condition, feels-like, wind spelled out via `dirWord()`, rain chance, NWS `detailedForecast` as the summary, `Updated` stamp | `weather` KV via `loadWeather` — current hour from `currentHourly(data)`, never `hourly[0]` |
-| Alerts banner (`alertsBanner()`, **now in `src/features/alerts.js`**) — progressive disclosure: hidden when quiet, compact red banner with count + condensed types + `alertSummaryLine()` for 1–3, count + highest-severity type only for 4+ | `weather` KV `alerts`, ranked by `ALERT_SEVERITY_RANK` |
+| Alerts banner (`alertsBanner()`, **now in `src/features/alerts.js`**) — progressive disclosure: hidden when quiet, compact red banner with count + condensed types + `alertSummaryLine()` for 1–3, count + the most serious type only for 4+ | the active alert list, ranked by `mostSerious()` |
 | Tropics strip (`hubTropicsBanner`) — violet, self-hides when the basin is quiet | `tropics` KV |
 | Today (`todayGlance` → `{today, now}`) — day outlook (High, Low, Feels like, Rain chance, UV index, Wind, Gusts), then a "Right now" sub-heading over Humidity, Dew point, Air quality | `weather` KV, incl. the folded-in `uv` and `aqi` objects |
 | "What these numbers mean" (`glanceExplainers`) — one native `<details>` with a paragraph per number | static copy; the air-quality one says measured or modeled in one sentence. Display rules (when feels like appears) are on `/methods#weather` |
 | Glance date stamp (`glanceStamp`) and data-source footnote (`glanceSourceLine`); when the UV value is uvindexapi.com's or OpenUV.io's, the HTML footer and the Markdown (under the glance, `uvAttributionMd()`, since 2026-12, UI-11) both credit the provider with a link. The Wind row's direction goes through `esc()` (SEC-7) | `weather.updated` + `relTime()` |
 | Forecast card — the next two periods, then links to hourly, radar and rain totals | `weather` KV |
-| Alerts status card — count or "None" | `weather` KV `alerts` |
-| Water card — badge + `Updated` stamp, and the detail line from `hubWaterSummary`: the worst gauge when one is at action stage or above, "No gauge near Crosby is at flood stage" when all are normal, or why it is unavailable | `water` KV |
-| Local news card — three headlines and a "More headlines" link | `news` KV via `loadNews` (blocklist-filtered) |
+| Alerts status card — count or "None" | the active alert list |
+| Water card — badge, detail line and `Updated` stamp from `hubWaterSummary()`: the worst flooded gauge and how many more, the gauges at action stage, "No gauge near Crosby is at flood stage" when all six report normal, which are silent when some are, or since when the levels have not been read | `water` KV, judged by `waterOverview()` |
+| Burn-ban card — "In effect", "None", or since when it has not been read | `burnban` KV |
+| Local news card — three headlines and a "More headlines" link; "No headlines in the last few days" only when the list was read, else "not available right now" (the calendar card the same) | `news` KV via `loadNews` (blocklist-filtered) |
 | Crosby ISD calendar card — three events, a "Full school calendar" link and a "Sports scores" link to `/sports` | `calendar` KV |
 
 **Escaping is at render, not at construction.** `hubWaterSummary` returns
@@ -46,6 +47,7 @@ whole-day peak. In the evening, when NWS drops today's daytime period, the High
 row relabels to "High tomorrow" and UV follows it: "UV tomorrow" / "UV mañana"
 with tomorrow's EPA peak, hidden in the gap before EPA publishes tomorrow
 (~6–7 PM CT).
+Without an hourly forecast there is no Rain chance row: "0%" would be a promise.
 Labels are bare metric names; the time basis lives in the "Right now" group
 heading and in each metric's explainer. Rationale:
 `docs/investigations/2026-07-10-today-at-a-glance.md`.
@@ -55,8 +57,7 @@ ate 80% of the mobile page. **`/weather` was the last page still breaking this
 rule** — it rendered full alert articles above its own hero until 2026-08-25,
 so a severe-weather day pushed the forecast off the first screen exactly when
 it was worth reading. It now uses the same `alertsBanner()`. Full products
-render only on `/alerts` and
-`/weather`.
+render only on `/alerts`.
 
 ## Data
 
@@ -64,7 +65,7 @@ Five datasets loaded with `Promise.all`, so one slow source cannot serially bloc
 the front page. Each `.catch`-degrades to an empty shape rather than blanking the
 page: `loadWeather` → `{hourly:[], periods:[], alerts:[], updated:null}`,
 `loadWater` → `{gauges:[]}`, `loadNews` → `{items:[]}`, `loadCalendar` →
-`{events:[]}`, `loadTropics` → `{storms:[]}`.
+`{events:[]}` (no `updated` means it was never read, and the cards say so), `loadTropics` → `{storms:[]}`.
 
 A throw outside that `Promise.all` renders `renderError` with a 502. Because
 each of the five loaders degrades individually, a throw that reaches here is

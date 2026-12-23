@@ -72,10 +72,11 @@ export function mostSerious(a, b) {
   return i < 0 ? 0 : y[i] - x[i];
 }
 
-// Whether the alert list is recent enough to say "none". The cron checks every
-// 15 minutes; past an hour an empty list means nobody has looked, not that
-// nothing is in effect (2026-12-22 audit, LIVE-9).
-export const ALERTS_STALE_MS = 3600 * 1000;
+// Whether the alert list is recent enough to say "none". It is read every minute,
+// and by the 15-minute tick as well; past half an hour an empty list means nobody
+// has looked, not that nothing is in effect (2026-12-22 audit, LIVE-9). The tornado
+// warnings that have covered Crosby lasted 35 minutes on average.
+export const ALERTS_STALE_MS = 30 * 60 * 1000;
 export const alertsStamp = (data) => data?.alertsUpdated ?? data?.updated ?? null;
 export function alertsChecked(data, now = Date.now()) {
   const t = Date.parse(alertsStamp(data) ?? "");

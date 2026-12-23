@@ -38,7 +38,7 @@ eq(alertUntil({ event: "x" }), "", "no time at all: nothing is claimed");
 const at = (iso) => Date.parse(iso);
 eq([alertInEffect(WIND, at("2026-11-29T19:00:00Z")), alertInEffect(WIND, at("2026-11-30T00:01:00Z"))], [true, false], "the advisory is in effect at 1 PM Central, past its message's expiry, and over at 6:01 PM");
 eq(alertInEffect(FLOOD_OPEN, at("2026-12-05T00:00:00Z")), true, "an open-ended warning stays until NWS drops it");
-eq([alertsChecked({ updated: "2026-11-29T18:00:00Z", alertsUpdated: "2026-11-29T18:00:00Z" }, at("2026-11-29T18:59:00Z")), alertsChecked({ updated: "2026-11-29T19:00:00Z", alertsUpdated: "2026-11-29T18:00:00Z" }, at("2026-11-29T19:01:00Z")), alertsChecked({ updated: null }, at("2026-11-29T18:00:00Z"))], [true, false, false], "an alert list is good for an hour, on its own stamp");
+eq([alertsChecked({ updated: "2026-11-29T18:00:00Z", alertsUpdated: "2026-11-29T18:00:00Z" }, at("2026-11-29T18:29:00Z")), alertsChecked({ updated: "2026-11-29T18:30:00Z", alertsUpdated: "2026-11-29T18:00:00Z" }, at("2026-11-29T18:31:00Z")), alertsChecked({ updated: null }, at("2026-11-29T18:00:00Z"))], [true, false, false], "an alert list is good for half an hour, on its own stamp");
 
 // --- the fetch: each half stands alone ----------------------------------------
 const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });

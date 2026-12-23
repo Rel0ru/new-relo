@@ -83,7 +83,7 @@ Markdown output never gets the admin view: `adminOn` requires `!wantsMarkdown`.
 - Canonical `https://crosbynews.com/news` · Spanish `/es/news`
 - `hreflangTags("/news")`
 - In `PAGE_PATHS` → `Link: rel="canonical"`
-- `sitemap.xml`: yes — `changefreq: daily`, `priority: 0.6`, no `lastmod`
+- `sitemap.xml`: yes — `<lastmod>` is when the `news` data last changed
 
 ## Meta
 

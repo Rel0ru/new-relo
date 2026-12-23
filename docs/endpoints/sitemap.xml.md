@@ -27,8 +27,7 @@ data's content last changed. The route reads that one KV key and passes it to
 Assets and endpoints are not listed — `/badge.svg`, `/radar-image`, `/icons/*`,
 the RSS feeds, the API. They are not pages.
 
-**`/mcp` and `/es/mcp` ARE listed** (`changefreq: monthly`, `priority: 0.4`),
-as of 2026-08-01. `/mcp` was deliberately made indexable so AI search can cite
+**`/mcp` and `/es/mcp` ARE listed**, as of 2026-08-01. `/mcp` was deliberately made indexable so AI search can cite
 it, which only works if a crawler can find it; it was absent here purely because
 `/mcp` predates being an HTML page. Recorded as finding 4 in
 `docs/audit/2026-07-30-state.md` and B6 in `docs/audit/2026-08-01-post-decomposition.md`.

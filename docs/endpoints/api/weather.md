@@ -20,7 +20,7 @@ Shared contract: `docs/endpoints/api/README.md`.
 | `location`, `coordinates` | `data.place` or "Crosby, TX"; `{lat: 29.9119, lon: -95.0608}` |
 | `source` | `"U.S. National Weather Service (api.weather.gov)"` |
 | `updated` | when the forecast was last read from NWS, not a period start |
-| `alertsUpdated` | when the alerts were last read. The two are fetched apart, so they can differ; an empty `alerts` with a stamp over an hour old means "could not be checked" |
+| `alertsUpdated` | when the alerts were last read. The two are fetched apart, so they can differ; an empty `alerts` with a stamp over half an hour old means "could not be checked" |
 | `sun` | `{sunrise, sunset}` ISO, from `sunTimesForCtDate()`. Derived in-Worker, not an NWS field. |
 | `uv` | `{current, currentCategory, peakToday, peakCategory, source}`. EPA-sourced, so it is a separate object rather than folded into `current`. `null` when the EPA fetch failed or the current hour is outside the product's ~6am–8pm window. Raw `0`s are kept for `current`. `peakToday` is the day's highest forecast UV all day, midnight to midnight CT. EPA's product rolls to tomorrow around 7 PM CT and a fresh fetch then carries none of today's daytime hours, so the cron (`carryUvToday()`, `src/features/air.js`) keeps today's rows from the previous `weather` snapshot until CT midnight. `uvPeakOn()` reports a peak only for a date whose rows include hours 12 and 13, so a cache cold-warmed after the rollover (no snapshot to carry from) gives `null`, never 0. |
 | `airQuality` | `aqiApiObject(data.aqi)` — shared with `/api/air`, so the two cannot drift. `null` when both AirNow and Open-Meteo failed. |

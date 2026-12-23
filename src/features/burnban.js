@@ -29,8 +29,9 @@
 // not general advice. Check the rule before editing any of those numbers.
 
 import { UPSTREAM_TIMEOUT_MS } from "../config.js";
-import { T, inEnglish, canonicalFor, hreflangTags, esPath, translateDir } from "../i18n.js";
+import { T, inEnglish, canonicalFor, hreflangTags, esPath, translateDir, translateWind } from "../i18n.js";
 import { esc, fmt, fullTime, dateStamp } from "../lib/format.js";
+import { notReadText, readRecently } from "../lib/freshness.js";
 import { pop, currentHourly } from "../lib/derived.js";
 import { BASE_CSS } from "../assets/base-css.js";
 import { topbar, footer } from "../chrome.js";
@@ -238,7 +239,7 @@ export function burnbanFireWeather(weather, lang) {
 
   if (now?.windSpeed) {
     const dir = now.windDirection ? ` ${translateDir(now.windDirection, lang)}` : "";
-    rows.push([T(lang, "Wind", "Viento"), `${now.windSpeed}${dir}`]);
+    rows.push([T(lang, "Wind", "Viento"), `${translateWind(now.windSpeed, lang)}${dir}`]);
   }
   if (gustNums.length) rows.push([T(lang, "Gusts", "Rachas"), `${Math.max(...gustNums)} mph`]);
   const rh = now?.relativeHumidity?.value;
@@ -650,7 +651,10 @@ export function burnbanHtml(data, lang, weather) {
   const lk = (p) => (lang === "es" ? esPath(p) : p);
 
   const known = data.status === "Yes" || data.status === "No";
-  const status = !known
+  const unread = data.status === "No" && !readRecently("burnban", data);
+  const status = unread
+    ? `<div class="status status-unknown" role="status"><div><p class="status-title">${esc(notReadText("burnban", data, lang))}</p><p class="status-sub">${T(lang, "This site could not reach the Texas A&amp;M Forest Service. There was no ban when it last did. Check with the Harris County Fire Marshal's Office below.", "Este sitio no pudo conectarse con el Servicio Forestal de Texas A&amp;M. No había prohibición la última vez que lo hizo. Consulta con la Oficina del Jefe de Bomberos del Condado de Harris abajo.")}</p></div></div>`
+    : !known
     ? `<div class="status status-unknown" role="status"><span class="status-icon" aria-hidden="true">&#10067;</span><div><p class="status-title">${T(lang, "Status unavailable", "Estado no disponible")}</p><p class="status-sub">${T(lang, "The Texas A&M Forest Service feed didn't return a status on the last check. Check with the Harris County Fire Marshal's Office below.", "El feed del Servicio Forestal de Texas A&M no devolvió un estado en la última verificación. Consulta con la Oficina del Jefe de Bomberos del Condado de Harris abajo.")}</p></div></div>`
     : data.status === "Yes"
       ? `<div class="status status-ban" role="status"><span class="status-icon" aria-hidden="true">&#128293;</span><div><p class="status-title">${T(lang, "Burn ban in effect", "Prohibición de quemas vigente")}</p><p class="status-sub">${T(lang, "Outdoor burning is prohibited in unincorporated Harris County, which includes Crosby.", "Está prohibido quemar al aire libre en el condado de Harris no incorporado, que incluye a Crosby.")}</p></div></div>`
@@ -662,12 +666,14 @@ export function burnbanHtml(data, lang, weather) {
   // on a page people read mid-decision, when "is this still true right now"
   // is the first question. Same bold/--ink treatment as .since so the two
   // read as one voice.
-  const checkedLine = data.updated ? `<p class="checked">${T(lang, "Checked", "Verificado")} ${dateStamp(data.updated, lang)}.</p>` : "";
+  const checkedLine = data.updated && !unread ? `<p class="checked">${T(lang, "Checked", "Verificado")} ${dateStamp(data.updated, lang)}.</p>` : "";
 
   // Sits directly under the status panel: "how long has this been true" is a
   // trust signal in a way "we checked at 12:25 AM" is not.
   const since = burnbanSince(data, lang);
-  const sinceLine = since ? `<p class="since">${esc(since)}</p>` : "";
+  // "No ban reported since Nov 17" reads as current, so it waits for a check that
+  // worked.
+  const sinceLine = since && !unread ? `<p class="since">${esc(since)}</p>` : "";
 
   const lead = burnbanLead(data, lang);
 
@@ -678,7 +684,7 @@ export function burnbanHtml(data, lang, weather) {
   const fwBlock = fw
     ? `<section class="fw" data-nosnippet>
     <h2>${T(lang, "Right now in Crosby", "Ahora mismo en Crosby")}</h2>
-    ${fw.alerts.length ? `<p class="fw-alert">${esc(fw.alerts.join(", "))}. <a href="${lk("/alerts")}">${T(lang, "Read the alert", "Leer la alerta")}</a></p>` : ""}
+    ${fw.alerts.length ? `<p class="fw-alert">${inEnglish(lang, esc(fw.alerts.join(", ")))}. <a href="${lk("/alerts")}">${T(lang, "Read the alert", "Leer la alerta")}</a></p>` : ""}
     ${fw.rows.length ? `<ul class="peek">${fw.rows.map(([k, v]) => `<li><span class="pk-label">${esc(k)}</span><span class="pk-val">${esc(v)}</span></li>`).join("")}</ul>` : ""}
     ${fw.windNote ? `<p class="fw-note">${esc(fw.windNote)}</p>` : ""}
   </section>`
@@ -730,7 +736,7 @@ ${JSONLD_SITE}
   .status-sub { margin:0.35rem 0 0; font-size:0.98rem; }
   .status-ok { background:linear-gradient(135deg,#15693a,#1e8649); }
   .status-ban { background:linear-gradient(135deg,#b3400d,#c15416); }
-  .status-unknown { background:linear-gradient(135deg,#5b6470,#6b7585); }
+  .status-unknown { background:#5b6470; }
   .intro { color:var(--muted); margin:0.6rem 0 0; }
   .fw { margin-top:1.4rem; }
   .fw h2 { font-size:1.15rem; margin:0 0 0.3rem; }
@@ -834,7 +840,9 @@ export function burnbanMarkdown(data, lang, weather) {
   // Markdown views cannot disagree about what we can honestly claim.
   const since = burnbanSince(data, lang);
   const lead = burnbanLead(data, lang);
-  if (!known) {
+  if (data.status === "No" && !readRecently("burnban", data)) {
+    out.push(`**${notReadText("burnban", data, lang)}** ${T(lang, "There was no ban then. Check with the Harris County Fire Marshal's Office (linked below).", "Entonces no había prohibición. Consulta con la Oficina del Jefe de Bomberos del Condado de Harris (enlace abajo).")}`, "");
+  } else if (!known) {
     out.push(T(lang, "Status unavailable from the last check. Check with the Harris County Fire Marshal's Office (linked below).", "Estado no disponible en la última verificación. Consulta con la Oficina del Jefe de Bomberos del Condado de Harris (enlace abajo)."), "");
   } else if (data.status === "Yes") {
     out.push(
