@@ -52,6 +52,7 @@ check("near incident needs near >= nearIncident", aiDecision("near", V(0.1, 0.9,
 check("near incident cleared", aiDecision("near", V(0.1, 0.97, 0.95), { crime: true }).keep, true);
 check("maybeCore rescued on strong agreement", aiDecision("maybeCore", V(0.85, 0.2, 0.9)).keep, true);
 check("maybeCore story score just under the rescue bar", aiDecision("maybeCore", V(0.85, 0.2, 0.79)).keep, false);
+check("maybeCore place score either side of the 0.7 rescue bar", [aiDecision("maybeCore", V(0.71, 0.2, 0.9)).keep, aiDecision("maybeCore", V(0.69, 0.2, 0.9)).keep], [true, false]);
 check("maybeNear needs near >= rescueNear", aiDecision("maybeNear", V(0.1, 0.85, 0.95)).keep, false);
 check("maybeNear rescued", aiDecision("maybeNear", V(0.1, 0.95, 0.95)).keep, true);
 check("maybeNear incident needs the incident bar too", aiDecision("maybeNear", V(0.1, 0.93, 0.95), { crime: true }).keep, false);
@@ -65,6 +66,12 @@ const opts = (fetchImpl) => ({ account: "a", token: "t", fetchImpl });
 const T = ["Crosby ISD news - Baytown Sun"];
 let m = await judgeHeadlines(T, opts(async () => resp(200, okBody(0.9, 0.2, 0.95))));
 check("success parses the three probabilities", m.get(T[0]), { crosby: 0.9, near: 0.2, story: 0.95 });
+// The thresholds were measured on clef-2 with the outlet line in the question;
+// either one changing alone drops real Crosby stories.
+let sent = null;
+await judgeHeadlines(T, opts(async (url, init) => { sent = { url, ...JSON.parse(init.body) }; return resp(200, okBody(0.9, 0.2, 0.95)); }));
+check("asks clef-2, in the URL and the body", [sent.url, sent.model], ["https://api.cloudflare.com/client/v4/accounts/a/ai/run/@cf/cloudflare/clef-2", "clef-2"]);
+check("the place question names the Houston-area outlets", ["KHOU", "Star-Courier News"].map((o) => sent.questions.crosby_tx.instructions.includes(o)), [true, true]);
 m = await judgeHeadlines(T, opts(async () => { throw new Error("network down"); }));
 check("network error => null verdict, no throw", m.get(T[0]), null);
 let calls = 0;

@@ -128,11 +128,12 @@ Two **preview** models, called over REST with the routine's existing
 `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` (the same value as the deploy
 token; confirmed to have Workers AI access from a session — **not yet confirmed
 inside the routine's own environment**, see Failure behaviour). Cost is about
-$0.0001 per headline (~560 input tokens at $0.24/M), roughly a cent per run;
+$0.0001 per headline (~500 input tokens at $0.24/M), roughly a cent per run;
 output tokens are free.
 
-- **`@cf/cloudflare/clef`** answers three yes/no questions per headline —
-  `crosby_tx` (about Crosby, TX, not the other Crosbys), `nearby_tx` (about
+- **`@cf/cloudflare/clef-2`** answers three yes/no questions per headline —
+  `crosby_tx` (about Crosby, TX, not the other Crosbys; it lists the Houston-area
+  outlets whose "Crosby" is this one), `nearby_tx` (about
   Huffman/Highlands/Baytown/Atascocita/Channelview/Kingwood/Dayton), `is_story`
   (a single story, not an index/gallery/schedule/listing/obituary page) — and
   returns a probability for each. `aiDecision()` applies `THRESH`:
@@ -143,14 +144,14 @@ output tokens are free.
   | `core` | also `crosby_tx >= 0.5` (vetoes e.g. St. Louis "Barrett Station Road") |
   | `near` | also `max(nearby_tx, crosby_tx) >= 0.5` |
   | `near` **incident** | also `nearby_tx >= 0.95` and `is_story >= 0.8` |
-  | `maybeCore` / `maybeNear` (**rescue**) | `is_story >= 0.8` and `crosby_tx >= 0.8` / `nearby_tx >= 0.9`; a rescued incident in a nearby town also needs `nearby_tx >= 0.95` |
+  | `maybeCore` / `maybeNear` (**rescue**) | `is_story >= 0.8` and `crosby_tx >= 0.7` / `nearby_tx >= 0.9`; a rescued incident in a nearby town also needs `nearby_tx >= 0.95` |
 
   `maybeCore`/`maybeNear` (`areaCandidate()` in `fetch-news.mjs`) are headlines
   that name Crosby or a nearby town and pass every hard reject but carry no Texas
   context in the text. The hard rejects (`REJECT`, `GEO_REJECT`, `SOFT_DROP`,
   `BLOTTER_RE`, `AFTERMATH`, listings) run first and **no model overrides them**.
   Veto is deliberately more lenient than rescue: the model may remove what the
-  regex let in at 0.5, but may add only at 0.8-0.95.
+  regex let in at 0.5, but may add only at 0.7-0.95.
 - **`@cf/cloudflare/clairic`** reads the date a headline's announced event takes
   place (`reference_date` = the item's publish date), so numeric dates ("5/12"),
   weekdays ("this Saturday") and relative dates ("next Tuesday") are understood.
@@ -172,13 +173,31 @@ incident cap); the run prints `with no verdict` in its summary line.
 `NEWS_AI=0` disables the layer (use it for a before/after diff with `DRY_RUN=1`).
 `node scripts/test-news-ai.mjs` pins all of this offline (CI: "Check news AI layer").
 
-**Measured when written (2026-11-06), 77 live headlines + 18 synthetic:** the 11
-synthetic leaks (Merseyside, Scunthorpe, Crosbyton, Crosby MN/ND, Waterbury CT,
-Sidney/Maxx/David Crosby, Crosby County) all scored `crosby_tx <= 0.08`; real
-Crosby stories scored `>= 0.77`; index/gallery/obituary pages scored `is_story
-<= 0.28`. Not measured: accuracy against hand-labelled ground truth, and clef
-vs clef-omni are NOT interchangeable (they disagreed on 17 of 77 headlines at
-0.5; clef-omni is looser), so keep `clef`.
+**Measured 2026-12-27, clef vs clef-2.** Two hand-labelled sets of live Google
+News headlines: 250 from the routine's own queries (any age), and 187 from
+other queries (five Houston outlets' "Crosby" stories, plus Crosby in
+Merseyside, Minnesota, North Dakota and Waterbury CT). "Bad kept" is another
+Crosby, or a page that is not a story; "good dropped" is a real local story
+lost, incidents under the bar included.
+
+| Setup | 250: bad kept / good dropped | 187: bad kept / good dropped |
+|---|---|---|
+| clef (until 2026-12-27) | 3 / 6 | 9 / 10 |
+| clef-2, nothing else changed | 3 / 9 | 5 / 26 |
+| **clef-2, outlet line in `crosby_tx`, `rescueCore` 0.7** | 3 / 7 | 4 / 7 |
+
+- clef-2 is not a drop-in swap: with the old question it scored real "Crosby"
+  headlines too low when nothing in the text says Texas. The outlet line fixes
+  that; the same line made clef worse at telling nearby towns.
+- `rescueCore` went from 0.8 to 0.7 after seeing both sets, so the 187 are not
+  an independent check of that cutoff (at 0.8: 3 / 9 and 4 / 9).
+- Two identical clef-2 runs gave identical scores. Price per token is the same
+  as clef's.
+- Still dropped: Houston Chronicle sports lines that say only "Crosby"
+  ("Football: Crosby's switchable duo ...").
+
+The models are NOT interchangeable, clef-omni included. Changing the model or a
+question's wording means measuring again.
 
 ## Running it
 

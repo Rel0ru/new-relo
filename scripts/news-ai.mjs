@@ -2,7 +2,7 @@
 //
 // Two models, both called over the REST API with the routine's existing
 // CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID (both are preview models):
-//   - @cf/cloudflare/clef    — per-headline yes/no probabilities: is it about
+//   - @cf/cloudflare/clef-2  — per-headline yes/no probabilities: is it about
 //     Crosby, about a nearby town, and is it a single news story (vs. an index,
 //     gallery, schedule, or obituary page)?
 //   - @cf/cloudflare/clairic — reads the date an announced event takes place,
@@ -14,22 +14,22 @@
 // routine must never abort or write a partial snapshot because a preview model
 // is down. Disable entirely with NEWS_AI=0 (used to diff before/after).
 //
-// Thresholds were set against 77 live Google News headlines + 18 synthetic
-// ones (docs/ops/news-pipeline.md). They are deliberately asymmetric.
+// Thresholds were set against live Google News headlines and re-checked for
+// clef-2 on 437 hand-labelled ones (docs/ops/news-pipeline.md). They are
+// deliberately asymmetric, and they belong to this model AND this wording:
+// clef-2 scores a bare "Crosby" headline lower than clef did, so changing
+// either means measuring again.
 
 export const THRESH = {
   // Items the regex already accepted are dropped only if the model is clearly
-  // saying "this is not a story" (index / gallery / schedule / obituary pages
-  // scored <= 0.28 live; real stories scored mostly > 0.9).
+  // saying "this is not a story" (index / gallery / schedule / obituary pages).
   storyVeto: 0.5,
   // Items the regex dropped ONLY for lacking Texas/Harris County context are
   // rescued only on strong agreement. "Require more" for expansion.
   rescueStory: 0.8,
-  rescueCore: 0.8, // headline names Crosby: P(about Crosby, TX)
+  rescueCore: 0.7, // headline names Crosby: P(about Crosby, TX)
   rescueNear: 0.9, // headline names Baytown/Atascocita/...: P(about that TX town)
-  // Regex-accepted items must still look like the right place. Real Crosby
-  // headlines scored >= 0.77 live; the St. Louis "Barrett Station Road"
-  // headlines the regex used to admit scored 0.23-0.47.
+  // Regex-accepted items must still look like the right place.
   coreMin: 0.5,
   // A nearby-town INCIDENT (Baytown shooting, Atascocita crash...) needs the
   // model to be nearly certain of the town, plus a story score >= rescueStory.
@@ -39,14 +39,14 @@ export const THRESH = {
   eventMaxPNull: 0.1,
 };
 
-const CLEF = "clef";
+const CLEF = "clef-2";
 const CLAIRIC = "clairic";
 
 const QUESTIONS = {
   crosby_tx: {
     type: "noul",
     instructions:
-      "Is this headline about Crosby, Texas (Harris County, 77532) or its immediate community: Crosby ISD, Barrett Station, Newport? Not Crosby in England, Minnesota, Connecticut, or Crosbyton TX, and not a person named Crosby.",
+      "Is this headline about Crosby, Texas (Harris County, 77532) or its immediate community: Crosby ISD, Barrett Station, Newport? Not Crosby in England, Minnesota, Connecticut, or Crosbyton TX, and not a person named Crosby. The text after the last dash is the outlet: Houston-area outlets (KHOU, ABC13, Click2Houston, FOX 26 Houston, Houston Chronicle, Houston Public Media, Baytown Sun, Star-Courier News) naming Crosby as a place mean Crosby, Texas.",
   },
   nearby_tx: {
     type: "noul",
